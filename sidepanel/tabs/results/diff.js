@@ -12,7 +12,7 @@ export function caseDiff(before, after, o) {
   const rows = diffCases(before, after);
   const changed = rows.filter((r) => r.changed);
   const same = rows.filter((r) => !r.changed && (r.before || r.after));
-  return h('section', { class: 'section diff-section', 'aria-label': o.title },
+  return h('section', { class: 'card diff-section', 'aria-label': o.title },
     h('h2', { text: o.title }),
     o.note ? h('p', {}, h('strong', { text: 'Change asked: ' }), o.note) : null,
     o.warnings && o.warnings.length ? message('warning', 'Notes', o.warnings) : null,
@@ -24,7 +24,7 @@ export function caseDiff(before, after, o) {
         h('div', {}, h('div', { class: 'hint', text: 'Proposed' }), h('pre', { text: r.after || '(empty)' })))))),
     same.length ? h('details', {}, h('summary', { text: `${same.length} unchanged field${same.length === 1 ? '' : 's'}` }),
       h('div', { class: 'diff' }, same.map((r) => h('div', { class: 'diff-row' }, h('div', { class: 'diff-tag', text: `${r.label}: unchanged` }), h('pre', { text: r.before }))))) : null,
-    h('div', { class: 'row', style: 'margin-top:8px' },
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Accept', on: { click: o.onAccept } }),
-      h('button', { type: 'button', class: 'btn', text: 'Reject', on: { click: o.onReject } })));
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('button', { type: 'button', class: 'btn', icon: 'check', text: 'Accept', on: { click: o.onAccept } }),
+      h('button', { type: 'button', class: 'btn', icon: 'close', text: 'Reject', on: { click: o.onReject } })));
 }

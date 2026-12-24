@@ -31,6 +31,8 @@ const chat = (o) => `Here is the JSON you asked for:\n\n\`\`\`json\n${JSON.strin
 test('T30 to T34 test cases and scripts without an API key: copy the masked prompt, paste the answer', async ({ context, sw, extensionId, consoleErrors }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const { tabId } = await openFixture(context, sw, '/orders/new');
+  // The worker first notes that this is a new user; a recording stored before that would mean an existing user, who gets no card.
+  await waitForStorage(sw, 'milestones', (m) => m);
   // The email detector is off in Settings: keyless mode masks it all the same.
   await sw.evaluate(async (rec) => chrome.storage.local.set({ recording: rec, settings: { generation: { maxCases: 2, batchSize: 5 }, masking: { detectors: ['CARD'] } } }), recording(tabId));
   const requests = [];

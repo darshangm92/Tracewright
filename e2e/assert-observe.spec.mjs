@@ -42,6 +42,8 @@ test('REC-05 assert mode: Alt+click opens a keyboard-operable menu and records a
   const shortcut = commands.find((c) => c.name === 'toggle-assert').shortcut;
   await panel.getByLabel('Assert mode').check();
   await waitForStorage(sw, 'recording', (r) => r.assertMode === true);
+  await panel.bringToFront();
+  await panel.getByRole('button', { name: 'How to add a check' }).click(); // T42: the hint is behind the info button
   await expect(panel.getByText(shortcut ? `Shortcut: ${shortcut}.` : 'No shortcut is set.', { exact: false })).toBeVisible();
 
   await page.bringToFront();

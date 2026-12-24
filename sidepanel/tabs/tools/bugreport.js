@@ -1,4 +1,4 @@
-// TOOL-02 bug report generator under Settings > Tools, with EXP-08 exports. Owner decision 41: the facts come from code; the
+// TOOL-02 bug report generator on the Tools tab, with EXP-08 exports. Owner decision 41: the facts come from code; the
 // model drafts the title, expected, actual and severity; the tester reviews (and may edit) before any export. Owner
 // decision 39: screenshots are local evidence only; their files download separately under a masking warning.
 import { STORAGE_KEYS } from '../../../shared/constants.js';
@@ -8,7 +8,7 @@ import { exportFilename } from '../../../shared/exporters/filenames.js';
 import { masking } from '../../../shared/dual.js';
 import { buildBugRequest } from '../../../background/bug-input.js';
 import { estimateCostText } from '../../../background/llm/usage.js';
-import { h, setChildren, field, checkbox, message, emptyState, announce, downloadText, downloadBlob, copyText } from '../../lib/ui.js';
+import { h, setChildren, field, checkbox, message, emptyState, heading, help, announce, downloadText, downloadBlob, copyText } from '../../lib/ui.js';
 import { state, setLocal, jobRunning, keyBlock, keySig } from '../../lib/store.js';
 import { startModelJob } from '../../lib/budget.js';
 import { refreshShots, onShots, shotMeta, shotUrl, shotBlob } from '../../lib/shots.js';
@@ -69,7 +69,7 @@ function render() {
   const k = JSON.stringify([r && r.id, ev.length, r && r.changedAt, sel.from, sel.to, [...sel.offErrors], [...sel.offShots], state.bugReport && [state.bugReport.id, state.bugReport.reviewed, state.bugReport.edited], job && job.kind === 'bugReport' && [job.status, job.progress, job.error], jobRunning(), msg, state.settings.results, state.settings.model, keySig()]);
   if (k === key) return;
   key = k;
-  const parts = [];
+  const parts = [heading('Bug report', 'How the draft is made', 'Steps, environment and evidence come from the recording; the model drafts the title, expected and actual results, and severity. You review it before exporting.')];
   if (!ev.length) {
     parts.push(emptyState('Record a flow first', 'Record the steps that lead to the problem, then pick them here.'));
     setChildren(root, parts);
@@ -81,7 +81,7 @@ function render() {
       opts.map((o) => h('option', { value: o.value, text: o.label, selected: Number(o.value) === value })));
     return field(labelText, s);
   };
-  parts.push(h('p', { class: 'hint', text: 'Pick the steps that reproduce the problem and say what went wrong. Steps, environment and evidence come from the recording; the model drafts the title, expected and actual results, and severity. You review it before exporting.' }),
+  parts.push(h('p', { class: 'hint', text: 'Pick the steps that reproduce the problem and say what went wrong.' }),
     h('div', { class: 'grid-2' },
       pick('From step', sel.from, (v) => { sel.from = v; if (sel.to < v) sel.to = v; }),
       pick('To step', sel.to, (v) => { sel.to = v; sel.toLast = v === ev.length; if (sel.from > v) sel.from = v; })));
@@ -104,13 +104,13 @@ function render() {
       }))));
   }
   const desc = h('textarea', { rows: 4, maxlength: String(BUG_DESCRIPTION_MAX), value: sel.description, placeholder: 'What did you expect, and what happened instead?', on: { input: (e) => { sel.description = e.target.value; } } });
-  parts.push(field('What went wrong', desc, 'Your words are sent to the model (masked). Say what you expected; otherwise the expected result is marked as needing confirmation.'));
+  parts.push(field('What went wrong', desc, 'Your words are sent to the model (masked).', ['What to write here', 'Say what you expected; otherwise the expected result is marked as needing confirmation.']));
   let req = null;
   try { req = buildBugRequest(state.settings, r, { ...params(), description: sel.description || 'x' }); } catch { req = null; }
   if (req) parts.push(h('p', { class: 'hint', text: `Model ${req.model}. Estimate: ~${req.estimate.inputTokens.toLocaleString()} in / ~${req.estimate.outputTokens.toLocaleString()} out tokens, cost ${estimateCostText(req.estimate)}.` }));
   const why = keyBlock([state.settings.model]) || (jobRunning() ? 'Another job is running.' : '');
-  parts.push(h('button', { type: 'button', class: 'btn btn-primary', text: 'Draft bug report', disabled: !!why, on: { click: generate } }));
-  if (why) parts.push(h('p', { class: 'hint', text: why }));
+  parts.push(h('button', { type: 'button', class: 'btn btn-primary', icon: 'bug', text: 'Draft bug report', disabled: !!why, on: { click: generate } }));
+  if (why) parts.push(h('p', { class: 'hint', style: 'margin-top:8px', text: why }));
   if (job && job.kind === 'bugReport' && jobRunning()) parts.push(h('p', { class: 'hint', role: 'status', text: job.progress || 'Working...' }));
   if (job && job.kind === 'bugReport' && job.status === 'failed') parts.push(message('error', job.error || 'The bug report failed.'));
   if (msg) parts.push(message(msg[0], msg[1]));
@@ -166,37 +166,35 @@ function reportView(stored) {
   const shots = out.facts.evidence.filter((x) => x.kind === 'screenshot');
   const dlShot = async (x) => { const b = await shotBlob(x.eventId); if (b) downloadBlob(x.file, b); else announce(`The screenshot after step ${x.step} is no longer stored.`); };
   const conf = (p) => (p.needsConfirmation ? h('span', { class: 'tag tag-warn', text: 'needs confirmation' }) : null);
-  return h('section', { class: 'bug-report', 'aria-label': 'Bug report draft' },
+  return h('section', { class: 'sub bug-report', 'aria-label': 'Bug report draft' },
     h('h3', { text: 'Draft' }),
     h('p', { class: 'hint', text: `Drafted by ${stored.model}${stored.edited ? '; edited by you' : ''}. Cost ${stored.costUsd == null ? 'unknown' : `$${stored.costUsd.toFixed(4)}`}.` }),
     stored.warnings && stored.warnings.length ? message('warning', 'Warnings', stored.warnings) : null,
     field('Title', title),
-    h('div', { class: 'row' }, h('strong', { text: 'Expected result' }), conf(d.expected)),
     field('Expected result', expected),
-    h('label', { class: 'check' }, expConf, 'Expected result needs confirmation'),
-    h('div', { class: 'row' }, h('strong', { text: 'Actual result' }), conf(d.actual)),
+    h('div', { class: 'confirm-row' }, h('label', { class: 'check' }, expConf, 'Expected result needs confirmation'), conf(d.expected)),
     field('Actual result', actual),
-    h('label', { class: 'check' }, actConf, 'Actual result needs confirmation'),
+    h('div', { class: 'confirm-row' }, h('label', { class: 'check' }, actConf, 'Actual result needs confirmation'), conf(d.actual)),
     h('div', { class: 'grid-2' }, field('Severity', sev), field('Reason', reason)),
-    h('button', { type: 'button', class: 'btn btn-small', text: 'Save changes', on: { click: save } }),
-    h('h3', { text: 'Facts from the recording' }),
-    h('p', { class: 'hint', text: 'Not written by the model and not editable here: change the recording to change them.' }),
+    h('button', { type: 'button', class: 'btn', icon: 'save', text: 'Save changes', on: { click: save } }),
+    h('h3', { class: 'sub', text: 'Facts from the recording' }),
+    help('Not written by the model.', 'How to change the facts', 'They are not editable here: change the recording to change them.'),
     h('h4', { text: 'Environment' }),
     h('ul', {}, [`Site: ${r.facts.environment.host || 'unknown'}`, `Browser: ${r.facts.environment.browser || 'unknown'}`, `User role: ${r.facts.environment.userContext}`].map((t) => h('li', { text: t }))),
     h('h4', { text: 'Preconditions' }), h('ol', {}, r.facts.preconditions.map((t) => h('li', { text: t }))),
     h('h4', { text: 'Steps to reproduce' }), h('ol', {}, r.facts.steps.map((s) => h('li', { text: s.text }))),
     h('h4', { text: 'Evidence' }), r.facts.evidence.length ? h('ul', {}, r.facts.evidence.map((x) => h('li', { text: evidenceLine(x) }))) : h('p', { class: 'hint', text: 'None selected.' }),
     h('h4', { text: 'Gaps and known limitations' }), h('ul', {}, r.facts.gaps.map((t) => h('li', { text: t }))),
-    h('h3', { text: 'Review and export' }),
+    h('h3', { class: 'sub', text: 'Review and export' }),
     checkbox('I reviewed this report', !!stored.reviewed, setReviewed, { id: 'bug-reviewed' }),
-    stored.reviewed ? null : h('p', { class: 'hint', text: 'Exports are available after you review the draft (owner decision 41).' }),
+    stored.reviewed ? null : h('p', { class: 'hint', text: 'Exports are available after you review the draft.' }),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Download .md', disabled: !stored.reviewed, on: { click: () => downloadText(exportFilename('bug', base, 'md'), md(), 'text/markdown') } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Download .txt', disabled: !stored.reviewed, on: { click: () => downloadText(exportFilename('bug', base, 'txt'), bugReportText(out)) } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Copy Markdown', disabled: !stored.reviewed, on: { click: () => copyText(md(), 'Bug report') } })),
-    shots.length ? h('div', {},
+      h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download .md', disabled: !stored.reviewed, on: { click: () => downloadText(exportFilename('bug', base, 'md'), md(), 'text/markdown') } }),
+      h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download .txt', disabled: !stored.reviewed, on: { click: () => downloadText(exportFilename('bug', base, 'txt'), bugReportText(out)) } }),
+      h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Copy Markdown', disabled: !stored.reviewed, on: { click: () => copyText(md(), 'Bug report') } })),
+    shots.length ? h('div', { style: 'margin-top:12px' },
       h('p', { class: 'hint', text: 'Screenshots show the page as it was: only masked fields are blacked out. Names, emails and amounts elsewhere stay visible. Check them before sharing.' }),
       h('div', { class: 'row' },
-        shots.map((x) => h('button', { type: 'button', class: 'btn btn-small', text: `Screenshot ${x.step > 0 ? `after step ${x.step}` : 'before step 1'} (.jpg)`, disabled: !stored.reviewed, on: { click: () => dlShot(x) } })),
-        shots.length > 1 ? h('button', { type: 'button', class: 'btn btn-small', text: 'All screenshots', disabled: !stored.reviewed, on: { click: async () => { for (const x of shots) await dlShot(x); } } }) : null)) : null);
+        shots.map((x) => h('button', { type: 'button', class: 'btn', icon: 'download', text: `Screenshot ${x.step > 0 ? `after step ${x.step}` : 'before step 1'} (.jpg)`, disabled: !stored.reviewed, on: { click: () => dlShot(x) } })),
+        shots.length > 1 ? h('button', { type: 'button', class: 'btn', icon: 'download', text: 'All screenshots', disabled: !stored.reviewed, on: { click: async () => { for (const x of shots) await dlShot(x); } } }) : null)) : null);
 }

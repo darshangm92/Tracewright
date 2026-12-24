@@ -32,8 +32,8 @@
 <section class="page">
   <div class="sec"><div class="num">1</div><h2>How it works at a glance</h2></div>
   <p>The app lives in Chrome's side panel, next to the page you are testing. You work left to right through the
-    tabs; a <strong>Next step</strong> bar at the bottom of each tab moves you on. <strong>Settings</strong> is a
-    one-time setup; the extra <strong>Tools</strong> are at the top of it.</p>
+    five tabs; the bar at the bottom of each tab holds the next step. The buttons at the top right change the theme and open
+    <strong>Tools</strong> (the extras) and <strong>Settings</strong> (a one-time setup).</p>
   <div class="flow">
     <div class="card"><span class="tag rec">Record</span><h4>Capture the flow</h4><p>Click through the journey. Steps, checks, messages and errors are recorded; secrets are masked.</p></div>
     <div class="arrow">→</div>
@@ -47,7 +47,7 @@
   </div>
   <p class="small"><span class="tag set">Settings</span> add an API key for Groq (free tier), Anthropic (Claude), OpenAI,
     Google Gemini or OpenRouter, or turn on a local Ollama model. Budget caps, masking, your test sites and export
-    profiles live here too. At the top, <strong>Tools</strong>: bug report, model comparison and prompt packs. Recording works without any key, and <strong>Without an API key</strong> on Generate uses your own AI tool.</p>
+    profiles live here too. <strong>Tools</strong>: bug report, model comparison and prompt packs. Recording works without any key, and <strong>Without an API key</strong> on Generate uses your own AI tool.</p>
 
   <h3>Where things live in the project</h3>
   <table class="files compact">
@@ -81,7 +81,7 @@
   <div class="cols shot-left">
     <div class="stack">
       <figure><div class="shot crop" style="height:104mm"><img src="img/first-run.png" alt=""></div><figcaption>First open: the Get started checklist</figcaption></figure>
-      <figure><div class="shot crop" style="height:84mm"><img src="img/settings-key.png" alt=""></div><figcaption>Settings › API keys: the key is saved and tested</figcaption></figure>
+      <figure><div class="shot crop" style="height:97mm"><img src="img/settings-key.png" alt=""></div><figcaption>Settings › API keys with a saved key</figcaption></figure>
     </div>
     <div>
       <h3 style="margin-top:0">Get the code</h3>
@@ -99,7 +99,7 @@
         <li>Create a free key at <strong>console.groq.com</strong>. Other choices: Anthropic (Claude), OpenAI, Google Gemini, OpenRouter, or a local Ollama model with no key.</li>
         <li>In the panel open <strong>Settings › API keys</strong>, choose the <strong>Provider</strong>, paste the key, click <strong>Save key</strong>, then <strong>Test key</strong>. For providers other than Groq, Chrome first asks for access to that provider's host only.</li>
       </ol>
-      <p>The header pill turns green: <strong>Groq key: saved</strong>, or <strong>2 API keys saved</strong> with more.
+      <p>The header pill gets a green dot: <strong>Groq key: saved</strong>, or <strong>2 API keys saved</strong> with more.
         It reads <strong>Add API key</strong> until a key is saved and turns red only for <strong>Key rejected</strong>.</p>
       <h3>Get started checklist</h3>
       <p>On a first run the Record tab shows four steps: open the web app you want to test, record a
@@ -123,14 +123,16 @@
   <div class="sec"><div class="num">3</div><h2>Header, tabs and the Record tab</h2></div>
   <div class="cols shot-left">
     <div class="stack">
-      <figure><div class="shot crop" style="height:122mm"><img src="img/record-recording.png" alt=""></div><figcaption>Recording: Stop, timer, Assert mode and live steps</figcaption></figure>
-      <figure><div class="shot crop" style="height:56mm"><img src="img/record-ready.png" alt=""></div><figcaption>Before recording: the ready line and options</figcaption></figure>
+      <figure><div class="shot crop" style="height:100mm"><img src="img/record-recording.png" alt=""></div><figcaption>Recording: Stop, Assert mode, live steps</figcaption></figure>
+      <figure><div class="shot crop" style="height:55mm"><img src="img/record-ready.png" alt=""></div><figcaption>Before recording: the ready line and options</figcaption></figure>
+      <figure><div class="shot crop" style="height:55mm"><img src="img/record-dark.png" alt=""></div><figcaption>The dark theme</figcaption></figure>
     </div>
     <div>
       <h3 style="margin-top:0">What you see</h3>
       <ol class="steps">
-        <li><strong>Header</strong>: the site badge (Test site, Local page, or Not allowed yet) and the key pill. Click the pill to open the API keys.</li>
-        <li><strong>Tabs</strong>: Record, Context, Generate, Results, Automation, Settings. Each shows where you are: steps recorded, a check on Context once a story is added, cases on Results, a dot on Automation once scripts exist.</li>
+        <li><strong>Header</strong>: the site badge (Test site, Local page, or Not allowed yet) and the key pill. Click the pill to open the API keys. At the right: the moon or sun switches between the light and dark theme, the wrench opens <strong>Tools</strong>, the gear <strong>Settings</strong>.</li>
+        <li><strong>Tabs</strong>: Record, Context, Generate, Results, Automation. Each shows where you are: steps recorded, a check on Context once a story is added, cases on Results, a dot on Automation once scripts exist.</li>
+        <li><strong>Bottom bar</strong>: the next step, once there is something to go on with. On Generate and Automation it holds the run button with its size and cost, or says why it cannot start yet. An <strong>i</strong> button next to a heading or field opens a longer explanation.</li>
         <li><strong>Ready line</strong>: "Ready to record · Test site ·" and the host. The first time you open a site, a card asks you to confirm that it is a test environment and to <strong>allow</strong> it. Each site is allowed on its own; pages on this computer (localhost) need nothing.</li>
         <li><strong>Start recording</strong>, work through the flow, then <strong>Stop recording</strong>. A red REC badge shows on the page while you record.</li>
         <li><strong>Recording options</strong>: mask all typed values, screenshots after each step, capture console and network errors. The chips show the current values.</li>
@@ -179,9 +181,9 @@
     </div>
     <div>
       <h3 style="margin-top:0">Edit steps before generating</h3>
-      <p>Open a step with <strong>Edit</strong> to change its text, add a comment, mark it <em>Ignore for
+      <p>Open a step with its pencil button to change its text, add a comment, mark it <em>Ignore for
         generation</em>, or delete it. Drag a step to reorder it, or press <kbd>Alt</kbd>+<kbd>↑</kbd> /
-        <kbd>Alt</kbd>+<kbd>↓</kbd> on its Edit button. <strong>Add note at top</strong> adds context for the model.</p>
+        <kbd>Alt</kbd>+<kbd>↓</kbd> on that button. Login steps that follow each other share one row, marked <em>not sent</em>; click it to see them. <strong>Add note at top</strong> adds context for the model.</p>
       <div class="example"><div class="label">Example: steps 12 to 17 of the recording</div><div class="body">
 <pre>12 Enter "<span class="ph">&lt;MASKED&gt;</span>" in textbox
    "Partner Portal Password"         <span class="c">masked</span>
@@ -225,7 +227,7 @@
         <li><strong>User story and acceptance criteria</strong>: lines starting with "AC", "Given" or a number become criteria (AC-1, AC-2…). Results then shows which cases cover each one.</li>
         <li><strong>User role</strong>: who ran the flow, for example "Sales employee". Used as the user of each case and for Permissions coverage. Name the role, not the person.</li>
         <li><strong>Page snapshot</strong>: the fields with their limits (minimum, maximum, length, choices), the marked values, buttons and links Tracewright read on the last pages.</li>
-        <li><strong>Prompt packs</strong>: focus areas for the flow: Forms and validation; Search, filters and tables; Cart and checkout; Login and sessions; File uploads; Roles and permissions. You can edit them or add your own in <strong>Settings › Tools</strong>.</li>
+        <li><strong>Prompt packs</strong>: focus areas for the flow: Forms and validation; Search, filters and tables; Cart and checkout; Login and sessions; File uploads; Roles and permissions. You can edit them or add your own in <strong>Tools</strong>.</li>
       </ol>
       <div class="example"><div class="label">Example: story and criteria</div><div class="body" style="font-size:8.8pt">
         As a sales employee, I want to create an order from the New Order form so that the warehouse can plan it.<br>
@@ -236,8 +238,8 @@
       </div></div>
     </div>
     <div class="stack">
-      <figure><div class="shot crop" style="height:112mm"><img src="img/context-detected.png" alt=""></div><figcaption>Detected context and corrections</figcaption></figure>
-      <figure><div class="shot crop" style="height:112mm"><img src="img/context-story.png" alt=""></div><figcaption>Story, criteria and user role</figcaption></figure>
+      <figure><div class="shot crop" style="height:106mm"><img src="img/context-detected.png" alt=""></div><figcaption>Detected context and corrections</figcaption></figure>
+      <figure><div class="shot crop" style="height:106mm"><img src="img/context-story.png" alt=""></div><figcaption>Story, criteria and user role</figcaption></figure>
     </div>
   </div>
   <div class="footer"><span>Tracewright · User Guide</span><span>6</span></div>
@@ -247,8 +249,8 @@
 <section class="page">
   <div class="sec"><div class="num">6</div><h2>The Generate tab and the preview</h2></div>
   <div class="cols c2">
-    <figure><div class="shot crop" style="height:96mm"><img src="img/generate.png" alt=""></div><figcaption>Model, language, number of cases and coverage</figcaption></figure>
-    <figure><div class="shot crop" style="height:96mm"><img src="img/generate-preview.png" alt=""></div><figcaption>Preview what will be sent, after masking</figcaption></figure>
+    <figure><div class="shot crop" style="height:90mm"><img src="img/generate.png" alt=""></div><figcaption>Language, number of cases and coverage</figcaption></figure>
+    <figure><div class="shot crop" style="height:90mm"><img src="img/generate-preview.png" alt=""></div><figcaption>Preview what will be sent, after masking</figcaption></figure>
   </div>
   <div class="cols c2" style="margin-top:5mm">
     <div>
@@ -258,7 +260,7 @@
         <li><strong>Language</strong> of the cases and <strong>Max cases</strong> (1 to 15).</li>
         <li><strong>Coverage types</strong>: Functional, Negative, Boundary, Edge Case, UI, Accessibility, Security, Usability, Permissions, Pricing &amp; Calculation, Data Integrity, Integration.</li>
         <li><strong>Priorities</strong> and <strong>detail level</strong> (concise, standard, detailed).</li>
-        <li>The <strong>estimate</strong> shows expected tokens and cost before anything is sent, and what they would cost on other models.</li>
+        <li>The <strong>estimate</strong> shows expected tokens and cost before anything is sent, also on other models. The bar at the bottom repeats it.</li>
       </ul>
       <p>More cases than the batch size (10 by default, <strong>Settings › Advanced</strong>) are generated in batches;
         a failed batch can be retried on the Results tab. Progress shows while the answer streams in.</p>
@@ -270,16 +272,17 @@
     <div>
       <h3 style="margin-top:0">Preview what will be sent</h3>
       <p>The first time you generate, the preview opens instead: the exact system and user messages, per batch, after
-        masking. Untick the page snapshot, prompt packs or session errors to leave them out.</p>
+        masking. Later, <strong>Preview</strong> opens it. Untick the page snapshot, prompt packs or session errors to leave them out.</p>
       <div class="example"><div class="label">Example: excerpt of what the model receives</div><div class="body">
 <pre><span class="k">## Page context</span>
 - Page title: Order desk
 - Main heading: Acme - 200 Widgets
 <span class="k">## Recorded steps (18)</span>
-10. Enter "<span class="ph">&lt;EMAIL_1&gt;</span>" in textbox "Contact Email"
-    [locator: …]
-12. Enter "<span class="ph">&lt;MASKED&gt;</span>" in textbox "Partner Portal
-    Password" [locator: …] (value masked)</pre>
+10. Enter "<span class="ph">&lt;EMAIL_1&gt;</span>" in textbox
+    "Contact Email" [locator: …]
+12. Enter "<span class="ph">&lt;MASKED&gt;</span>" in textbox
+    "Partner Portal Password"
+    [locator: …] (value masked)</pre>
         <p class="small" style="margin:2mm 0 0">jane.doe@example.com left the browser only as <code>&lt;EMAIL_1&gt;</code>; the table that maps it back stays on this computer.</p>
       </div></div>
     </div>
@@ -292,8 +295,8 @@
   <div class="sec"><div class="num">7</div><h2>The Results tab</h2></div>
   <div class="cols shot-left">
     <div class="stack">
-      <figure><div class="shot crop" style="height:110mm"><img src="img/results-list.png" alt=""></div><figcaption>Summary, usage and requirements traceability</figcaption></figure>
-      <figure><div class="shot crop" style="height:110mm"><img src="img/results-case.png" alt=""></div><figcaption>One case opened: data, steps, expected results</figcaption></figure>
+      <figure><div class="shot crop" style="height:106mm"><img src="img/results-list.png" alt=""></div><figcaption>Summary, usage and requirements traceability</figcaption></figure>
+      <figure><div class="shot crop" style="height:106mm"><img src="img/results-case.png" alt=""></div><figcaption>One case opened: data, steps, expected results</figcaption></figure>
     </div>
     <div>
       <h3 style="margin-top:0">What you see</h3>
@@ -361,8 +364,8 @@
       <div class="warn">Test management files keep values exactly (a cell may start with <code>=</code> or <code>-</code>). Import them as downloaded; do not open and resave them in a spreadsheet.</div>
       <div class="example" style="margin-top:3mm"><div class="label">Example: CSV (first columns)</div><div class="body">
 <pre>"ID","Title","Module","Type","Priority"
-"TC-001","Create an order with every required
- field","Orders","Functional","High"</pre>
+"TC-001","Create an order with
+ every required field","Orders","Functional","High"</pre>
       </div></div>
     </div>
   </div>
@@ -374,11 +377,11 @@
   <div class="sec"><div class="num">9</div><h2>The Automation tab</h2></div>
   <div class="cols shot-left">
     <div class="stack">
-      <figure><div class="shot crop" style="height:112mm"><img src="img/automation-options.png" alt=""></div><figcaption>Framework, language, structure and login</figcaption></figure>
-      <figure><div class="shot crop" style="height:112mm"><img src="img/automation-files.png" alt=""></div><figcaption>Generated files, to download or copy</figcaption></figure>
+      <figure><div class="shot crop" style="height:106mm"><img src="img/automation-options.png" alt=""></div><figcaption>Framework, language, structure and login</figcaption></figure>
+      <figure><div class="shot crop" style="height:106mm"><img src="img/automation-files.png" alt=""></div><figcaption>Generated files, to download or copy</figcaption></figure>
     </div>
     <div>
-      <p>Select cases on the Results tab (5 or fewer give the most complete scripts), then open Automation.</p>
+      <p>Select cases on the Results tab (5 or fewer give the most complete scripts), then open Automation. <strong>Choose cases</strong> takes you back to the selection.</p>
       <ol class="steps">
         <li><strong>Framework and language</strong>: Playwright in TypeScript, JavaScript, Python, Java or C#; Selenium in Java, Python, JavaScript or C#.</li>
         <li><strong>Output structure</strong>: a single file, or page objects (one class per page, plus one spec).</li>
@@ -427,8 +430,8 @@
 <section class="page">
   <div class="sec"><div class="num">11</div><h2>Verify locators and Fix with AI</h2></div>
   <div class="cols c2">
-    <figure><div class="shot crop" style="height:114mm"><img src="img/automation-verify.png" alt="" style="margin-top:-4mm"></div><figcaption>Verify locators: 2 of 4 pass; L1 and L4 need a fix</figcaption></figure>
-    <figure><div class="shot crop" style="height:114mm"><img src="img/automation-fix.png" alt="" style="margin-top:-26mm"></div><figcaption>Fix with AI: the proposed locator and code change</figcaption></figure>
+    <figure><div class="shot crop" style="height:110mm"><img src="img/automation-verify.png" alt="" style="margin-top:-27mm"></div><figcaption>Verify locators: 2 of 4 pass; L1 and L4 need a fix</figcaption></figure>
+    <figure><div class="shot crop" style="height:110mm"><img src="img/automation-fix.png" alt="" style="margin-top:-16mm"></div><figcaption>Fix with AI: the proposed locator and code change</figcaption></figure>
   </div>
   <div class="cols c2" style="margin-top:5mm">
     <div>
@@ -439,11 +442,11 @@
         hidden copies also match, the result says that it passes only with a visibility filter.</p>
       <p>A journey over several pages is checked page by page: the summary counts the locators of the open page and names
         the pages still to open. Results of pages you verified before are kept.</p>
-      <p><strong>Highlight</strong> outlines and numbers the matches on the page (dashed: hidden);
-        <strong>Clear highlights</strong> removes them.</p>
+      <p>Scroll the table sideways for the buttons and how each locator finds its element. <strong>Highlight</strong> numbers the
+        matches on the page (dashed: hidden).</p>
       <div class="example"><div class="label">Example</div><div class="body">
-        L2 and L3 pass. L1 has <strong>no match</strong>: the model wrote the label, but the field is required, so its exact name on the page is
-        "*Order Name", as the result says; use that name in the code. L4 <code>css [data-testid="save-opp"]</code> has <strong>no match</strong>: the button's real
+        L2 and L3 pass. L1 has <strong>no match</strong>: the model wrote the label, but the field is required, so its exact name is
+        "*Order Name"; use that name in the code. L4 <code>css [data-testid="save-opp"]</code> has <strong>no match</strong>: the button's real
         test id is <code>save-order</code>.
       </div></div>
     </div>
@@ -466,10 +469,10 @@
 
 <!-- ============================================================ 12 tools -->
 <section class="page">
-  <div class="sec"><div class="num">12</div><h2>Settings &rsaquo; Tools</h2></div>
+  <div class="sec"><div class="num">12</div><h2>Tools</h2></div>
   <div class="cols c2">
-    <figure><div class="shot crop" style="height:112mm"><img src="img/tools-bug.png" alt=""></div><figcaption>Bug report from recorded steps</figcaption></figure>
-    <figure><div class="shot crop" style="height:112mm"><img src="img/tools-compare.png" alt=""></div><figcaption>Model comparison with an independent judge</figcaption></figure>
+    <figure><div class="shot crop" style="height:115mm"><img src="img/tools-bug.png" alt=""></div><figcaption>Bug report from recorded steps</figcaption></figure>
+    <figure><div class="shot crop" style="height:115mm"><img src="img/tools-compare.png" alt=""></div><figcaption>Model comparison with an independent judge</figcaption></figure>
   </div>
   <div class="cols c2" style="margin-top:5mm">
     <div>
@@ -489,11 +492,14 @@
       <p>Runs the same generation with 2 or 3 models, then compares them. The tool measures schema validity, values
         not found in the recording, coverage and vague phrases; an independent judge scores every suite with the same
         rubric, without knowing which model wrote it.</p>
-      <p>The judge must be a model that is not compared. Open any suite as the current results.</p>
+      <p>The judge cannot be a compared model. Open any suite as the current results.</p>
+      <h3>Prompt packs</h3>
+      <p>Edit a built-in pack or add your own; export and import as <code>.md</code>. Select packs on the Context tab.</p>
       <div class="files-box">
         <h5>Files</h5>
         <table>
-          <tr><td>tabs/tools/</td><td>The two tools</td></tr>
+          <tr><td>tabs/tools.js</td><td>Tools tab and prompt packs</td></tr>
+          <tr><td>tabs/tools/</td><td>Bug report, model comparison</td></tr>
           <tr><td>background/bugreport.js</td><td>Bug report job</td></tr>
           <tr><td>background/compare.js</td><td>Comparison and judge</td></tr>
         </table>
@@ -507,9 +513,9 @@
 <section class="page">
   <div class="sec"><div class="num">13</div><h2>Recordings library and Settings</h2></div>
   <div class="cols c3">
-    <figure><div class="shot crop" style="height:104mm"><img src="img/library-saved.png" alt=""></div><figcaption>Recordings library (Record tab)</figcaption></figure>
-    <figure><div class="shot crop" style="height:104mm"><img src="img/settings-budget.png" alt=""></div><figcaption>Budget caps</figcaption></figure>
-    <figure><div class="shot crop" style="height:104mm"><img src="img/settings-masking.png" alt=""></div><figcaption>Masking</figcaption></figure>
+    <figure><div class="shot crop" style="height:100mm"><img src="img/library-saved.png" alt="" style="margin-top:-4mm"></div><figcaption>Recordings library (Record tab)</figcaption></figure>
+    <figure><div class="shot crop" style="height:100mm"><img src="img/settings-budget.png" alt=""></div><figcaption>Budget caps</figcaption></figure>
+    <figure><div class="shot crop" style="height:100mm"><img src="img/settings-masking.png" alt=""></div><figcaption>Masking</figcaption></figure>
   </div>
   <div class="cols c2" style="margin-top:5mm">
     <div>
@@ -593,7 +599,7 @@
         <tr><td><strong>Anthropic (Claude)</strong></td><td><code>platform.claude.com</code></td></tr>
         <tr><td><strong>OpenAI</strong></td><td><code>platform.openai.com</code></td></tr>
         <tr><td><strong>Google Gemini</strong></td><td><code>aistudio.google.com</code></td></tr>
-        <tr><td><strong>OpenRouter</strong></td><td><code>openrouter.ai</code> · many vendors</td></tr>
+        <tr><td><strong>OpenRouter</strong></td><td><code>openrouter.ai</code></td></tr>
         <tr><td><strong>Ollama (local)</strong></td><td><code>ollama.com</code> · no key, no cost</td></tr>
       </table>
       <p class="small" style="margin-top:2mm">Anthropic, OpenAI and Gemini also have starting prices (December 2026). OpenRouter has none: its cost shows as unknown until you add a price row.</p>
@@ -628,7 +634,7 @@
       <table>
         <tr><td><kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd></td><td>Assert mode on or off while recording</td></tr>
         <tr><td><kbd>Alt</kbd> + click</td><td>Add a check on an element (Assert mode)</td></tr>
-                <tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd></td><td>Move a step (on its Edit button)</td></tr>
+                <tr><td><kbd>Alt</kbd>+<kbd>↑</kbd> / <kbd>Alt</kbd>+<kbd>↓</kbd></td><td>Move a step (on its pencil button)</td></tr>
         <tr><td>Arrow keys</td><td>Move between tabs</td></tr>
       </table>
     </div>

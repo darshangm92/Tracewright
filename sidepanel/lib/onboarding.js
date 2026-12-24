@@ -1,7 +1,7 @@
 // UX-02 Getting-started card on the Record tab (owner decisions 59 and 60). The state comes from the pure
 // shared/onboarding.js; this module only renders it. Each step is a button to the right place.
 import { checklistState, showChecklist } from '../../shared/onboarding.js';
-import { h, announce } from './ui.js';
+import { h, announce, infoTip } from './ui.js';
 import { promptCopied } from './manual.js';
 import { sampleButton, sampleOpen } from './sample.js';
 import { state, siteInfo, saveSettings, localReady, nav, anyKeySaved } from './store.js';
@@ -39,8 +39,10 @@ export function onboardingCard(hooks) {
       btn('Use your own AI tool', () => nav.go('generate', 'manual-testcases'))],
     generated: [btn('Open the Generate tab', () => nav.go('generate'))],
   };
-  const notes = {
-    site: 'Open it in this tab. Local pages work at once; any other site is recorded only after you confirm that it is a test environment.',
+  // T42 one line each; the rest is behind an info button.
+  const notes = { site: 'Open it in this tab.', provider: 'Only needed to generate.' };
+  const more = {
+    site: 'Local pages work at once; any other site is recorded only after you confirm that it is a test environment.',
     provider: 'Recording works without a key. To generate, add a key for Groq (free tier), Anthropic (Claude), OpenAI, Google Gemini or OpenRouter, or use a model on this computer (Ollama, no key). Or copy a masked prompt into an AI tool your company allows.',
   };
   const dismiss = async () => {
@@ -48,7 +50,7 @@ export function onboardingCard(hooks) {
     announce('Getting started dismissed. Settings, Help shows it again.');
     hooks.afterDismiss();
   };
-  return h('section', { class: 'onboarding', id: 'getting-started', 'aria-labelledby': 'getting-started-title' },
+  return h('section', { class: 'card onboarding', id: 'getting-started', 'aria-labelledby': 'getting-started-title' },
     h('div', { class: 'row spread' },
       h('h2', { id: 'getting-started-title', tabindex: '-1', text: 'Get started' }),
       h('span', { class: 'hint', text: `${c.doneCount} of ${c.steps.length} done` }),
@@ -61,6 +63,6 @@ export function onboardingCard(hooks) {
       h('span', { class: 'mark', 'aria-hidden': 'true', text: s.done ? '✓' : String(i + 1) }),
       h('div', {},
         h('span', { class: 'step-title' }, `${i + 1}. ${s.title}`, h('span', { class: 'visually-hidden', text: s.done ? ' (done)' : ' (to do)' })),
-        notes[s.id] ? h('p', { class: 'hint', text: notes[s.id], style: 'margin:2px 0 0' }) : null,
+        notes[s.id] ? h('p', { class: 'hint' }, `${notes[s.id]} `, infoTip('Read more', more[s.id])) : null,
         s.done ? null : h('div', { class: 'step-actions' }, actions[s.id]))))));
 }

@@ -10,7 +10,7 @@ import { acceptanceHelp, carryResults, seenAsText, verifySummary, visibilityNote
 import { mergeVerification } from '../../../shared/execution-readiness.js';
 import { masking } from '../../../shared/dual.js';
 import { buildFixRequest } from '../../../background/fix-input.js';
-import { h, setChildren, message, copyText, announce } from '../../lib/ui.js';
+import { h, setChildren, message, infoTip, copyText, announce } from '../../lib/ui.js';
 import { state, sendMessage, jobRunning, setLocal, effectiveSiteConfig, keyBlock } from '../../lib/store.js';
 import { startModelJob } from '../../lib/budget.js';
 import { unpricedNote } from '../../../background/llm/usage.js';
@@ -54,29 +54,30 @@ export function verifySection(container) {
     const cls = !res || res.status === 'wrongPage' ? 'verify-unknown' : res.confirmed ? 'verify-pass' : res.ok ? 'verify-unknown' : 'verify-fail';
     return h('tr', {},
       h('th', { scope: 'row' }, h('strong', { text: l.id || '?' }), l.intent ? h('div', { class: 'hint', text: l.intent }) : null, fixed ? h('div', { class: 'hint', text: 'Fixed with AI' }) : null, flagged ? h('div', { class: 'hint', text: 'Not from the recording' }) : null, suggested ? h('div', { class: 'hint', text: 'Unresolved; unverified suggestion saved' }) : null),
-      h('td', { class: 'mono', text: show(locText(l)) + ((l.framePath || []).length ? ` (frame ${l.framePath.map((f) => f.selector).join(' > ')})` : '') }),
       h('td', {}, h('span', { class: cls, text: res ? res.text : 'Not checked' }), res && res.earlier ? h('div', { class: 'hint', text: 'Checked earlier, on its own page.' }) : null, res && res.detail ? h('div', { class: 'hint', text: res.detail }) : null, seenAsText(res) ? h('div', { class: 'hint', text: seenAsText(res) }) : null, visibilityNote(res) ? h('div', { class: 'hint', text: visibilityNote(res) }) : null),
       h('td', {}, h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Highlight', 'aria-label': `Highlight ${l.id}`, disabled: !canRun, on: { click: () => highlight(l) } }),
-        res && !res.confirmed && !elsewhere ? h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Fix with AI', 'aria-label': `Fix ${l.id} with AI`, disabled: !canRun || !!keyBlock([state.settings.model]), on: { click: () => fix(l, res) } }) : null)));
+        h('button', { type: 'button', class: 'btn', icon: 'target', text: 'Highlight', 'aria-label': `Highlight ${l.id}`, disabled: !canRun, on: { click: () => highlight(l) } }),
+        res && !res.confirmed && !elsewhere ? h('button', { type: 'button', class: 'btn', icon: 'generate', text: 'Fix with AI', 'aria-label': `Fix ${l.id} with AI`, disabled: !canRun || !!keyBlock([state.settings.model]), on: { click: () => fix(l, res) } }) : null)),
+      h('td', { class: 'mono', text: show(locText(l)) + ((l.framePath || []).length ? ` (frame ${l.framePath.map((f) => f.selector).join(' > ')})` : '') }));
   });
   const failed = job && job.kind === 'fixLocator' && job.status === 'failed' ? message('error', job.error || 'Fix with AI failed.') : null;
   const running = job && job.kind === 'fixLocator' && jobRunning() ? h('p', { class: 'hint', role: 'status', text: job.progress }) : null;
   const priceNote = unpricedNote(state.settings.model, state.settings.pricing);
   setChildren(container,
     h('h2', { text: 'Verify locators' }),
-    h('p', { class: 'hint', text: `Checks the page open in this tab${state.tab.url ? ` (${state.tab.url})` : ''}. A locator passes with exactly one visible match in its frame, on the page where it was recorded. For a journey over several pages, open each page and verify again: earlier results are kept.` }),
+    h('p', { class: 'hint' }, `Checks the page open in this tab${state.tab.url ? ` (${state.tab.url})` : ''}. `,
+      infoTip('When a locator passes', 'A locator passes with exactly one visible match in its frame, on the page where it was recorded. For a journey over several pages, open each page and verify again: earlier results are kept.')),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-primary', text: ui.busy === 'verify' ? 'Verifying…' : 'Verify locators', disabled: !canRun, on: { click: () => verify() } }),
-      h('button', { type: 'button', class: 'btn', text: 'Clear highlights', disabled: state.tab.id == null, on: { click: clear } })),
+      h('button', { type: 'button', class: 'btn', icon: 'check', text: ui.busy === 'verify' ? 'Verifying…' : 'Verify locators', 'aria-busy': ui.busy === 'verify' ? 'true' : null, disabled: !canRun, on: { click: () => verify() } }),
+      h('button', { type: 'button', class: 'btn', icon: 'close', text: 'Clear highlights', disabled: state.tab.id == null, on: { click: clear } })),
     priceNote ? h('p', { class: 'hint', text: `Fix with AI: ${priceNote}` }) : null,
     ui.msg ? message(ui.msg[0], ui.msg[1]) : null,
     r && r.originWarning ? message('warning', r.originWarning) : null,
     r ? h('p', { role: 'status', id: 'verify-summary', tabindex: '-1', text: summaryText(r, run) }) : null,
-    h('div', { class: 'rtm-scroll', role: 'region', 'aria-label': 'Locator results', tabindex: '0' },
-      h('table', { class: 'verify-table' },
+    h('div', { class: 'table-scroll', role: 'region', 'aria-label': 'Locator results', tabindex: '0' },
+      h('table', { class: 'data-table verify-table' },
         h('caption', { class: 'visually-hidden', text: 'Structured locators and their results on the page' }),
-        h('thead', {}, h('tr', {}, ['Locator', 'How', 'Result', 'Actions'].map((t) => h('th', { scope: 'col', text: t })))),
+        h('thead', {}, h('tr', {}, ['Locator', 'Result', 'Actions', 'How'].map((t) => h('th', { scope: 'col', text: t })))),
         h('tbody', {}, rows))),
     failed, running,
     pendingView(run),
@@ -200,7 +201,7 @@ function pendingView(run) {
     refresh();
   };
   const again = () => fix(p.old, { text: (ui.result && ui.result.results[p.locatorId] && ui.result.results[p.locatorId].text) || 'not passing', detail: '' }, { locator: p.locator, oldCode: p.oldCode, newCode: p.newCode, result: `${v.text}${v.detail ? `. ${v.detail}` : ''}`, attempt: p.attempt || 1 });
-  return h('section', { class: 'section diff-section', 'aria-label': `Proposed fix for ${p.locatorId}` },
+  return h('section', { class: 'sub diff-section', 'aria-label': `Proposed fix for ${p.locatorId}` },
     h('h3', { text: `Proposed fix for ${p.locatorId}${p.attempt > 1 ? ` (attempt ${p.attempt})` : ''}` }),
     p.reason ? h('p', { text: show(p.reason) }) : null,
     h('div', { class: 'diff' },
@@ -216,22 +217,22 @@ function pendingView(run) {
           h('div', {}, h('div', { class: 'hint', text: 'Proposed' }), h('pre', { text: show(p.newCode) }))))),
     h('p', { role: 'status' }, h('strong', { text: 'On the page: ' }), h('span', { class: acceptable ? 'verify-pass' : 'verify-fail', text: acceptable ? `${v.text}. It can be accepted.` : why })),
     acceptable ? null : h('p', { class: 'hint', text: `${help ? `${help} Confirming the page yourself cannot replace this check. ` : ''}You can copy the fix or keep it as an unverified suggestion; ${p.locatorId} stays unresolved.` }),
-    h('div', { class: 'row', style: 'margin-top:8px' },
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Accept', disabled: !acceptable, 'aria-describedby': 'fix-why', on: { click: accept } }),
-      acceptable ? null : h('button', { type: 'button', class: 'btn', text: 'Try again', disabled: jobRunning() || !!keyBlock([state.settings.model]), on: { click: again } }),
-      h('button', { type: 'button', class: 'btn', text: 'Copy fix', on: { click: () => copyText(show(p.newCode), 'Fix') } }),
-      acceptable ? null : h('button', { type: 'button', class: 'btn', text: 'Save as unverified suggestion', on: { click: keep } }),
-      h('button', { type: 'button', class: 'btn', text: 'Reject', on: { click: reject } })),
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'btn', icon: 'check', text: 'Accept', disabled: !acceptable, 'aria-describedby': 'fix-why', on: { click: accept } }),
+      acceptable ? null : h('button', { type: 'button', class: 'btn', icon: 'refresh', text: 'Try again', disabled: jobRunning() || !!keyBlock([state.settings.model]), on: { click: again } }),
+      h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Copy fix', on: { click: () => copyText(show(p.newCode), 'Fix') } }),
+      acceptable ? null : h('button', { type: 'button', class: 'btn', icon: 'save', text: 'Save as unverified suggestion', on: { click: keep } }),
+      h('button', { type: 'button', class: 'btn', icon: 'close', text: 'Reject', on: { click: reject } })),
     h('span', { id: 'fix-why', class: 'visually-hidden', text: acceptable ? '' : why }));
 }
 
 function suggestionsView(run) {
   const list = run.suggestions || [];
   if (!list.length) return null;
-  return h('div', { class: 'section' }, h('h3', { text: 'Unverified suggestions' }),
+  return h('div', { class: 'sub' }, h('h3', { text: 'Unverified suggestions' }),
     h('p', { class: 'hint', text: 'Not applied to the code. Check them on the page before using them.' }),
     h('ul', {}, list.map((s, i) => h('li', {},
       `${s.locatorId}: ${show(locText(s.locator))} (${s.verification ? s.verification.text : 'not checked'}) `,
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Copy', 'aria-label': `Copy suggestion for ${s.locatorId}`, on: { click: () => copyText(show(s.newCode), 'Suggestion') } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Remove', 'aria-label': `Remove suggestion for ${s.locatorId}`, on: { click: async () => { await saveRun({ ...run, suggestions: list.filter((_, j) => j !== i) }); refresh(); } } })))));
+      h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Copy', 'aria-label': `Copy suggestion for ${s.locatorId}`, on: { click: () => copyText(show(s.newCode), 'Suggestion') } }),
+      h('button', { type: 'button', class: 'btn', icon: 'trash', text: 'Remove', 'aria-label': `Remove suggestion for ${s.locatorId}`, on: { click: async () => { await saveRun({ ...run, suggestions: list.filter((_, j) => j !== i) }); refresh(); } } })))));
 }

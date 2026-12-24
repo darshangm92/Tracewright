@@ -38,12 +38,12 @@ export function manualSection(o) {
   let started = false;
   let startError = '';
   const whyId = uid('why');
-  const copyBtn = h('button', { type: 'button', class: 'btn', text: 'Preview and copy the prompt', 'aria-describedby': whyId, on: { click: () => openCopy(o) } });
+  const copyBtn = h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Preview and copy the prompt', 'aria-describedby': whyId, on: { click: () => openCopy(o) } });
   const why = h('p', { class: 'hint', id: whyId });
   const waiting = h('div');
   const answer = h('textarea', { rows: 6, spellcheck: 'false', class: 'reference', placeholder: '{ "summary": … }', on: { input: () => update() } });
   if (o.kind === 'automation') answer.placeholder = '{ "files": … }';
-  const useBtn = h('button', { type: 'button', class: 'btn btn-primary', text: 'Use this answer', on: { click: use } });
+  const useBtn = h('button', { type: 'button', class: 'btn', icon: 'check', text: 'Use this answer', on: { click: use } });
   const status = h('div');
   const el = h('details', { class: 'tool manual', id: `manual-${o.kind}` },
     h('summary', {}, h('h3', { text: 'Without an API key' }), h('span', { class: 'hint', text: 'use your own AI tool' })),
@@ -110,11 +110,11 @@ function openCopy(o) {
     problem ? message('error', problem) : [
       h('p', { class: 'hint', text: `${req.text.length.toLocaleString()} characters, about ${req.estimate.inputTokens.toLocaleString()} tokens. ${req.maskMap.length} value${req.maskMap.length === 1 ? '' : 's'} replaced by placeholders. Every value detector is on for this text, also those turned off in Settings.` }),
       req.excludedEvents ? message('warning', `${req.excludedEvents} steps are over the 300-step limit and are not in the text.`) : null,
-      h('div', { class: 'field' }, h('span', { id: textId, class: 'pre-label', text: 'Read it before you copy it' }),
+      h('div', { class: 'code-block' }, h('div', { class: 'code-bar' }, h('span', { id: textId, text: 'Read it before you copy it' })),
         h('pre', { class: 'code preview-text', tabindex: '0', role: 'region', 'aria-labelledby': textId, text: req.text }))],
-    h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:8px' },
+    h('div', { class: 'row end' },
       h('button', { type: 'button', class: 'btn', text: 'Close', on: { click: () => close() } }),
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Copy prompt', disabled: !!problem, on: { click: copy } })));
+      h('button', { type: 'button', class: 'btn btn-primary', icon: 'copy', text: 'Copy prompt', disabled: !!problem, on: { click: copy } })));
   function close() { dlg.close(); dlg.remove(); }
   dlg.addEventListener('cancel', () => dlg.remove());
   document.body.appendChild(dlg);

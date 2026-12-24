@@ -9,7 +9,7 @@ import { filterCases, duplicateCase, nextId, normalizeTestCase, exportSelection 
 import { masking } from '../../shared/dual.js';
 import { validate, TEST_CASE_SCHEMA } from '../../shared/schema.js';
 import { testCasesToCsv } from '../../shared/exporters/csv.js';
-import { allProfiles, profileToCsv, mappingGuide, importLabel, importWarning, importArtifact } from '../../shared/exporters/tm-profiles.js';
+import { allProfiles, profileStatus, profileToCsv, mappingGuide, importLabel, importWarning, importArtifact } from '../../shared/exporters/tm-profiles.js';
 import { testCasesToJson } from '../../shared/exporters/json.js';
 import { testCasesToTxt } from '../../shared/exporters/txt.js';
 import { testCasesToMarkdown } from '../../shared/exporters/md.js';
@@ -23,7 +23,7 @@ import { formatUsd, unpricedNote } from '../../background/llm/usage.js';
 import { buildGenerationRequest, uncoveredFocus } from '../../background/generate-input.js';
 import { buildRegenerateRequest } from '../../background/quality-input.js';
 import { exportScores } from '../../shared/review.js';
-import { h, setChildren, field, select, checkbox, message, emptyState, downloadText, copyText, confirmDialog, announce, uid } from '../lib/ui.js';
+import { h, setChildren, field, select, checkbox, message, emptyState, help, downloadText, copyText, confirmDialog, announce, uid } from '../lib/ui.js';
 import { state, updateResults, undoResults, savePanel, saveSettings, jobRunning, setLocal, keyBlock } from '../lib/store.js';
 import { startModelJob } from '../lib/budget.js';
 import { runModelText, pastedCostText } from '../lib/manual.js';
@@ -160,24 +160,24 @@ function render(full) {
   if (!r || !r.testCases) {
     renderedFor = '';
     els.rtm = null;
-    const hist = h('div', { class: 'section' });
-    setChildren(els.root, emptyState('No test cases yet', 'Record a flow, then generate test cases on the Generate tab, or open a run from the history below.',
-      h('button', { type: 'button', class: 'btn', text: 'Go to Generate', on: { click: () => els.nav.select('generate', true) } })), hist);
+    const hist = h('div', { class: 'card' });
+    setChildren(els.root, h('div', { class: 'card' }, emptyState('No test cases yet', 'Record a flow, then generate test cases on the Generate tab, or open a run from the history below.',
+      h('button', { type: 'button', class: 'btn', icon: 'generate', text: 'Go to Generate', on: { click: () => els.nav.select('generate', true) } }))), hist);
     historySection(hist);
     return;
   }
   viewKey = JSON.stringify(viewSettings());
   if (full || renderedFor !== r.id) {
     renderedFor = r.id;
-    els.summary = h('div', { class: 'section' });
+    els.summary = h('div', { class: 'card' });
     els.pending = h('div', { 'aria-live': 'polite' });
-    els.review = h('div', { class: 'section', id: 'review-section' });
-    els.exports = h('div', { class: 'section' });
-    els.toolbar = h('div', { class: 'section' });
-    els.rtm = h('div', { class: 'section', id: 'rtm-section' });
+    els.review = h('div', { class: 'card', id: 'review-section' });
+    els.exports = h('div', { class: 'card' });
+    els.toolbar = h('div', { class: 'card' });
+    els.rtm = h('div', { class: 'card', id: 'rtm-section' });
     els.list = h('div', { role: 'list', 'aria-label': 'Test cases' });
-    els.original = h('div', { class: 'section' });
-    els.history = h('div', { class: 'section' });
+    els.original = h('div', { class: 'card' });
+    els.history = h('div', { class: 'card' });
     setChildren(els.root, els.summary, els.pending, els.review, els.rtm, els.exports, els.toolbar, els.list, els.original, els.history);
     historySection(els.history);
   }
@@ -240,10 +240,10 @@ function renderOriginal() {
   const name = exportFilename('original-output', objectOrPage(), 'json');
   setChildren(els.original,
     h('details', {},
-      h('summary', {}, h('h2', { text: `Original model output (${o.testCases.length} case${o.testCases.length === 1 ? '' : 's'})`, style: 'display:inline' })),
-      h('p', { class: 'hint', text: 'The cases as the model returned them, before any edit, regeneration or deletion. Appended and retried batches are included.' }),
+      h('summary', {}, h('h2', { text: `Original model output (${o.testCases.length} case${o.testCases.length === 1 ? '' : 's'})` })),
+      help('The cases as the model returned them.', 'What this list holds', 'The cases before any edit, regeneration or deletion. Appended and retried batches are included.'),
       h('ul', {}, unmask(o.testCases).map((c) => h('li', { text: `${c.id}: ${c.title}` }))),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Download original as JSON', on: { click: () => {
+      h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download original as JSON', on: { click: () => {
         const keep = viewSettings().keepMaskedInExports;
         const data = keep ? o : masking.unmaskDeep(o, maskMap());
         downloadText(name, JSON.stringify({ masked: keep, ...data }, null, 2), 'application/json');
@@ -280,7 +280,7 @@ function batchList(r) {
   const why = jobBlocker() || (sameRecording ? '' : 'Open the recording these cases came from to retry.');
   const status = { done: 'Done', failed: 'Failed', notRun: 'Not run', cancelled: 'Cancelled' };
   const job = state.job;
-  return h('div', {},
+  return h('div', { class: 'sub' },
     h('h3', { text: `Batches (${n})` }),
     h('ul', { class: 'batch-list' }, list.map((b) => {
       const range = `TC-${String(b.firstId).padStart(3, '0')} to TC-${String(b.firstId + b.count - 1).padStart(3, '0')}`;
@@ -290,7 +290,7 @@ function batchList(r) {
         h('span', { class: `status-text ${ok ? 'status-done' : 'status-failed'}`, text: ok ? `${status.done}, ${b.received} case${b.received === 1 ? '' : 's'}` : status[b.status] || b.status }),
         !ok && b.error ? h('span', { class: 'hint', text: b.error }) : null,
         !ok ? h('button', {
-          type: 'button', class: 'btn btn-small', text: 'Retry failed batch', 'aria-label': `Retry batch ${b.index + 1}`, disabled: !!why,
+          type: 'button', class: 'btn', icon: 'refresh', text: 'Retry failed batch', 'aria-label': `Retry batch ${b.index + 1}`, disabled: !!why,
           on: { click: () => retryBatch(r, b) },
         }) : null);
     })),
@@ -329,7 +329,7 @@ function renderRtm() {
     ? keyBlock([runModel()])
     : jobRunning() ? 'A job is running.'
       : !rec || rec.id !== results().recordingId ? 'Open the recording these cases came from to generate more.' : '';
-  const table = h('table', { class: 'rtm-table' },
+  const table = h('table', { class: 'data-table rtm-table' },
     h('caption', { class: 'visually-hidden', text: 'Acceptance criteria by test case' }),
     h('thead', {}, h('tr', {},
       h('th', { scope: 'col', text: 'Criterion' }),
@@ -343,10 +343,10 @@ function renderRtm() {
     h('h2', { text: 'Requirements traceability' }),
     h('p', { role: 'status', text: `${covered} of ${t.rows.length} criteria covered.` }),
     stale ? message('info', 'The criteria on the Context tab changed since these cases were generated. The matrix shows the criteria used for this run; generating for uncovered criteria uses the current ones.') : null,
-    h('div', { class: 'rtm-scroll', tabindex: '0', role: 'region', 'aria-label': 'Traceability matrix' }, table),
-    t.uncovered.length ? h('div', { class: 'row', style: 'margin-top:8px' },
+    h('div', { class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': 'Traceability matrix' }, table),
+    t.uncovered.length ? h('div', { class: 'row' },
       h('button', {
-        type: 'button', class: 'btn btn-primary', text: `Generate cases for uncovered criteria (${t.uncovered.length})`, disabled: !!why,
+        type: 'button', class: 'btn', icon: 'generate', text: `Generate cases for uncovered criteria (${t.uncovered.length})`, disabled: !!why,
         on: { click: async () => {
           // Owner decision 34: the uncovered-criteria run is budget-checked like any other model call.
           const focus = uncoveredFocus(results(), state.recording);
@@ -395,7 +395,7 @@ function renderExports() {
   const saveView = (patch) => saveSettings({ results: patch });
   const masked = maskMap().length;
   const scopeId = uid('scope');
-  const btn = (text, onClick) => h('button', { type: 'button', class: 'btn btn-small', text, 'aria-describedby': scopeId, on: { click: onClick } });
+  const btn = (text, onClick) => h('button', { type: 'button', class: 'btn', icon: text.startsWith('Copy') ? 'copy' : 'download', text, 'aria-describedby': scopeId, on: { click: onClick } });
   els.exportButtons = [
     btn('Download CSV', dl('csv', (x) => testCasesToCsv(x.cases, { scores: x.scores }), 'text/csv')),
     btn('Download TXT', dl('txt', (x) => testCasesToTxt(exportSuite(x)))),
@@ -414,7 +414,7 @@ function renderExports() {
   // EXP-02 / owner decision 43: a test management profile, with its mapping guide.
   const profiles = allProfiles(state.settings.exportProfiles);
   const chosen = profiles.find((p) => p.id === state.settings.exportProfileId) || profiles[0];
-  const profileSelect = h('select', { 'aria-label': 'Export profile', on: { change: (e) => saveSettings({ exportProfileId: e.target.value }) } },
+  const profileSelect = h('select', { id: 'tm-profile', 'aria-label': 'Export profile', on: { change: (e) => saveSettings({ exportProfileId: e.target.value }) } },
     profiles.map((p) => h('option', { value: p.id, text: p.name, selected: p.id === chosen.id })));
   const tmDownload = async () => {
     const x = exportScope();
@@ -425,8 +425,9 @@ function renderExports() {
     downloadText(file, profileToCsv(x.cases, p, { scores: x.scores }), 'text/csv');
     setTimeout(() => downloadText(file.replace(/\.csv$/, '-mapping-guide.txt'), mappingGuide(p, { file, count: x.cases.length })), 300);
   };
-  els.tmRow = h('div', { class: 'row', style: 'margin-top:6px' },
-    h('label', { text: 'Download for', for: 'tm-profile' }), Object.assign(profileSelect, { id: 'tm-profile' }),
+  els.tmRow = h('div', { class: 'sub' },
+    field('Download for', profileSelect, `${importLabel(chosen)}, not spreadsheet-safe: values are exact.`,
+      ['What this file is for', `${chosen.name}: ${profileStatus(chosen)} A mapping guide downloads with the CSV.`]),
     els.tmBtn = btn('Download profile CSV', tmDownload));
   if (criteria().length) {
     // EXP-06 RTM as .csv and .md.
@@ -435,19 +436,19 @@ function renderExports() {
       btn('RTM CSV', rtmDl('csv', (x) => rtmToCsv(x.criteria, x.allCases), 'text/csv')),
       btn('RTM MD', rtmDl('md', (x) => rtmToMarkdown(x.criteria, x.allCases), 'text/markdown')));
   }
-  els.scope = h('p', { class: 'hint', id: scopeId, 'aria-live': 'polite', style: 'margin-top:6px' });
+  els.scope = h('p', { class: 'hint', id: scopeId, 'aria-live': 'polite' });
   setChildren(els.exports,
     h('h2', { text: 'Export' }),
-    h('div', { class: 'row' }, els.exportButtons),
-    els.tmRow,
-    h('p', { class: 'hint', text: `${chosen.name}: ${chosen.status || 'your profile; verify with your tool\'s import wizard.'} ${importLabel(chosen)}, not spreadsheet-safe: values are exact. A mapping guide downloads with the CSV.` }),
     els.scope,
-    h('div', { class: 'row', style: 'margin-top:6px' },
-      checkbox('Show original values locally', v.showOriginal, (on) => saveView({ showOriginal: on })),
-      checkbox('Keep masked in exports', v.keepMaskedInExports, (on) => saveView({ keepMaskedInExports: on }))),
-    h('p', { class: 'hint', text: masked
-      ? `${masked} value${masked === 1 ? ' was' : 's were'} masked before anything left this computer. Placeholders such as <EMAIL_1> are restored only on this computer; <MASKED> values cannot be restored.`
-      : 'No values were masked in this run.' }));
+    h('div', { class: 'btn-grid' }, els.exportButtons),
+    els.tmRow,
+    h('div', { class: 'sub' },
+      h('div', { class: 'radio-col' },
+        checkbox('Show original values locally', v.showOriginal, (on) => saveView({ showOriginal: on })),
+        checkbox('Keep masked in exports', v.keepMaskedInExports, (on) => saveView({ keepMaskedInExports: on }))),
+      masked
+        ? help(`${masked} value${masked === 1 ? ' was' : 's were'} masked before anything left this computer.`, 'What can be restored', 'Placeholders such as <EMAIL_1> are restored only on this computer; <MASKED> values cannot be restored.')
+        : h('p', { class: 'hint', text: 'No values were masked in this run.' })));
   updateScope();
 }
 
@@ -487,8 +488,8 @@ function renderToolbar() {
       criteria().length ? select([{ value: '', label: 'All criteria' }, ...criteria().map((c) => ({ value: c.id, label: c.id }))], filters.criterion, (v) => setFilter('criterion', v), { 'aria-label': 'Filter by acceptance criterion' }) : null,
       distinct('tag').length ? select(opt(distinct('tag'), 'All tags'), filters.tag, (v) => setFilter('tag', v), { 'aria-label': 'Filter by tag' }) : null),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Add manual case', on: { click: addManual } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Undo last change', disabled: !state.resultsUndo, on: { click: async () => { await undoResults(); announce('Last change undone.'); } } })));
+      h('button', { type: 'button', class: 'btn', icon: 'plus', text: 'Add manual case', on: { click: addManual } }),
+      h('button', { type: 'button', class: 'btn', icon: 'undo', text: 'Undo last change', disabled: !state.resultsUndo, on: { click: async () => { await undoResults(); announce('Last change undone.'); } } })));
 }
 
 function renderList() {
@@ -510,7 +511,7 @@ function renderList() {
   readHints();
   const cards = visible.map((c) => card(c, sel));
   setChildren(els.list,
-    h('div', { class: 'row spread', style: 'margin-bottom:8px' },
+    h('div', { class: 'row spread list-head' },
       h('label', { class: 'check' }, selectAll, `Select all visible (${visible.length})`),
       els.selHint = h('span', { class: 'hint', 'aria-live': 'polite', text: selHintText(sel) })),
     cards.length ? cards : emptyState('No matching cases', 'Change the search or filters.'));
@@ -593,16 +594,16 @@ function caseBody(c, bodyId, stored) {
     list('Data setup', c.dataSetup),
     list('Test data', c.testData),
     h('h4', { text: 'Steps' }),
-    h('table', { class: 'steps-table' },
-      h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: '#' }), h('th', { scope: 'col', text: 'Action' }), h('th', { scope: 'col', text: 'Expected' }))),
-      h('tbody', {}, (c.steps || []).map((s) => h('tr', {}, h('td', { text: String(s.step) }), h('td', { text: s.action }), h('td', { text: s.expected }))))),
+    h('table', { class: 'data-table steps-table' },
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col', class: 'num', text: '#' }), h('th', { scope: 'col', text: 'Action' }), h('th', { scope: 'col', text: 'Expected' }))),
+      h('tbody', {}, (c.steps || []).map((s) => h('tr', {}, h('td', { class: 'num', text: String(s.step) }), h('td', { text: s.action }), h('td', { text: s.expected }))))),
     h('h4', { text: 'Expected result' }), h('p', { text: c.expectedResult }),
     c.automationCandidate ? h('p', { class: 'hint', text: `Automation candidate: ${c.automationCandidate.value ? 'Yes' : 'No'}${c.automationCandidate.reason ? ' (' + c.automationCandidate.reason + ')' : ''}` }) : null,
     stored ? caseReviewBlock(stored, { unmask, why: jobBlocker() }) : null,
-    h('div', { class: 'row', style: 'margin-top:8px' },
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Edit', 'aria-label': `Edit ${c.id}`, on: { click: () => { startEditing(c); renderList(); } } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Duplicate', on: { click: () => duplicate(c.id) } }),
-      h('button', { type: 'button', class: 'btn btn-small btn-danger', text: 'Delete', on: { click: () => remove(c.id) } })),
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('button', { type: 'button', class: 'btn', icon: 'edit', text: 'Edit', 'aria-label': `Edit ${c.id}`, on: { click: () => { startEditing(c); renderList(); } } }),
+      h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Duplicate', on: { click: () => duplicate(c.id) } }),
+      h('button', { type: 'button', class: 'btn btn-danger', icon: 'trash', text: 'Delete', on: { click: () => remove(c.id) } })),
     regenerateForm(c));
 }
 
@@ -625,11 +626,11 @@ function regenerateForm(c) {
     if (res.ok) notes.delete(c.id);
     announce(res.ok ? `Regenerating ${c.id}.` : res.error || 'Regeneration could not start.');
   };
-  return h('details', { class: 'regen', style: 'margin-top:8px' },
+  return h('details', { class: 'sub' },
     h('summary', { text: 'Regenerate with AI' }),
-    field(`What to change in ${c.id}`, ta, 'The model rewrites this case only. You compare both versions before anything is replaced.'),
+    field(`What to change in ${c.id}`, ta, 'You compare both versions before anything is replaced.'),
     h('div', { class: 'row spread' }, counter,
-      h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Regenerate', 'aria-label': `Regenerate ${c.id}`, disabled: !!why, on: { click: go } })),
+      h('button', { type: 'button', class: 'btn', icon: 'refresh', text: 'Regenerate', 'aria-label': `Regenerate ${c.id}`, disabled: !!why, on: { click: go } })),
     // Owner decision 37: an unknown price is said before the call.
     priceNote ? h('p', { class: 'hint', text: priceNote }) : null,
     why ? h('p', { class: 'hint', text: why }) : null);
@@ -673,9 +674,9 @@ function addManual() {
     field('Steps', f.steps, 'One step per line: action | expected result'),
     field('Expected result', f.expected),
     err,
-    h('div', { class: 'row', style: 'justify-content:flex-end' },
+    h('div', { class: 'row end' },
       h('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: () => { dlg.close(); dlg.remove(); } } }),
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Add case', on: { click: submit } })));
+      h('button', { type: 'button', class: 'btn btn-primary', icon: 'plus', text: 'Add case', on: { click: submit } })));
   async function submit() {
     const lines = (t) => t.split('\n').map((x) => x.trim()).filter(Boolean);
     const draft = normalizeTestCase({

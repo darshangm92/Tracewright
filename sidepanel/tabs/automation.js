@@ -12,7 +12,9 @@ import { exportFilename } from '../../shared/exporters/filenames.js';
 import { buildAutomationRequest, automationTarget, referenceKey } from '../../background/automate-input.js';
 import { formatUsd, estimateCostText } from '../../background/llm/usage.js';
 import { parseDataFile, rowsToCsv, rowsToJson } from '../../shared/data-file.js';
-import { h, setChildren, field, select, message, emptyState, downloadText, downloadBlob, copyText, debounce, announce, uid, checkbox } from '../lib/ui.js';
+import { h, setChildren, field, select, message, emptyState, heading, help, infoTip, downloadText, downloadBlob, copyText, debounce, announce, uid, checkbox } from '../lib/ui.js';
+import { icon } from '../lib/icons.js';
+import { codeParts } from '../../shared/highlight.js';
 import { state, saveSettings, jobRunning, keyBlock } from '../lib/store.js';
 import { startModelJob } from '../lib/budget.js';
 import { manualSection, runModelText, pastedCostText } from '../lib/manual.js';
@@ -49,12 +51,13 @@ let manual = null;
 
 export function mount(container, n) {
   nav = n;
-  els.cases = h('div', { class: 'section', 'aria-live': 'polite' });
-  els.form = h('div', { class: 'section' });
-  els.reference = h('div', { class: 'section' });
-  els.action = h('div', { class: 'section' });
-  els.output = h('div', { class: 'section' });
-  els.verify = h('div', { class: 'section', id: 'verify-section' });
+  els.cases = h('div', { class: 'card', 'aria-live': 'polite' });
+  els.form = h('div', { class: 'card' });
+  els.reference = h('div', { class: 'card' });
+  els.estimate = h('div', { class: 'card' });
+  els.output = h('div');
+  els.verify = h('div', { class: 'card', id: 'verify-section' });
+  els.action = h('div', { class: 'next-step', role: 'group', 'aria-label': 'Generate scripts' }); // T46 the footer
   // T30 keyless mode.
   manual = manualSection({
     kind: 'automation', job: 'automate',
@@ -64,7 +67,7 @@ export function mount(container, n) {
       return selectedIds().length ? '' : 'Select test cases on the Results tab first.';
     },
   });
-  setChildren(container, els.cases, els.form, els.reference, els.action, h('div', { class: 'section' }, manual.el), els.output, els.verify);
+  setChildren(container, els.cases, els.form, els.reference, els.estimate, h('div', { class: 'card' }, manual.el), els.output, els.verify, els.action);
   renderForm();
   renderDynamic();
 }
@@ -129,18 +132,19 @@ function renderForm() {
   els.loginInputs = {};
   els.loginHint = h('p', { class: 'hint', 'aria-live': 'polite' });
   setChildren(els.form,
-    h('h2', { text: 'Script' }),
+    heading('Script', 'Style of the code', `Default style without a reference: ${FRAMEWORKS[t.framework].conventions[t.language]}`),
     h('div', { class: 'grid-2' }, field('Framework', fwSelect), field('Language', langSelect)),
-    h('p', { class: 'hint', text: `Default style without a reference: ${FRAMEWORKS[t.framework].conventions[t.language]}` }),
     // AUTO-03 output structure; AUTO-04 data-driven (owner decision 32).
     radios('output-structure', 'Output structure', STRUCTURE_OPTIONS, auto().structure === 'pom' ? 'pom' : 'single', (v) => saveAuto({ structure: v })),
-    checkbox('Data-driven: cases with the same steps share one test and a data file', !!auto().dataDriven, (v) => saveAuto({ dataDriven: v })),
-    h('p', { class: 'hint', text: 'Only cases whose steps match are combined. Every value in the data file is checked against your recording and cases; if the check fails, the cases are written as separate tests instead.' }),
-    h('p', { class: 'hint', text: 'Recorded login steps are never replayed; the login below replaces them.' }),
+    h('div', { class: 'opt' },
+      h('div', { class: 'opt-head' },
+        checkbox('Data-driven: cases with the same steps share one test and a data file', !!auto().dataDriven, (v) => saveAuto({ dataDriven: v })),
+        infoTip('How cases are combined', 'Only cases whose steps match are combined. Every value in the data file is checked against your recording and cases; if the check fails, the cases are written as separate tests instead.'))),
     radios('login-strategy', 'Login', LOGIN_OPTIONS, auto().loginStrategy, (v) => saveAuto({ loginStrategy: v }), els.loginInputs),
+    h('p', { class: 'hint', text: 'It replaces the recorded login steps, which are never replayed.' }),
     els.loginHint,
     radios('value-mode', 'Generate scripts with', VALUE_OPTIONS, auto().valueMode, (v) => saveAuto({ valueMode: v })),
-    h('p', { class: 'hint', text: 'Scripts are always generated from masked values. "Original values" restores placeholders such as <EMAIL_1> on this computer only; <MASKED> values have no original and stay masked.' }));
+    help('Scripts are always generated from masked values.', 'What is restored', '"Original values" restores placeholders such as <EMAIL_1> on this computer only; <MASKED> values have no original and stay masked.'));
   renderReference(t);
 }
 
@@ -177,10 +181,11 @@ function renderReference(t) {
   setChildren(els.reference,
     h('h2', { text: 'Reference script' }),
     field(`Reference script for ${FRAMEWORKS[t.framework].label} ${t.language} (optional)`, ta,
-      'Paste one representative test. It sets flow, structure and style. Locators, waits and assertions always follow the locator rules; every departure is listed under "Deviations from reference".'),
+      'Paste one representative test.',
+      ['What the pasted test changes', 'It sets flow, structure and style. Locators, waits and assertions always follow the locator rules; every departure is listed under "Deviations from reference".']),
     h('div', { class: 'row spread' }, counter, h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Load file', on: { click: () => fileInput.click() } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Clear reference', on: { click: async () => { ta.value = ''; counter.textContent = `0 / ${REFERENCE_MAX.toLocaleString()}`; await saveReference(''); updateLoginAvailability(''); announce('Reference script cleared.'); } } }))),
+      h('button', { type: 'button', class: 'btn', icon: 'upload', text: 'Load file', on: { click: () => fileInput.click() } }),
+      h('button', { type: 'button', class: 'btn', icon: 'close', text: 'Clear reference', on: { click: async () => { ta.value = ''; counter.textContent = `0 / ${REFERENCE_MAX.toLocaleString()}`; await saveReference(''); updateLoginAvailability(''); announce('Reference script cleared.'); } } }))),
     fileInput,
     err);
   updateLoginAvailability(text);
@@ -234,7 +239,7 @@ function renderCases(ids) {
     ids.length > AUTOMATION_WARN_CASES
       ? message('warning', `${ids.length} cases selected. Smaller batches give more complete scripts: select ${AUTOMATION_WARN_CASES} or fewer.`)
       : null,
-    h('button', { type: 'button', class: 'btn btn-small', text: 'Go to Results', on: { click: () => nav.select('results', true) } }));
+    h('button', { type: 'button', class: 'btn', icon: 'check', text: 'Choose cases', 'aria-label': 'Choose cases: go to Results', title: 'Go to Results', on: { click: () => nav.select('results', true) } }));
 }
 
 function renderAction(ids) {
@@ -250,23 +255,26 @@ function renderAction(ids) {
   const t = automationTarget(state.settings);
   const est = req && req.estimate;
   const costText = estimateCostText(est);
-  setChildren(els.action,
+  setChildren(els.estimate,
+    est ? h('h2', { text: 'Estimate' }) : null,
     est ? h('div', { class: 'stat-row' },
       h('span', {}, 'Input ', h('strong', { text: `~${est.inputTokens.toLocaleString()}` }), ' tokens'),
       h('span', {}, 'Output ', h('strong', { text: `~${est.outputTokens.toLocaleString()}` }), ' tokens'),
       h('span', {}, 'Cost ', h('strong', { text: costText }))) : null,
     est && est.tpmWarning ? message('warning', `This request (~${(est.inputTokens + est.outputTokens).toLocaleString()} tokens) is above your tokens-per-minute limit for this model (${est.tpmLimit.toLocaleString()}). Select fewer cases or pick another model.`) : null,
     req && req.loginStepsRemoved ? h('p', { class: 'hint', text: `${req.loginStepsRemoved} recorded login step(s) will not be sent; the login strategy replaces them.` }) : null,
-    req && req.recordingMismatch ? message('warning', 'The test cases were generated from a different recording than the current one. Locators come from the current recording.') : null,
-    h('button', {
-      type: 'button', class: 'btn btn-primary', id: 'automate-btn', disabled: !!why, 'aria-describedby': 'automate-why',
-      text: jobRunning() && job && job.kind === 'automate' ? 'Generating…' : `Generate ${FRAMEWORKS[t.framework].label} ${t.language}`,
-      on: { click: () => generate(ids, false) },
-    }),
-    h('p', { class: 'hint', id: 'automate-why', text: why, style: 'margin-top:6px' }),
+    req && req.recordingMismatch ? message('warning', 'The test cases were generated from a different recording than the current one. Locators come from the current recording.') : null);
+  const busy = jobRunning() && !!job && job.kind === 'automate';
+  setChildren(els.action,
     lastError ? message('error', lastError) : null,
     job && job.kind === 'automate' && job.mode !== 'pasted' && job.status === 'failed' ? message('error', job.error || 'Script generation failed.') : null,
-    job && job.kind === 'automate' && job.status === 'cancelled' ? message('info', 'Script generation cancelled.') : null);
+    job && job.kind === 'automate' && job.status === 'cancelled' ? message('info', 'Script generation cancelled.') : null,
+    h('p', { class: 'next-summary', id: 'automate-why', text: why || (est ? `${ids.length} ${ids.length === 1 ? 'case' : 'cases'} · ~${(est.inputTokens + est.outputTokens).toLocaleString()} tokens · ${costText}` : '') }),
+    h('button', {
+      type: 'button', class: 'btn btn-primary', id: 'automate-btn', icon: 'automation', disabled: !!why, 'aria-describedby': 'automate-why', 'aria-busy': busy ? 'true' : null,
+      text: busy ? 'Generating…' : `Generate ${FRAMEWORKS[t.framework].label} ${t.language}`,
+      on: { click: () => generate(ids, false) },
+    }));
 }
 
 async function generate(ids, continueRun) {
@@ -294,7 +302,7 @@ function renderOutput() {
   if (key === outputKey) return;
   outputKey = key;
   if (!run || !run.files) {
-    setChildren(els.output, emptyState('No scripts yet', 'Select cases on the Results tab, then generate scripts here.'));
+    setChildren(els.output, h('div', { class: 'card' }, emptyState('No scripts yet', 'Select cases on the Results tab, then generate scripts here.')));
     return;
   }
   const files = filesForMode(run, mode);
@@ -303,7 +311,7 @@ function renderOutput() {
   const fence = LANGUAGE_INFO[run.language] ? LANGUAGE_INFO[run.language].fence : '';
   const mdName = exportFilename('automation', objectOrPage(run), 'md');
   const mdText = () => filesToMarkdown(run, files);
-  setChildren(els.output,
+  setChildren(els.output, h('div', { class: 'card' },
     h('h2', { text: `${run.frameworkLabel || run.framework} ${run.language}: ${files.length} file${files.length === 1 ? '' : 's'}` }),
     h('div', { class: 'stat-row' },
       h('span', {}, 'Cases ', h('strong', { text: (run.caseIds || []).join(', ') })),
@@ -317,14 +325,14 @@ function renderOutput() {
     run.warnings && run.warnings.length ? message('warning', 'Notes on this run', run.warnings) : null,
     run.missingCases && run.missingCases.length ? h('div', {},
       message('warning', `No script for ${run.missingCases.join(', ')}.${run.truncated ? ' The answer was cut off at the output limit.' : ''}`),
-      h('button', { type: 'button', class: 'btn', disabled: jobRunning(), text: `Generate the remaining cases (${run.missingCases.length})`, on: { click: () => generate(run.missingCases, true) } })) : null,
+      h('button', { type: 'button', class: 'btn', icon: 'generate', disabled: jobRunning(), text: `Generate the remaining cases (${run.missingCases.length})`, on: { click: () => generate(run.missingCases, true) } })) : null,
     run.issues && run.issues.length ? message('warning', CODE_CHECK_TITLE, codeIssueLines(run)) : null,
     groundingSection(run, mode),
     classSection(run),
-    h('div', { class: 'row', style: 'margin:8px 0' },
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Download all as .zip', on: { click: () => downloadZip(run, files, mode) } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'All files as .md', on: { click: () => downloadText(mdName, mdText(), 'text/markdown') } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Copy all as Markdown', on: { click: () => copyText(mdText(), 'Markdown') } })),
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download all as .zip', on: { click: () => downloadZip(run, files, mode) } }),
+      h('button', { type: 'button', class: 'btn', icon: 'download', text: 'All files as .md', on: { click: () => downloadText(mdName, mdText(), 'text/markdown') } }),
+      h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Copy all as Markdown', on: { click: () => copyText(mdText(), 'Markdown') } }))),
     pagesSection(run),
     dataSection(run),
     files.map((f) => fileCard(f, fence, run.language)),
@@ -356,11 +364,12 @@ function groundingSection(run, mode) {
   const open = lines.filter((l) => !/: fixed with AI and checked on the page\.$/.test(l));
   if (!open.length) return message('ok', head, lines.length ? lines : undefined);
   const ids = flaggedIds(run);
-  return h('div', { class: 'section', role: 'group', 'aria-label': 'Grounding' },
+  return h('div', { class: 'sub', role: 'group', 'aria-label': 'Grounding' },
     message('warning', `${head} Not from the recording: each is a gap with a TODO in the code. Check it on your test site before you run the script.`, lines),
     ids.length ? h('button', {
       type: 'button',
-      class: 'btn btn-small',
+      class: 'btn',
+      icon: 'target',
       text: `Verify only these on the page (${ids.length})`,
       disabled: jobRunning(),
       on: { click: () => verifyOnly(ids) },
@@ -371,7 +380,7 @@ function groundingSection(run, mode) {
 function classSection(run) {
   const lines = locatorClassLines(run);
   if (!lines.length) return null;
-  return h('details', { class: 'section' }, h('summary', { text: 'Locators by class (diagnostic)' }), h('ul', {}, lines.map((x) => h('li', { text: x }))));
+  return h('details', { class: 'sub' }, h('summary', { text: 'Locators by class (diagnostic)' }), h('ul', {}, lines.map((x) => h('li', { text: x }))));
 }
 
 /**
@@ -381,7 +390,7 @@ function classSection(run) {
 function validationSection(run) {
   const r = executionReadiness(run);
   const t = readinessText(r);
-  return h('div', { class: 'section', role: 'group', 'aria-label': 'Validation status' },
+  return h('div', { class: 'sub', role: 'group', 'aria-label': 'Validation status' },
     h('h3', { text: 'Validation status' }),
     message(r.overall === 'blocked' ? 'error' : r.overall === 'accepted' ? 'ok' : 'warning', t.headline, t.blockers.length ? t.blockers : undefined),
     h('dl', { class: 'validation' }, r.stages.map((s) => [h('dt', { text: s.label }), h('dd', {}, h('span', { class: `tag status-${s.status}`, text: s.status }), ` ${s.detail}`)])),
@@ -401,9 +410,9 @@ function downloadZip(run, files, mode) {
 /** AUTO-03 The page classes code asked for, with the steps each owns. */
 function pagesSection(run) {
   if (run.structure !== 'pom' || !run.pages || !run.pages.length) return null;
-  return h('div', { class: 'section' }, h('h3', { text: 'Page classes' }),
+  return h('div', { class: 'card' }, h('h2', { text: 'Page classes' }),
     h('ul', {}, run.pages.map((p) => h('li', { text: `${p.className}: recorded steps ${p.steps.join(', ')}` }))),
-    h('p', { class: 'hint', text: 'Each locator in a page class is marked NOT YET CONFIRMED. Add a dated CONFIRMED note after running it on your test site (locator strategy, step 4).' }));
+    help('Each locator in a page class is marked NOT YET CONFIRMED.', 'How to confirm a locator', 'Add a dated CONFIRMED note after running it on your test site.'));
 }
 
 /** AUTO-04 / owner decision 32 What the data-driven checks found. */
@@ -412,14 +421,21 @@ function dataSection(run) {
   if (!run.dataDriven || !c) return null;
   if (c.fellBack) return null; // the warning above says why
   const groups = (c.groups || []).map((g) => `${g.id}: ${g.caseIds.join(', ')}`);
-  return h('div', { class: 'section' }, h('h3', { text: 'Data-driven checks' }),
+  return h('div', { class: 'card' }, h('h2', { text: 'Data-driven checks' }),
     c.consolidated.length
       ? message('ok', `${c.rows} data row${c.rows === 1 ? '' : 's'} for ${c.consolidated.join(', ')}. Every row maps to its case, every value was found in your recording or cases, and expected results stay with their own row.`)
       : h('p', { class: 'hint', text: 'No cases were combined.' }),
     groups.length ? h('p', { class: 'hint', text: `Cases with the same steps: ${groups.join('; ')}.` }) : null);
 }
 
+/** T42 Show source code in a `code` element, with colors where the language is known. */
+function paint(el, text, lang) {
+  setChildren(el, codeParts(text, lang).map((p) => (p.kind ? h('span', { class: `tok-${p.kind}`, text: p.text }) : p.text)));
+}
+
 function fileCard(f, fence, language) {
+  const ext = (f.name.match(/\.(json|csv)$/i) || [])[1];
+  const lang = ext ? ext.toUpperCase() : language || 'Text';
   const codeId = uid('code');
   // AUTO-04 the data file as .csv (and .json for TypeScript and JavaScript). Owner decision 35: a test asset with
   // exact values, labeled as not protected for spreadsheet apps (no formula guard).
@@ -428,27 +444,30 @@ function fileCard(f, fence, language) {
   if (f.role === 'data') {
     const d = parseDataFile(f.content, f.path);
     const base = f.name.replace(/\.(json|csv)$/i, '');
-    assetNote = h('p', { class: 'hint', style: 'margin:4px 8px 0', text: 'Test data file, read by the generated test code. Values are kept exactly as in your cases, so a value starting with =, +, - or @ is data. Not protected for spreadsheet apps: edit it in a code editor; opening and saving it in a spreadsheet can change values.' });
-    if (!d.error && d.format === 'json') extra = h('button', { type: 'button', class: 'btn btn-small', text: 'Download as .csv', 'aria-label': `Download ${f.name} as .csv`, on: { click: () => downloadText(`${base}.csv`, rowsToCsv(d.columns, d.rows), 'text/csv') } });
-    if (!d.error && d.format === 'csv' && (language === 'TypeScript' || language === 'JavaScript')) extra = h('button', { type: 'button', class: 'btn btn-small', text: 'Download as .json', 'aria-label': `Download ${f.name} as .json`, on: { click: () => downloadText(`${base}.json`, rowsToJson(d.rows), 'application/json') } });
+    assetNote = help('Not protected for spreadsheet apps: edit it in a code editor.', 'About the test data file', 'It is read by the generated test code. Values are kept exactly as in your cases, so a value starting with =, +, - or @ is data. Opening and saving it in a spreadsheet can change values.');
+    if (!d.error && d.format === 'json') extra = h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download as .csv', 'aria-label': `Download ${f.name} as .csv`, on: { click: () => downloadText(`${base}.csv`, rowsToCsv(d.columns, d.rows), 'text/csv') } });
+    if (!d.error && d.format === 'csv' && (language === 'TypeScript' || language === 'JavaScript')) extra = h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download as .json', 'aria-label': `Download ${f.name} as .json`, on: { click: () => downloadText(`${base}.json`, rowsToJson(d.rows), 'application/json') } });
   }
-  const code = h('code', { text: f.content });
-  return h('section', { class: 'file', 'aria-label': f.name },
+  const code = h('code');
+  paint(code, f.content, lang);
+  return h('section', { class: 'card file', 'aria-label': f.name },
     h('div', { class: 'file-head' },
       h('span', {}, h('span', { class: 'file-name', text: f.name }), h('span', { class: 'tag', text: f.role === 'data' ? 'test data' : f.role }),
         f.doubleEscaped ? h('span', { class: 'tag', text: 'blocked' }) : null,
         (f.recordIds && f.recordIds.length) || (f.placeholderUses && f.placeholderUses.length) || (f.unsupportedDependencies && f.unsupportedDependencies.length) ? h('span', { class: 'tag', text: 'needs correction' }) : null),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Download', 'aria-label': `Download ${f.name}`, on: { click: () => downloadText(f.name, f.content) } }),
+        h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download', 'aria-label': `Download ${f.name}`, on: { click: () => downloadText(f.name, f.content) } }),
         extra,
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Download as .txt', 'aria-label': `Download ${f.name} as .txt`, on: { click: () => downloadText(`${f.name}.txt`, f.content) } }),
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Copy', 'aria-label': `Copy ${f.name}`, on: { click: () => copyText(f.content, f.name) } }))),
+        h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download as .txt', 'aria-label': `Download ${f.name} as .txt`, on: { click: () => downloadText(`${f.name}.txt`, f.content) } }))),
     assetNote,
     // Decision 91: the code is kept; what could not be checked is said where the code is.
-    f.rejectedLocators && f.rejectedLocators.length ? h('p', { class: 'hint', style: 'margin:4px 8px 0', text: `${rejectedLocatorLines([f])[0]}. Check the locators in this code yourself.` }) : null,
-    recoveryNote(f, code),
-    f.path && f.path !== f.name ? h('p', { class: 'hint', style: 'margin:4px 8px 0', text: `Path in the answer: ${f.path}` }) : null,
-    h('pre', { class: 'code', id: codeId, tabindex: '0', 'aria-label': `Code of ${f.name}`, 'data-lang': fence }, code));
+    f.rejectedLocators && f.rejectedLocators.length ? h('p', { class: 'hint', text: `${rejectedLocatorLines([f])[0]}. Check the locators in this code yourself.` }) : null,
+    recoveryNote(f, code, lang),
+    f.path && f.path !== f.name ? h('p', { class: 'hint', text: `Path in the answer: ${f.path}` }) : null,
+    h('div', { class: 'code-block' },
+      h('div', { class: 'code-bar' }, h('span', { text: lang }),
+        h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Copy', 'aria-label': `Copy ${f.name}`, on: { click: () => copyText(f.content, f.name) } })),
+      h('pre', { class: 'code', id: codeId, tabindex: '0', 'aria-label': `Code of ${f.name}`, 'data-lang': fence }, code)));
 }
 
 /**
@@ -456,29 +475,29 @@ function fileCard(f, fence, language) {
  * safe way to read it, the user can look at that copy and take it on purpose; it is always named as a copy that no
  * parser has checked.
  */
-function recoveryNote(f, code) {
+function recoveryNote(f, code, lang) {
   if (!f.doubleEscaped) return null;
   const r = f.recovery || {};
-  const note = (text) => h('p', { class: 'hint', style: 'margin:4px 8px 0', text });
+  const note = (text) => h('p', { class: 'hint', text });
   if (r.text == null) return note(`Blocked: this file was escaped twice and cannot run. It could not be recovered safely${r.reason ? ` (${r.reason})` : ''}. Generate the scripts again.`);
-  const status = h('p', { class: 'hint', role: 'status', style: 'margin:4px 8px 0', text: 'Shown: the original, as the model wrote it.' });
+  const status = h('p', { class: 'hint', role: 'status', style: 'margin-top:8px', text: 'Shown: the original, as the model wrote it.' });
   const name = f.name.replace(/(\.[^.]+)?$/, (ext) => `.recovered${ext}`);
-  const toggle = h('button', { type: 'button', class: 'btn btn-small', 'aria-pressed': 'false', text: 'Show recovered copy', 'aria-label': `Show recovered copy of ${f.name}` });
+  const toggle = h('button', { type: 'button', class: 'btn', icon: 'eye', 'aria-pressed': 'false', text: 'Show recovered copy', 'aria-label': `Show recovered copy of ${f.name}` });
   toggle.addEventListener('click', () => {
     const on = toggle.getAttribute('aria-pressed') !== 'true';
     toggle.setAttribute('aria-pressed', String(on));
-    code.textContent = on ? r.text : f.content;
+    paint(code, on ? r.text : f.content, lang);
     status.textContent = on ? 'Shown: the recovered copy. Its syntax was not checked here.' : 'Shown: the original, as the model wrote it.';
   });
   return h('div', {},
-    note(`Blocked: this file was escaped twice and cannot run as the model wrote it. A recovered copy is available (${ENCODING_LABELS[r.encoding]}). Download and Copy above give the original.`),
-    h('div', { class: 'row', style: 'margin:4px 8px 0' }, toggle,
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Download recovered copy', 'aria-label': `Download recovered copy of ${f.name}`, on: { click: () => downloadText(name, r.text) } })),
+    note(`Blocked: this file was escaped twice and cannot run as the model wrote it. A recovered copy is available (${ENCODING_LABELS[r.encoding]}). Download and Copy give the original.`),
+    h('div', { class: 'row' }, toggle,
+      h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Download recovered copy', 'aria-label': `Download recovered copy of ${f.name}`, on: { click: () => downloadText(name, r.text) } })),
     status);
 }
 
 function listSection(title, list, emptyText) {
   if ((!list || !list.length) && !emptyText) return null;
-  return h('div', { class: 'section' }, h('h3', { text: title }),
+  return h('div', { class: 'card' }, h('h2', { text: title }),
     list && list.length ? h('ul', {}, list.map((x) => h('li', { text: x }))) : h('p', { class: 'hint', text: emptyText }));
 }

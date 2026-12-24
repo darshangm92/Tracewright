@@ -5,7 +5,7 @@ import { contextRows, limitsText } from '../../background/prompts/testcases.js';
 import { parseStory, STORY_MAX } from '../../shared/criteria.js';
 import { RUNNING_USER_MAX } from '../../shared/constants.js';
 import { effectivePacks } from '../../background/prompts/packs/index.js';
-import { h, setChildren, field, message, emptyState, announce, debounce } from '../lib/ui.js';
+import { h, setChildren, field, message, emptyState, help, announce, debounce } from '../lib/ui.js';
 import { state, sendMessage, saveSettings } from '../lib/store.js';
 
 export const id = 'context';
@@ -27,11 +27,11 @@ const EDITABLE = [
 const shownValue = (v) => (Array.isArray(v) ? v.join(' > ') : v || '');
 
 export function mount(container) {
-  els.detected = h('div', { class: 'section' });
-  els.snapshot = h('div', { class: 'section' });
-  els.packs = h('div', { class: 'section' });
-  els.story = h('div', { class: 'section', id: 'story-section' });
-  els.user = h('div', { class: 'section', id: 'running-user-section' });
+  els.detected = h('div', { class: 'card' });
+  els.snapshot = h('div', { class: 'card' });
+  els.packs = h('div', { class: 'card' });
+  els.story = h('div', { class: 'card', id: 'story-section' });
+  els.user = h('div', { class: 'card', id: 'running-user-section' });
   setChildren(container, els.detected, els.story, els.user, els.snapshot, els.packs);
   render();
 }
@@ -95,16 +95,17 @@ function renderDetected() {
   setChildren(els.detected,
     h('div', { class: 'row spread' },
       h('h2', { text: 'Page context' }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Refresh snapshot', on: { click: refresh }, disabled: !r.active, title: r.active ? '' : 'Available while recording' })),
-    h('dl', { class: 'kv' },
+      h('button', { type: 'button', class: 'btn', icon: 'refresh', text: 'Refresh snapshot', on: { click: refresh }, disabled: !r.active, title: r.active ? '' : 'Available while recording' })),
+    h('dl', { class: 'kv', style: 'margin-top:8px' },
       kv('Site', r.site && r.site.host), contextRows(ctx).map(([k, v]) => kv(k, v))),
-    h('h3', { text: 'Correct the context', style: 'margin-top:12px' }),
-    h('p', { class: 'hint', text: 'Fix anything detected wrongly. Corrections are sent to the model instead of the detected values.' }),
-    rows,
-    h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Save corrections', on: { click: save } }),
-      Object.keys(override).length ? h('button', { type: 'button', class: 'btn', text: 'Use detected values', on: { click: reset } }) : null),
-    note ? h('p', { class: 'hint', role: 'status', text: note, style: 'margin-top:6px' }) : null);
+    h('div', { class: 'sub' },
+      h('h3', { text: 'Correct the context' }),
+      help('Fix anything that was detected wrongly.', 'How corrections are used', 'Corrections are sent to the model instead of the detected values.'),
+      rows,
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'btn', icon: 'check', text: 'Save corrections', on: { click: save } }),
+        Object.keys(override).length ? h('button', { type: 'button', class: 'btn', icon: 'undo', text: 'Use detected values', on: { click: reset } }) : null),
+      note ? h('p', { class: 'hint', role: 'status', text: note, style: 'margin-top:8px' }) : null));
 }
 
 function kv(k, v) {
@@ -125,11 +126,12 @@ function renderSnapshot() {
     h('p', { class: 'hint', text: `Latest: ${s.title || s.url}. ${s.fields.length} fields, ${s.buttons.length} buttons, ${s.links.length} links. Taken in ${s.durationMs} ms.` }),
     s.fields.length ? h('details', {},
       h('summary', { text: 'Fields' }),
-      h('table', { class: 'steps-table' },
-        h('thead', {}, h('tr', {}, ['Label', 'Name attribute', 'Req.', 'Value', 'Limits'].map((t) => h('th', { scope: 'col', text: t })))),
-        h('tbody', {}, s.fields.map((f) => h('tr', {},
-          h('td', { text: f.label }), h('td', { text: f.name || '-' }), h('td', { text: f.required ? 'Yes' : '' }),
-          h('td', { text: `${f.value || ''}${f.readOnly ? ' (read-only)' : ''}` }), h('td', { text: limitsText(f) })))))) : null,
+      h('div', { class: 'table-scroll', tabindex: '0', role: 'region', 'aria-label': 'Fields of the snapshot' },
+        h('table', { class: 'data-table fields-table' },
+          h('thead', {}, h('tr', {}, ['Label', 'Name attribute', 'Required', 'Value', 'Limits'].map((t) => h('th', { scope: 'col', text: t })))),
+          h('tbody', {}, s.fields.map((f) => h('tr', {},
+            h('td', { text: f.label }), h('td', { text: f.name || '-' }), h('td', { text: f.required ? 'Yes' : '' }),
+            h('td', { text: `${f.value || ''}${f.readOnly ? ' (read-only)' : ''}` }), h('td', { text: limitsText(f) }))))))) : null,
     s.shown && s.shown.length ? h('details', {}, h('summary', { text: 'Shown values' }), h('p', { text: s.shown.map((x) => `${x.name}: ${x.text}`).join(', ') })) : null,
     s.buttons.length ? h('details', {}, h('summary', { text: 'Buttons' }), h('p', { text: s.buttons.join(', ') })) : null);
 }
@@ -143,10 +145,10 @@ function renderPacks() {
   const packs = effectivePacks(state.settings.packs.overrides, state.settings.packs.custom);
   setChildren(els.packs,
     h('h2', { text: 'Prompt packs' }),
-    h('p', { class: 'hint', text: 'Each selected pack adds focus areas to the instructions sent to the model.' }),
+    h('p', { class: 'hint', text: 'Each selected pack adds focus areas to the prompt.' }),
     h('div', { class: 'chips', role: 'group', 'aria-label': 'Prompt packs' },
       packs.map((p) => h('button', {
-        type: 'button', class: 'chip', 'aria-pressed': String(selected.has(p.id)), text: p.name, title: p.text.slice(0, 300),
+        type: 'button', class: 'chip', 'aria-pressed': String(selected.has(p.id)), icon: selected.has(p.id) ? 'check' : null, text: p.name, title: p.text.slice(0, 300),
         on: {
           click: () => {
             const next = new Set(selected);
@@ -160,7 +162,7 @@ function renderPacks() {
         },
         'data-pack': p.id,
       }))),
-    selected.size === 0 ? message('info', 'No pack selected. Generation uses only the recording and context.') : null);
+    selected.size === 0 ? h('p', { class: 'hint', style: 'margin-top:8px', text: 'No pack selected. Generation uses only the recording and context.' }) : null);
 }
 
 // ------------------------------------------------------------------ GEN-10 user story and acceptance criteria
@@ -194,7 +196,8 @@ function renderStory() {
   showCriteria(area.value);
   setChildren(els.story,
     h('h2', { text: 'User story and acceptance criteria' }),
-    field('Story and criteria', area, 'Lines starting with "AC", "Given" or a number become criteria (AC-1, AC-2). Following lines (When, Then, And) continue them. Saved with the recording.'),
+    field('Story and criteria', area, 'Saved with the recording.',
+      ['How lines become numbered requirements', 'Lines starting with "AC", "Given" or a number become criteria (AC-1, AC-2). Following lines (When, Then, And) continue them.']),
     status, list);
 }
 
@@ -215,6 +218,6 @@ function renderRunningUser() {
   role.addEventListener('input', debounce(() => sendMessage({ type: 'rec:runningUser', user: { role: role.value } }), 400));
   setChildren(els.user,
     h('h2', { text: 'User role' }),
-    h('p', { class: 'hint', text: 'Who ran the recorded flow. Used as the user of each case and by the Permissions coverage type. Name the role, not the person.' }),
+    help('Who ran the recorded flow. Name the role, not the person.', 'Where this is used', 'It is the user of each case, and the Permissions coverage type uses it.'),
     field('Role', role, 'e.g. Sales employee, Administrator, Guest'));
 }

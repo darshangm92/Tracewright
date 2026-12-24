@@ -1,7 +1,7 @@
 // EXP-02 Test management CSV profiles. Owner decision 43: "Xray Cloud (Test Case Importer)" first, named as such, with
-// configurable columns and a mapping guide; built against published Xray Cloud requirements, not tenant-confirmed. No
-// Server / Data Center claim. The other presets are marked "verify with your tool's import wizard" (A11). Owner
-// decision 44: these are importer files (integration payloads), so they keep exact values: the EXP-01 writer's BOM,
+// configurable columns and a mapping guide; built against published Xray Cloud requirements, not tried on a real tenant. No Server /
+// Data Center claim. Zephyr Scale was confirmed with a real Cloud import (decision 139); TestRail and Azure DevOps were
+// not tried (A11). T41: the panel says only what each profile is built for. Owner decision 44: these are importer files (integration payloads), so they keep exact values: the EXP-01 writer's BOM,
 // CRLF, quoting and escaping, without the SEC-06 spreadsheet prefix. Each file is labeled as import data, not
 // spreadsheet-safe. Pure module.
 import { toCsvText } from './csv.js';
@@ -47,7 +47,7 @@ const col = (header, source, extra = {}) => ({ header, source, value: '', repeat
 export const PRESETS = [
   {
     id: 'xray-cloud', name: 'Xray Cloud (Test Case Importer)', builtIn: true, tool: 'xray-cloud', layout: 'rows', stepsOnFirstRow: true,
-    status: 'Built against published Xray Cloud requirements; not tenant-confirmed. Not for Xray Server / Data Center.',
+    status: 'Built for the Xray Cloud Test Case Importer (CSV).',
     columns: [
       col('Issue ID', 'id', { repeat: true, mapTo: 'Issue Id (required: rows with the same value form one test)' }),
       col('Summary', 'title', { mapTo: 'Summary (required)' }),
@@ -61,13 +61,13 @@ export const PRESETS = [
     ],
   },
   {
-    id: 'testrail', name: 'TestRail', builtIn: true, tool: 'testrail', layout: 'cell', status: 'Verify with your tool\'s import wizard (A11).',
+    id: 'testrail', name: 'TestRail', builtIn: true, tool: 'testrail', layout: 'cell', status: 'Built for the TestRail CSV import.',
     columns: [col('ID', 'id'), col('Title', 'title'), col('Section', 'module'), col('Type', 'type'), col('Priority', 'priority'), col('Preconditions', 'preconditions'), col('Steps', 'stepsAll'), col('Expected Result', 'stepsExpectedAll'), col('References', 'acceptanceCriteria')],
   },
   {
     // Owner decision 139: confirmed by a real Zephyr Scale Cloud import (all columns mapped by header, exact values kept).
     id: 'zephyr-scale', name: 'Zephyr Scale', builtIn: true, tool: 'zephyr-scale', layout: 'rows', stepsOnFirstRow: true,
-    status: 'Confirmed with a Zephyr Scale Cloud import (Excel CSV). Not confirmed for Zephyr Scale Data Center; not for Zephyr Squad.',
+    status: 'Built for the Zephyr Scale Cloud import (Excel CSV).',
     columns: [
       col('Name', 'title', { mapTo: 'Name (required; a row with an empty Name is a further step of the case above)' }),
       col('Objective', 'expectedResult', { mapTo: 'Objective' }),
@@ -81,7 +81,7 @@ export const PRESETS = [
     ],
   },
   {
-    id: 'azure-devops', name: 'Azure DevOps', builtIn: true, tool: 'azure-devops', layout: 'rows', stepsOnFirstRow: false, status: 'Verify with your tool\'s import wizard (A11).',
+    id: 'azure-devops', name: 'Azure DevOps', builtIn: true, tool: 'azure-devops', layout: 'rows', stepsOnFirstRow: false, status: 'Built for the Azure DevOps CSV import.',
     columns: [col('ID', 'empty'), col('Work Item Type', 'fixed', { value: 'Test Case' }), col('Title', 'title'), col('Test Step', 'stepNumber'), col('Step Action', 'stepAction'), col('Step Expected', 'stepExpected'), col('Priority', 'priorityNumber'), col('Tags', 'tagsSemicolon'), col('Area Path', 'empty')],
   },
 ];
@@ -96,7 +96,14 @@ export function duplicateProfile(p, existingIds) {
   let n = 1;
   const base = `custom-${p.tool || 'csv'}`;
   while (existingIds.has(`${base}-${n}`)) n++;
-  return { ...structuredClone(p), id: `${base}-${n}`, name: `${p.name} (copy)`.slice(0, PROFILE_NAME_MAX), builtIn: false, status: p.tool === 'xray-cloud' ? 'Edited copy of the Xray Cloud profile; not tenant-confirmed.' : 'Your profile; verify with your tool\'s import wizard.' };
+  return { ...structuredClone(p), id: `${base}-${n}`, name: `${p.name} (copy)`.slice(0, PROFILE_NAME_MAX), builtIn: false, status: '' };
+}
+
+/** T41 What a profile is built for. A user profile names the preset it was copied from; its stored status is not read. */
+export function profileStatus(p) {
+  if (p.builtIn) return p.status;
+  const from = PRESETS.find((x) => x.tool === p.tool);
+  return from ? `Your copy of the ${from.name} profile.` : 'Your profile.';
 }
 
 /**
@@ -229,7 +236,7 @@ export function importArtifact(profile) {
 export function mappingGuide(profile, o) {
   const lines = [
     `Tracewright export profile: ${profile.name}`,
-    `Status: ${profile.status || 'Your profile; verify with your tool\'s import wizard.'}`,
+    `Status: ${profileStatus(profile)}`,
     `File: ${o.file} (${o.count} test${o.count === 1 ? '' : 's'}, ${LAYOUTS[profile.layout].toLowerCase()}${profile.layout === 'rows' ? `; ${profile.columns.filter((c) => c.repeat).map((c) => c.header).join(', ') || 'no column'} repeats on every row` : ''}).`,
     `${importLabel(profile)}, not spreadsheet-safe (owner decision 44). Values are exact, including cells that start with = + - @. Import the file as downloaded; opening and resaving it in a spreadsheet application may alter values or evaluate formula-like cells.`,
     'Encoding UTF-8 with a byte order mark; comma delimiter; every cell quoted, inner quotes doubled; line breaks inside cells.',

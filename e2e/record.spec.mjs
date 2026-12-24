@@ -215,7 +215,7 @@ test('GEN-01 GEN-02 GEN-04 GEN-05 GEN-07 EXP-01 EXP-03 EXP-04 EXP-11 SEC-02 gene
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
 
   // LLM-12 developer base URL and a fake key (the mock accepts any gsk_ key).
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Dev mode').check();
   await panel.getByLabel('Model provider base URL override').fill(MOCK_BASE);
   await panel.getByLabel('API key', { exact: true }).fill('gsk_mock_key_for_tests_0001');
@@ -224,7 +224,7 @@ test('GEN-01 GEN-02 GEN-04 GEN-05 GEN-07 EXP-01 EXP-03 EXP-04 EXP-11 SEC-02 gene
   await expect.poll(async () => (await storage(sw, 'settings')).dev.baseUrl).toBe(MOCK_BASE);
   await panel.getByRole('button', { name: 'Test key' }).click();
   // LLM-11, LLM-02 filter. Scoped to the tab: the hidden screen-reader announcer repeats the text 30 ms later.
-  await expect(panel.getByRole('tabpanel', { name: 'Settings' }).getByText('Key works (2 models).')).toBeVisible();
+  await expect(panel.getByRole('region', { name: 'Settings', exact: true }).getByText('Key works (2 models).')).toBeVisible();
 
   // Record a short flow.
   await panel.getByRole('tab', { name: /Record/ }).click();
@@ -369,7 +369,7 @@ test('GEN-02 prompt modes (decision 9): Advanced needs confirmation, is prefille
 test('SEC-01 SEC-05 the API key stays in trusted storage and content scripts cannot use key or panel messages', async ({ context, sw, extensionId }) => {
   const { tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Remember key on this computer').uncheck();
   await panel.getByLabel('API key', { exact: true }).fill('gsk_session_only_key_0002');
   await panel.getByRole('button', { name: 'Save key' }).click();
@@ -406,7 +406,7 @@ test('SEC-01 decision 158 changing "Remember key" keeps a key and a passphrase b
   const logged = [];
   panel.on('console', (m) => logged.push(m.text()));
   await sw.evaluate(() => { globalThis.__seen = []; chrome.runtime.onMessage.addListener((m) => { globalThis.__seen.push(JSON.stringify(m)); }); });
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   const section = panel.locator('#api-keys');
   const key = section.getByLabel('API key', { exact: true });
   const pass = section.getByLabel('Passphrase (optional)');

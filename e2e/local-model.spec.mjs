@@ -10,11 +10,11 @@ test('LLM-10 decisions 49 50 local model: loopback only, exact origin, masked re
   const origin = `chrome-extension://${extensionId}`;
   const { page, tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  const settingsTab = panel.getByRole('tabpanel', { name: 'Settings' });
+  const settingsTab = panel.getByRole('region', { name: 'Settings', exact: true });
   const local = settingsTab.locator('#local-model');
 
   // Off by default; turning it on shows the URL and this extension's exact origin setting (decision 50).
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   expect((await storage(sw, 'settings') || {}).local).toBeUndefined();
   await local.getByText('Local model (Ollama)').click();
   await local.getByLabel('Use local models on this computer (Ollama)').check();
@@ -67,7 +67,8 @@ test('LLM-10 decisions 49 50 local model: loopback only, exact origin, masked re
   await expect.poll(async () => (await storage(sw, 'settings')).model).toBe('local:llama3.2:3b');
   await gen.getByLabel(/Max cases/).fill('5');
   await gen.getByLabel(/Max cases/).blur();
-  await expect(gen.getByText(/\$0\.00 \(local model\)/)).toBeVisible();
+  await expect(gen.getByText('$0.00 (local model)', { exact: true })).toBeVisible();
+  await expect(gen.locator('#generate-why')).toContainText('· $0.00 (local model)'); // T46 the footer
   await expect(gen.getByRole('button', { name: 'Generate test cases' })).toBeEnabled(); // no Groq key needed
   const groqBefore = servers.groq.requests.length;
   await clickGenerate(panel, sw);
@@ -89,7 +90,7 @@ test('LLM-10 decisions 49 50 local model: loopback only, exact origin, masked re
   const month = Object.values(usage.months)[0];
   expect(month.calls).toBe(0);
   expect(month.local.calls).toBeGreaterThanOrEqual(1);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(settingsTab.locator('#usage-local')).toContainText('$0.00 (on this computer)');
   expect(consoleErrors).toEqual([]);
 });

@@ -31,7 +31,7 @@ async function remove() {
 
 /** T36 The button, for every place that offers the sample. */
 export function sampleButton() {
-  return h('button', { type: 'button', class: 'btn btn-small', text: 'Open the sample journey', on: { click: open } });
+  return h('button', { type: 'button', class: 'btn btn-small', icon: 'open', text: 'Open the sample journey', on: { click: open } });
 }
 
 let barKey = '';

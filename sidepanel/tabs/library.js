@@ -20,7 +20,7 @@ let draft = { for: '', name: '', tags: '' };
 
 /** REC-08 Mount the drawer into a container of the Record tab. */
 export function mountLibrary(container) {
-  els.root = h('details', { class: 'section library', id: 'library' });
+  els.root = h('details', { class: 'card library', id: 'library' });
   els.body = h('div');
   els.root.append(h('summary', {}, h('h2', { class: 'inline', text: 'Recordings library' })), els.body);
   els.root.addEventListener('toggle', () => { if (els.root.open) refresh(); });
@@ -105,10 +105,10 @@ function currentSection(r) {
     field('Name', name),
     field('Tags', tags),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-primary', text: r.libraryId ? 'Save' : 'Save to library', disabled: r.active, on: { click: () => save(false) } }),
-      r.libraryId ? h('button', { type: 'button', class: 'btn', text: 'Save as new', disabled: r.active, on: { click: () => save(true) } }) : null,
-      h('button', { type: 'button', class: 'btn', text: 'Export .md', on: { click: () => exportRecording(r, 'md') } }),
-      h('button', { type: 'button', class: 'btn', text: 'Export .json', on: { click: () => exportRecording(r, 'json') } })),
+      h('button', { type: 'button', class: 'btn', icon: 'save', text: r.libraryId ? 'Save' : 'Save to library', disabled: r.active, on: { click: () => save(false) } }),
+      r.libraryId ? h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Save as new', disabled: r.active, on: { click: () => save(true) } }) : null,
+      h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Export .md', on: { click: () => exportRecording(r, 'md') } }),
+      h('button', { type: 'button', class: 'btn', icon: 'download', text: 'Export .json', on: { click: () => exportRecording(r, 'json') } })),
     h('p', { class: 'hint', text: exportHint() }));
 }
 
@@ -143,7 +143,7 @@ function combineSection() {
     h('summary', { text: 'Combine two recordings' }),
     h('p', { class: 'hint', text: 'The steps of the second follow the first, as one journey. The result is saved as a new recording.' }),
     field('First', a), field('Then', b),
-    h('button', { type: 'button', class: 'btn', text: 'Combine', on: { click: go } }));
+    h('button', { type: 'button', class: 'btn', icon: 'plus', text: 'Combine', on: { click: go } }));
 }
 
 function listSection() {
@@ -171,21 +171,21 @@ function entryItem(e) {
     };
     return h('li', { class: 'lib-item' }, field('Name', name), field('Tags', tags),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn-primary btn-small', text: 'Save', on: { click: () => done(true) } }),
+        h('button', { type: 'button', class: 'btn btn-small', icon: 'save', text: 'Save', on: { click: () => done(true) } }),
         h('button', { type: 'button', class: 'btn btn-small', text: 'Cancel', on: { click: () => done(false) } })));
   }
-  const act = (label, fn, cls = '') => h('button', { type: 'button', class: `btn btn-small ${cls}`, text: label, 'aria-label': `${label} ${e.name}`, on: { click: fn } });
+  const act = (label, fn, name, cls = '') => h('button', { type: 'button', class: `btn btn-small ${cls}`, icon: name, text: label, 'aria-label': `${label} ${e.name}`, on: { click: fn } });
   return h('li', { class: 'lib-item' },
     h('strong', { text: e.name }),
     (e.tags || []).length ? h('span', {}, ' ', e.tags.map((t) => h('span', { class: 'tag', text: t }))) : null,
     h('div', { class: 'hint', text: meta }),
     h('div', { class: 'row' },
-      act('Open', () => openEntry(e), 'btn-primary'),
-      act('Rename', () => { renaming = e.id; key = ''; render(); }),
-      act('Duplicate', async () => { const res = await sendMessage({ type: 'lib:duplicate', id: e.id }); setNote(res.ok ? 'ok' : 'error', res.ok ? 'Duplicated.' : res.error); await refresh(); }),
-      act('Export .md', () => exportSaved(e.id, 'md')),
-      act('Export .json', () => exportSaved(e.id, 'json')),
-      act('Delete', () => deleteEntry(e), 'btn-danger')));
+      act('Open', () => openEntry(e), 'open'),
+      act('Rename', () => { renaming = e.id; key = ''; render(); }, 'edit'),
+      act('Duplicate', async () => { const res = await sendMessage({ type: 'lib:duplicate', id: e.id }); setNote(res.ok ? 'ok' : 'error', res.ok ? 'Duplicated.' : res.error); await refresh(); }, 'copy'),
+      act('Export .md', () => exportSaved(e.id, 'md'), 'download'),
+      act('Export .json', () => exportSaved(e.id, 'json'), 'download'),
+      act('Delete', () => deleteEntry(e), 'trash', 'btn-danger')));
 }
 
 /** REC-08 / owner decision 21 Open: the saved recording becomes the current one. UX-06 opens from the empty state. */

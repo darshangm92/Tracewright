@@ -83,7 +83,7 @@ test.describe('with Chrome\'s permission already given', () => {
   test('SEC-05 Settings: a site is added by its address, exactly, and removed', async ({ context, sw, extensionId, consoleErrors }) => {
     const { tabId } = await openShop(context, sw);
     const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-    await panel.getByRole('tab', { name: 'Settings' }).click();
+    await panel.getByRole('button', { name: 'Settings', exact: true }).click();
     const add = panel.getByRole('button', { name: 'Allow this site' });
     const address = panel.getByLabel('Site address');
     await address.fill('shop.example.test');

@@ -1,9 +1,10 @@
 // Small DOM helpers for the side panel. No framework (CON-02). Text is always set with textContent.
+import { icon } from './icons.js';
 
 const PROPS = new Set(['value', 'checked', 'disabled', 'selected', 'hidden', 'indeterminate', 'open', 'readOnly', 'multiple']);
 
 /**
- * Create an element. attrs: class, text, on:{event: fn}, props in PROPS, everything else as attributes.
+ * Create an element. attrs: class, text, icon (drawn before the text), on:{event: fn}, props in PROPS, everything else as attributes.
  * @param {string} tag
  * @param {Record<string, any>} [attrs]
  * @param {...(Node|string|null|undefined|false|Array<any>)} children
@@ -13,12 +14,14 @@ export function h(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
     if (v == null || v === false && !PROPS.has(k)) continue;
+    if (k === 'icon') continue;
     if (k === 'class') el.className = v;
     else if (k === 'text') el.textContent = v;
     else if (k === 'on') for (const [ev, fn] of Object.entries(v)) el.addEventListener(ev, fn);
     else if (PROPS.has(k)) /** @type {any} */ (el)[k] = v;
     else el.setAttribute(k, v === true ? '' : String(v));
   }
+  if (attrs && attrs.icon) el.prepend(icon(attrs.icon));
   append(el, children);
   return el;
 }
@@ -53,11 +56,15 @@ export function setChildren(el, ...children) {
 let uidN = 0;
 export const uid = (p = 'id') => `${p}-${++uidN}`;
 
-/** Labelled field wrapper: label + control + optional hint, with ids wired for screen readers. */
-export function field(labelText, control, hintText) {
+/**
+ * Labelled field wrapper: label + control + optional one-line hint, with ids wired for screen readers.
+ * @param {[string, string]} [tip] an info button after the label: its name and its text (see infoTip)
+ */
+export function field(labelText, control, hintText, tip) {
   const id = control.id || uid('f');
   control.id = id;
-  const children = [h('label', { for: id, text: labelText }), control];
+  const name = h('label', { for: id, text: labelText });
+  const children = [tip ? h('div', { class: 'label-row' }, name, infoTip(...tip)) : name, control];
   if (hintText) {
     const hid = uid('hint');
     control.setAttribute('aria-describedby', hid);
@@ -78,6 +85,52 @@ export function select(options, value, onChange, extra = {}) {
       return h('option', { value: opt.value, text: opt.label, selected: opt.value === value });
     }));
   return s;
+}
+
+/**
+ * T42 An info button with a longer explanation. Pointing at it, focusing it or clicking it shows the text; Escape or
+ * leaving it hides it. The text follows its button while the panel scrolls, because Tab scrolls too, and the pointer
+ * can move onto it (WCAG 1.4.13).
+ * @param {string} name what the text explains; must not repeat the label of the control next to it
+ * @param {string} text
+ */
+export function infoTip(name, text) {
+  const tip = h('span', { class: 'tip', id: uid('tip'), role: 'tooltip', popover: 'manual', text });
+  const btn = h('button', { type: 'button', class: 'info-btn', 'aria-label': name, 'aria-describedby': tip.id, 'data-keep': `tip-${name}` }, icon('info'));
+  let timer = null;
+  const hide = () => { clearTimeout(timer); if (tip.matches(':popover-open')) tip.hidePopover(); window.removeEventListener('scroll', place, true); };
+  const later = () => { clearTimeout(timer); timer = setTimeout(hide, 150); };
+  const place = () => {
+    if (!btn.isConnected) { hide(); return; }
+    const b = btn.getBoundingClientRect();
+    const t = tip.getBoundingClientRect();
+    tip.style.left = `${Math.max(8, Math.min(b.left - 8, document.documentElement.clientWidth - t.width - 8))}px`;
+    tip.style.top = `${b.bottom + 6 + t.height > innerHeight ? Math.max(8, b.top - 6 - t.height) : b.bottom + 6}px`;
+  };
+  const show = () => {
+    clearTimeout(timer);
+    if (tip.matches(':popover-open')) return;
+    tip.showPopover();
+    place();
+    window.addEventListener('scroll', place, true);
+  };
+  for (const el of [btn, tip]) { el.addEventListener('mouseenter', show); el.addEventListener('mouseleave', later); }
+  btn.addEventListener('focus', show);
+  btn.addEventListener('blur', later);
+  btn.addEventListener('click', show);
+  btn.addEventListener('keydown', (e) => { if (e.key === 'Escape' && tip.matches(':popover-open')) { e.stopPropagation(); hide(); } });
+  return h('span', { class: 'info' }, btn, tip);
+}
+
+/** T46 The title of a card with an info button. */
+export function heading(text, tipName, tipText, tag = 'h2') {
+  return h('div', { class: 'title-row' }, h(tag, { text }), infoTip(tipName, tipText));
+}
+
+/** T46 One line of help, with the rest behind an info button. */
+export function help(text, tipName, tipText) {
+  const cut = text.lastIndexOf(' ') + 1; // the button stays on the line of the last word
+  return h('p', { class: 'hint' }, text.slice(0, cut), h('span', { class: 'nowrap' }, text.slice(cut), ' ', infoTip(tipName, tipText)));
 }
 
 export function message(kind, text, list) {
@@ -155,7 +208,7 @@ export function confirmDialog(title, text, confirmLabel = 'Confirm', danger = fa
     const dlg = h('dialog', { 'aria-labelledby': titleId },
       h('h2', { id: titleId, text: title }),
       h('p', { text }),
-      h('div', { class: 'row', style: 'justify-content:flex-end' },
+      h('div', { class: 'row end' },
         h('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: () => close(false) } }),
         h('button', { type: 'button', class: danger ? 'btn btn-danger' : 'btn btn-primary', text: confirmLabel, on: { click: () => close(true) } })));
     function close(v) { dlg.close(); dlg.remove(); resolve(v); }

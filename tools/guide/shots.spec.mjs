@@ -75,7 +75,7 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await panel.setViewportSize(PANEL);
     await panel.goto(`chrome-extension://${extensionId}/sidepanel/index.html?tabId=${tabId}`);
     await expect(panel.getByRole('tab', { name: /Record/ })).toBeVisible();
-    const tab = (name) => panel.getByRole('tab', { name });
+    const tab = (name) => (name === 'Tools' || name === 'Settings' ? panel.getByRole('button', { name, exact: true }) : panel.getByRole('tab', { name }));
 
     // 1. First run: the Get started card.
     await expect(panel.getByRole('region', { name: 'Get started' })).toBeVisible();
@@ -88,7 +88,7 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await panel.getByRole('button', { name: 'Save key' }).click();
     await expect(panel.locator('#key-pill')).toHaveText('Groq key: saved');
     await panel.getByRole('button', { name: 'Test key' }).click();
-    await expect(panel.getByRole('tabpanel', { name: 'Settings' }).getByText(/Key works/)).toBeVisible();
+    await expect(panel.getByRole('region', { name: 'Settings', exact: true }).getByText(/Key works/)).toBeVisible();
     await scrollTop(panel);
     await shot(panel, 'settings-key');
 
@@ -160,7 +160,7 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await panel.getByLabel(/Max cases/).fill('8');
     await panel.getByLabel(/Max cases/).blur();
     await expect(panel.getByText(/Input ~/)).toBeVisible();
-    await scrollTop(panel);
+    await scrollTo(panel.locator('#panel-generate').getByRole('heading', { name: 'Test cases', exact: true }), 16);
     await shot(panel, 'generate');
     await panel.getByRole('button', { name: 'Generate test cases' }).click();
     const dlg = panel.getByRole('dialog', { name: 'Preview what will be sent' });
@@ -224,10 +224,9 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
       if (await fix.getByRole('button', { name: 'Accept' }).isEnabled()) await fix.getByRole('button', { name: 'Accept' }).click();
     }
 
-    // 8. Settings > Tools: bug report and model comparison.
-    await tab('Settings').click();
+    // 8. Tools: bug report and model comparison.
+    await tab('Tools').click();
     const bug = panel.locator('#tool-bug');
-    await bug.locator('> summary').click();
     await bug.getByLabel('What went wrong').fill('Saving without a name shows "We hit a snag" at the top; I expected only the field error.');
     await bug.getByRole('button', { name: 'Draft bug report' }).click();
     await waitForStorage(sw, 'bugReport', (b) => b && b.draft, 30_000);
@@ -235,7 +234,6 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await scrollTo(bug);
     await shot(panel, 'tools-bug');
     const cmp = panel.locator('#tool-compare');
-    await cmp.locator('> summary').click();
     await scrollTo(cmp);
     await cmp.getByLabel(/^openai\/gpt-oss-120b/).check();
     await cmp.getByLabel(/^openai\/gpt-oss-20b/).check();
@@ -266,6 +264,13 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
       await scrollTo(masking);
       await shot(panel, 'settings-masking');
     }
+
+    // 10. The dark theme.
+    await tab(/^Record/).click();
+    await panel.getByRole('button', { name: /dark theme/i }).click();
+    await expect(panel.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await scrollTop(panel);
+    await shot(panel, 'record-dark');
 
     expect(await storage(sw, 'results')).toBeTruthy();
   } finally {

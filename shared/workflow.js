@@ -6,7 +6,7 @@ import { CLOUD_PROVIDERS, PROVIDERS, providerShort } from './providers.js';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * UX-03 / owner decision 61 The small count or state on each flow tab, with its accessible name. Generate and
+ * UX-03 / owner decision 61 The small count or state on each flow tab, with its accessible name. Generate, Tools and
  * Settings show nothing. `text` is what the tab shows ('' shows nothing), `label` the tab's full accessible name.
  * - Record: the number of recorded steps ("Steps (n)").
  * - Context: ✓ when a user story exists, otherwise a dot. A prompt pack alone never marks it complete.
@@ -26,6 +26,7 @@ export function tabIndicators(s) {
     generate: { text: '', label: 'Generate' },
     results: cases ? { text: String(cases), label: `Results, ${plural(cases, 'case', 'cases')}` } : { text: '', label: 'Results, no cases yet' },
     automation: files ? { text: String(files), label: `Automation, ${plural(files, 'script file', 'script files')}` } : { text: '•', label: 'Automation, no scripts yet' },
+    tools: { text: '', label: 'Tools' },
     settings: { text: '', label: 'Settings' },
   };
 }
@@ -50,6 +51,21 @@ export function nextSteps(tab, s) {
     return s.results && s.results.testCases && s.results.testCases.length ? [{ label: 'Generate scripts', target: 'automation', primary: true }] : [];
   }
   return [];
+}
+
+/**
+ * T42 The muted line above the Next step buttons: what the next step works on, and where it was recorded.
+ * @param {string} tab
+ * @param {{recording:any, results:any}} s
+ */
+export function footerSummary(tab, s) {
+  const r = s.recording;
+  const steps = r && r.events ? r.events.length : 0;
+  const cases = s.results && s.results.testCases ? s.results.testCases.length : 0;
+  if (tab === 'results' && cases) return plural(cases, 'test case', 'test cases');
+  if (!steps) return 'No steps recorded yet';
+  const kind = r.site && r.site.kind;
+  return `${plural(steps, 'step', 'steps')}${kind === 'local' ? ' · Local page' : kind === 'site' ? ' · Test site' : ''}`;
 }
 
 /**
@@ -83,14 +99,15 @@ export function keyPill(k) {
 }
 
 /**
- * UX-05 The chips in the "Recording options" summary: the current values.
+ * UX-05 The chips in the "Recording options" summary: the current values, and whether each option is on. Fields named
+ * like a secret are always masked, so masking is always on.
  * @param {{masking:{maskAllTyped:boolean}, capture:{screenshots:boolean, errors:boolean}}} settings
  */
 export function optionChips(settings) {
   return [
-    settings.masking.maskAllTyped ? 'Mask: all typed' : 'Mask: sensitive fields',
-    settings.capture.screenshots ? 'Screenshots on' : 'Screenshots off',
-    settings.capture.errors ? 'Errors on' : 'Errors off',
+    { text: settings.masking.maskAllTyped ? 'Mask: all typed' : 'Mask: sensitive fields', on: true },
+    { text: settings.capture.screenshots ? 'Screenshots on' : 'Screenshots off', on: !!settings.capture.screenshots },
+    { text: settings.capture.errors ? 'Errors on' : 'Errors off', on: !!settings.capture.errors },
   ];
 }
 

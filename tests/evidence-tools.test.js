@@ -100,14 +100,13 @@ test('REC-10 REC-12 events: errors are cut and automatic, never the last change;
 
 // ------------------------------------------------------------------ EXP-02 test management profiles (owner decision 43)
 
-import { PRESETS, profileToCsv, validateProfile, mappingGuide, duplicateProfile, allProfiles } from '../shared/exporters/tm-profiles.js';
+import { PRESETS, profileToCsv, validateProfile, mappingGuide, duplicateProfile, allProfiles, profileStatus } from '../shared/exporters/tm-profiles.js';
 import { golden, sampleSuite } from './helpers.js';
 
 test('EXP-02 decision 43 decision 44 the Xray Cloud profile: named so, one row per step, Issue ID on every row, exact values (golden)', () => {
   const xray = PRESETS.find((p) => p.id === 'xray-cloud');
   assert.equal(xray.name, 'Xray Cloud (Test Case Importer)');
-  assert.match(xray.status, /not tenant-confirmed/);
-  assert.match(xray.status, /Not for Xray Server \/ Data Center/);
+  assert.equal(xray.status, 'Built for the Xray Cloud Test Case Importer (CSV).');
   const cases = sampleSuite().testCases;
   const csv = profileToCsv(cases, xray, {});
   golden('tm-xray-cloud.csv', csv);
@@ -126,8 +125,7 @@ test('EXP-02 decision 43 decision 44 the Xray Cloud profile: named so, one row p
 
 test('EXP-02 A11 decision 139 the Zephyr Scale preset: confirmed on Zephyr Scale Cloud, headers the wizard maps by itself, guide with Medium to Normal (golden)', () => {
   const z = PRESETS.find((p) => p.id === 'zephyr-scale');
-  assert.match(z.status, /^Confirmed with a Zephyr Scale Cloud import/);
-  assert.match(z.status, /Not confirmed for Zephyr Scale Data Center; not for Zephyr Squad/);
+  assert.equal(z.status, 'Built for the Zephyr Scale Cloud import (Excel CSV).');
   // The headers the Cloud wizard mapped automatically on 2026-12-22: changing one breaks the automatic mapping.
   assert.deepEqual(z.columns.map((c) => c.header), ['Name', 'Objective', 'Precondition', 'Folder', 'Priority', 'Labels',
     'Test Script (Step-by-Step) - Step', 'Test Script (Step-by-Step) - Test Data', 'Test Script (Step-by-Step) - Expected Result']);
@@ -141,15 +139,22 @@ test('EXP-02 A11 decision 139 the Zephyr Scale preset: confirmed on Zephyr Scale
   assert.match(guide, /- Test Script \(Step-by-Step\) - Test Data -> Test Script \(Step-by-Step\) - Test Data \(from: /);
   assert.doesNotMatch(guide, /the field your project uses/);
   const copy = duplicateProfile(z, new Set(allProfiles([]).map((p) => p.id)));
-  assert.match(copy.status, /verify with your tool's import wizard/, 'an edited copy is not the confirmed preset');
+  assert.equal(profileStatus(copy), 'Your copy of the Zephyr Scale profile.', 'an edited copy is not the preset');
   assert.doesNotMatch(mappingGuide(PRESETS.find((p) => p.id === 'testrail'), { file: 't.csv', count: 1 }), /Zephyr/);
+});
+
+test('T41 a profile says only what it is built for, also a copy saved with the older text', () => {
+  for (const p of PRESETS) assert.match(profileStatus(p), /^Built for the [^.;]+\.$/, p.id);
+  const old = { ...duplicateProfile(PRESETS[0], new Set()), status: 'Edited copy of the Xray Cloud profile; not tenant-confirmed.' };
+  assert.equal(profileStatus(old), 'Your copy of the Xray Cloud (Test Case Importer) profile.');
+  assert.match(mappingGuide(old, { file: 'x.csv', count: 1 }), /^Status: Your copy of the Xray Cloud \(Test Case Importer\) profile\.$/m);
+  assert.equal(profileStatus({ builtIn: false, tool: 'other' }), 'Your profile.');
 });
 
 test('EXP-02 the other presets and both layouts (goldens); user profiles are validated', () => {
   const cases = sampleSuite().testCases;
   for (const id of ['testrail', 'zephyr-scale', 'azure-devops']) {
     const p = PRESETS.find((x) => x.id === id);
-    if (id !== 'zephyr-scale') assert.match(p.status, /Verify with your tool's import wizard/);
     golden(`tm-${id}.csv`, profileToCsv(cases, p, {}));
   }
   const ado = profileToCsv(cases, PRESETS.find((x) => x.id === 'azure-devops'), {}).split('\r\n');

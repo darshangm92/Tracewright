@@ -6,7 +6,7 @@ import { readZip } from '../tests/zip-reader.js';
 import { test, expect, openFixture, openPanel, storage, waitForStorage, MOCK_BASE, FIXTURE, mockReset, mockNext, startRecording, stopRecording, clickGenerate } from './fixtures.mjs';
 
 async function useMockGroq(panel, sw) {
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Dev mode').check();
   await panel.getByLabel('Model provider base URL override').fill(MOCK_BASE);
   await panel.getByLabel('API key', { exact: true }).fill('gsk_mock_key_for_tests_0001');

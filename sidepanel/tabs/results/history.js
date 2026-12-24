@@ -2,7 +2,7 @@
 // confirmation), Rename, Delete, Compare two. Owner decision 31: the current run is always saved, so opening another
 // run loses nothing. Drafts (rename text, compare picks) live in module state so re-renders keep them.
 import { formatUsd } from '../../../background/llm/usage.js';
-import { h, setChildren, field, select, message, confirmDialog, announce } from '../../lib/ui.js';
+import { h, setChildren, field, help, select, message, confirmDialog, announce } from '../../lib/ui.js';
 import { sendMessage, state } from '../../lib/store.js';
 import { runModelText, pastedCostText } from '../../lib/manual.js';
 
@@ -38,7 +38,7 @@ export function refreshHistory() {
 
 function draw() {
   if (!root) return;
-  const summary = h('summary', {}, h('h2', { text: 'Run history', class: 'inline', style: 'display:inline' }));
+  const summary = h('summary', {}, h('h2', { text: 'Run history' }));
   const det = h('details', { class: 'history', open: ui.open }, summary);
   det.addEventListener('toggle', () => { if (det.open !== ui.open) { ui.open = det.open; if (ui.open) load(); } });
   if (ui.open) det.appendChild(body());
@@ -49,15 +49,15 @@ function body() {
   if (!ui.loaded) return h('p', { class: 'hint', text: 'Loading…' });
   const list = ui.runs;
   const opts = [{ value: '', label: 'Choose a run' }, ...list.map((r) => ({ value: r.id, label: label(r) }))];
-  return h('div', { style: 'margin-top:8px' },
-    h('p', { class: 'hint', text: 'The last 20 runs, newest first. Each keeps its latest state, its original output and its review. The current run is saved as you work.' }),
+  return h('div', {},
+    help('The last 20 runs, newest first.', 'What is kept', 'Each run keeps its latest state, its original output and its review. The current run is saved as you work.'),
     ui.msg ? message('info', ui.msg) : null,
     list.length ? h('ul', { class: 'lib-list', 'aria-label': 'Saved runs' }, list.map(item)) : h('p', { class: 'hint', text: 'No runs yet.' }),
-    list.length > 1 ? h('fieldset', {}, h('legend', { text: 'Compare two runs' }),
+    list.length > 1 ? h('fieldset', { class: 'compare-runs' }, h('legend', { text: 'Compare two runs' }),
       h('div', { class: 'grid-2' },
         field('First run', select(opts, ui.a, (v) => { ui.a = v; ui.diff = null; draw(); })),
         field('Second run', select(opts, ui.b, (v) => { ui.b = v; ui.diff = null; draw(); }))),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Compare', disabled: !ui.a || !ui.b || ui.a === ui.b, on: { click: compare } }),
+      h('button', { type: 'button', class: 'btn', icon: 'compare', text: 'Compare', disabled: !ui.a || !ui.b || ui.a === ui.b, on: { click: compare } }),
       ui.diff ? diffView(ui.diff) : null) : null);
 }
 
@@ -70,18 +70,18 @@ function item(r) {
     h('div', { class: 'hint', text: `${r.caseCount} case${r.caseCount === 1 ? '' : 's'}${r.originalCount != null && r.originalCount !== r.caseCount ? ` (${r.originalCount} generated)` : ''}${score}; ${runModelText(r)}; ${r.calls} call${r.calls === 1 ? '' : 's'}${r.tokens != null ? `, ${r.tokens.toLocaleString('en-US')} tokens` : ''}; cost ${pastedCostText({ ...r, calls: new Array(r.calls || 0) }) || formatUsd(r.costUsd)}${r.edits ? `; ${r.edits} change${r.edits === 1 ? '' : 's'}` : ''}; updated ${new Date(r.updatedAt).toLocaleString()}` }),
     rename ? h('div', { class: 'row' },
       field('New name', h('input', { type: 'text', value: ui.renameText, maxlength: '120', on: { input: (e) => { ui.renameText = e.target.value; } } })),
-      h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Save name', on: { click: async () => {
+      h('button', { type: 'button', class: 'btn', icon: 'save', text: 'Save name', on: { click: async () => {
         const res = await sendMessage({ type: 'hist:rename', id: r.id, name: ui.renameText });
         ui.renaming = '';
         ui.msg = res.ok ? 'Run renamed.' : res.error;
         announce(ui.msg);
         await load();
       } } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Cancel', on: { click: () => { ui.renaming = ''; draw(); } } })) : null,
+      h('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: () => { ui.renaming = ''; draw(); } } })) : null,
     h('div', { class: 'row' },
-      current ? null : h('button', { type: 'button', class: 'btn btn-small', text: 'Open', 'aria-label': `Open ${label(r)}`, on: { click: () => open(r) } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Rename', 'aria-label': `Rename ${label(r)}`, on: { click: () => { ui.renaming = r.id; ui.renameText = r.name || label(r); draw(); } } }),
-      h('button', { type: 'button', class: 'btn btn-small btn-danger', text: 'Delete', 'aria-label': `Delete ${label(r)}`, on: { click: () => remove(r, current) } })));
+      current ? null : h('button', { type: 'button', class: 'btn', icon: 'open', text: 'Open', 'aria-label': `Open ${label(r)}`, on: { click: () => open(r) } }),
+      h('button', { type: 'button', class: 'btn', icon: 'edit', text: 'Rename', 'aria-label': `Rename ${label(r)}`, on: { click: () => { ui.renaming = r.id; ui.renameText = r.name || label(r); draw(); } } }),
+      h('button', { type: 'button', class: 'btn btn-danger', icon: 'trash', text: 'Delete', 'aria-label': `Delete ${label(r)}`, on: { click: () => remove(r, current) } })));
 }
 
 async function open(r) {

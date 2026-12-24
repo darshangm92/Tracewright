@@ -23,9 +23,9 @@ let actionKey = '';
 let manual = null;
 
 export function mount(container) {
-  els.form = h('div', { class: 'section' });
-  els.estimate = h('div', { class: 'section', 'aria-live': 'polite' });
-  els.action = h('div', { class: 'section' });
+  els.form = h('div');
+  els.estimate = h('div', { class: 'card', 'aria-live': 'polite' });
+  els.action = h('div', { class: 'next-step', role: 'group', 'aria-label': 'Generate test cases' }); // T46 the footer
   // T30 keyless mode.
   manual = manualSection({
     kind: 'testcases', job: 'generate',
@@ -35,7 +35,7 @@ export function mount(container) {
       return state.settings.generation.priorities.length ? '' : 'Select at least one priority.';
     },
   });
-  setChildren(container, els.form, els.estimate, els.action, h('div', { class: 'section' }, manual.el));
+  setChildren(container, els.form, els.estimate, h('div', { class: 'card' }, manual.el), els.action);
   renderForm();
   renderDynamic();
 }
@@ -103,7 +103,7 @@ function renderForm() {
       h('input', { type: 'radio', name: detailName, value: d, checked: g.detail === d, on: { change: () => saveGen({ detail: d }) } }), d))));
 
   const modeBox = h('fieldset', {}, h('legend', { text: 'Prompt mode' }),
-    h('div', { class: 'row', style: 'flex-direction:column;align-items:flex-start;gap:2px' }, PROMPT_MODES.map((m) => h('label', { class: 'check' },
+    h('div', { class: 'radio-col' }, PROMPT_MODES.map((m) => h('label', { class: 'check' },
       h('input', { type: 'radio', name: 'prompt-mode', value: m.value, checked: g.promptMode === m.value, on: { change: () => changeMode(m.value) } }),
       m.label))));
 
@@ -121,14 +121,17 @@ function renderForm() {
   }
 
   setChildren(els.form,
-    h('h2', { text: 'Model' }),
-    field('Model', model, `${state.modelCache ? `Groq list refreshed ${new Date(state.modelCache.fetchedAt).toLocaleString()}.` : 'Default Groq list. Refresh it in Settings.'}${state.settings.local.enabled ? ' Local models (Ollama) are listed after the Groq models.' : ''}`),
-    h('div', { class: 'grid-2' },
-      field('Temperature (0 to 2)', temp),
-      isReasoningModel(s.model) ? field('Reasoning effort', effort) : null),
-    h('h2', { text: 'Test cases', style: 'margin-top:8px' }),
-    h('div', { class: 'grid-2' }, field('Language', lang), field(`Max cases (${MAX_CASES_MIN} to ${MAX_CASES_MAX})`, maxCases)),
-    coverageBox, prioBox, detailBox, modeBox, custom);
+    h('div', { class: 'card' },
+      h('h2', { text: 'Model' }),
+      field('Model', model, state.modelCache ? `Groq list refreshed ${new Date(state.modelCache.fetchedAt).toLocaleString()}.` : 'Default Groq list. Refresh it in Settings.',
+        state.settings.local.enabled ? ['Order of the list', 'Local models (Ollama) are listed after the Groq models.'] : null),
+      h('div', { class: 'grid-2' },
+        field('Temperature (0 to 2)', temp),
+        isReasoningModel(s.model) ? field('Reasoning effort', effort) : null)),
+    h('div', { class: 'card' },
+      h('h2', { text: 'Test cases' }),
+      h('div', { class: 'grid-2' }, field('Language', lang), field(`Max cases (${MAX_CASES_MIN} to ${MAX_CASES_MAX})`, maxCases)),
+      coverageBox, prioBox, detailBox, modeBox, custom));
 }
 
 const PROMPT_MODES = [
@@ -172,7 +175,7 @@ function advancedEditor(g) {
     on: { input: (e) => { counter.textContent = `${e.target.value.length} / ${ADVANCED_PROMPT_MAX}`; save(e.target.value); } },
   });
   const reset = h('button', {
-    type: 'button', class: 'btn', text: 'Reset to built-in',
+    type: 'button', class: 'btn', icon: 'undo', text: 'Reset to built-in',
     on: {
       click: async () => {
         const ok = await confirmDialog('Reset the system prompt?', 'Your edits to the system prompt are replaced by the built-in prompt for the current settings.', 'Reset');
@@ -207,6 +210,7 @@ function renderDynamic() {
   if (manual) manual.update();
   const r = state.recording;
   const s = state.settings;
+  let summary = '';
   if (r && r.events.length) {
     let req;
     try { req = buildGenerationRequest(s, r); } catch (e) { req = null; }
@@ -214,6 +218,7 @@ function renderDynamic() {
       const est = req.estimate;
       const costText = estimateCostText(est);
       const nb = req.batches.length;
+      summary = `${req.options.maxCases} ${req.options.maxCases === 1 ? 'case' : 'cases'} · ~${(est.inputTokens + est.outputTokens).toLocaleString()} tokens · ${costText}`;
       setChildren(els.estimate,
         h('h2', { text: 'Estimate' }),
         nb > 1 ? h('p', { class: 'hint', text: `${req.options.maxCases} cases in ${nb} batches (${req.batches.map((b) => b.count).join(' + ')}), sent one after the other. The estimate covers all batches.` }) : null,
@@ -234,22 +239,21 @@ function renderDynamic() {
   const why = blocker();
   const job = state.job;
   const live = job && job.kind === 'generate' && jobRunning() ? job.progress : '';
-  const key = JSON.stringify([why, jobRunning(), lastError, job && job.kind, job && job.status, job && job.error, live]);
+  const key = JSON.stringify([why, jobRunning(), lastError, job && job.kind, job && job.status, job && job.error, live, summary]);
   if (key === actionKey) return;
   actionKey = key;
   setChildren(els.action,
-    h('div', { class: 'row' },
-      h('button', {
-        type: 'button', class: 'btn btn-primary', id: 'generate-btn', text: jobRunning() ? 'Generating…' : 'Generate test cases',
-        disabled: !!why, 'aria-describedby': 'generate-why', on: { click: generate },
-      }),
-      h('button', { type: 'button', class: 'btn', text: 'Preview what will be sent', disabled: !state.recording || !state.recording.events.length, on: { click: () => openPreview(false) } })),
-    h('p', { class: 'hint', id: 'generate-why', text: why, style: 'margin-top:6px' }),
     // GEN-12 live progress: characters received and cases seen so far, per batch.
     live ? h('p', { class: 'hint', role: 'status', id: 'generate-progress', text: live }) : null,
     lastError ? message('error', lastError) : null,
     job && job.kind === 'generate' && job.mode !== 'pasted' && job.status === 'failed' ? message('error', job.error || 'Generation failed.') : null,
-    job && job.kind === 'generate' && job.status === 'cancelled' ? message('info', 'Generation cancelled.') : null);
+    job && job.kind === 'generate' && job.status === 'cancelled' ? message('info', 'Generation cancelled.') : null,
+    h('p', { class: 'next-summary', id: 'generate-why', text: why || summary }),
+    h('button', {
+      type: 'button', class: 'btn btn-primary', id: 'generate-btn', icon: 'generate', text: jobRunning() ? 'Generating…' : 'Generate test cases', 'aria-busy': live ? 'true' : null,
+      disabled: !!why, 'aria-describedby': 'generate-why', on: { click: generate },
+    }),
+    h('button', { type: 'button', class: 'btn', icon: 'eye', text: 'Preview', 'aria-label': 'Preview what will be sent', title: 'Preview what will be sent', disabled: !r || !r.events.length, on: { click: () => openPreview(false) } }));
 }
 
 /** GEN-03 The preview opens by itself the first time, then on demand. */
@@ -291,9 +295,9 @@ function openPreview(thenSend) {
   const dlg = h('dialog', { 'aria-labelledby': titleId, class: 'preview-dialog' },
     h('h2', { id: titleId, text: 'Preview what will be sent' }),
     body,
-    h('div', { class: 'row', style: 'justify-content:flex-end;margin-top:8px' },
+    h('div', { class: 'row end' },
       h('button', { type: 'button', class: 'btn', text: 'Close', on: { click: () => close() } }),
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Generate', disabled: !!blocker(), on: { click: async () => { close(); await send(); } } })));
+      h('button', { type: 'button', class: 'btn btn-primary', icon: 'generate', text: 'Generate', disabled: !!blocker(), on: { click: async () => { close(); await send(); } } })));
   function close() { dlg.close(); dlg.remove(); }
   dlg.addEventListener('cancel', () => dlg.remove());
 
@@ -318,7 +322,7 @@ function openPreview(thenSend) {
       : null;
     const pre = (labelText, text) => {
       const id = uid('pre');
-      return h('div', { class: 'field' }, h('span', { id, class: 'pre-label', text: labelText }),
+      return h('div', { class: 'code-block' }, h('div', { class: 'code-bar' }, h('span', { id, text: labelText })),
         h('pre', { class: 'code preview-text', tabindex: '0', role: 'region', 'aria-labelledby': id, text }));
     };
     setChildren(body,

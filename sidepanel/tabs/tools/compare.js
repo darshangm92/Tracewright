@@ -1,4 +1,4 @@
-// TOOL-03 model comparison under Settings > Tools. Owner decision 42: one independent judge (never a compared model), shown
+// TOOL-03 model comparison on the Tools tab. Owner decision 42: one independent judge (never a compared model), shown
 // with its pricing status and the estimated total before starting; code computes the objective measures; the judge
 // scores quality only. If no independent model is configured, the panel stops and asks. A suite can be opened as the
 // current results (it then enters the run history).
@@ -7,7 +7,7 @@ import { compareJudge, COMPARE_MODELS_MAX, COMPARE_MODELS_MIN } from '../../../s
 import { masking } from '../../../shared/dual.js';
 import { buildCompareRequest } from '../../../background/compare-input.js';
 import { estimateCostText, priceFor, formatUsd } from '../../../background/llm/usage.js';
-import { h, setChildren, field, checkbox, select, message, emptyState, announce, confirmDialog } from '../../lib/ui.js';
+import { h, setChildren, field, checkbox, select, message, emptyState, heading, announce, confirmDialog } from '../../lib/ui.js';
 import { state, jobRunning, saveSettings, setLocal, modelIds, keyBlock, keySig } from '../../lib/store.js';
 import { isLocalModel, modelLabel } from '../../../shared/local-model.js';
 import { startModelJob } from '../../lib/budget.js';
@@ -47,8 +47,8 @@ function render() {
   const k = JSON.stringify([r && r.id, r && r.changedAt, [...picked], review, models, state.comparison && state.comparison.id, job && job.kind === 'compare' && [job.status, job.progress, job.error], jobRunning(), msg, state.settings.tools, state.settings.pricing, state.settings.generation, keySig()]);
   if (k === key) return;
   key = k;
-  const parts = [
-    h('p', { class: 'hint', text: `Runs the same generation with ${COMPARE_MODELS_MIN} or ${COMPARE_MODELS_MAX} models, one after another, then compares them. The tool measures schema validity, values not found in the recording, coverage and vague phrases; an independent judge model scores quality with the same rubric for every suite, without knowing which model wrote it.` })];
+  const parts = [heading('Model comparison', 'What is measured', `The tool measures schema validity, values not found in the recording, coverage and vague phrases; an independent judge model scores quality with the same rubric for every suite, without knowing which model wrote it.`),
+    h('p', { class: 'hint', text: `Runs the same generation with ${COMPARE_MODELS_MIN} or ${COMPARE_MODELS_MAX} models, one after another.` })];
   if (!r || !r.events || !r.events.length) {
     parts.push(emptyState('Record a flow first', 'The comparison generates test cases from the current recording.'));
     setChildren(root, parts);
@@ -71,8 +71,8 @@ function render() {
   }
   if (est) parts.push(h('p', { id: 'compare-estimate', text: `Estimated total: ${est.calls} calls, ~${est.inputTokens.toLocaleString()} in / ~${est.outputTokens.toLocaleString()} out tokens, cost ${estimateCostText(est)}.` }));
   const block = picked.size < COMPARE_MODELS_MIN ? `Pick ${COMPARE_MODELS_MIN} or ${COMPARE_MODELS_MAX} models.` : review && !judge.model ? 'Choose or configure an independent judge first.' : keyBlock([...picked, review ? judge.model : ''].filter(Boolean)) ? keyBlock([...picked, review ? judge.model : ''].filter(Boolean)) : jobRunning() ? 'Another job is running.' : '';
-  parts.push(h('button', { type: 'button', class: 'btn btn-primary', text: 'Compare models', disabled: !!block, on: { click: () => run(est) } }));
-  if (block) parts.push(h('p', { class: 'hint', text: block }));
+  parts.push(h('button', { type: 'button', class: 'btn', icon: 'compare', text: 'Compare models', disabled: !!block, on: { click: () => run(est) } }));
+  if (block) parts.push(h('p', { class: 'hint', style: 'margin-top:8px', text: block }));
   if (job && job.kind === 'compare' && jobRunning()) parts.push(h('p', { class: 'hint', role: 'status', text: job.progress || 'Working...' }));
   if (job && job.kind === 'compare' && job.status === 'failed') parts.push(message('error', job.error || 'The comparison failed.'));
   if (msg) parts.push(message(msg[0], msg[1]));
@@ -95,12 +95,12 @@ function resultView(cmp) {
   const suites = cmp.suites;
   const row = (label, fn) => h('tr', {}, h('th', { scope: 'row', text: label }), suites.map((s) => h('td', { text: s.status === 'done' ? fn(s) : '-' })));
   const m = (s) => s.measures || {};
-  return h('section', { class: 'compare-result', 'aria-label': 'Comparison result' },
+  return h('section', { class: 'sub compare-result', 'aria-label': 'Comparison result' },
     h('h3', { text: `Result (${new Date(cmp.createdAt).toLocaleString()})` }),
     h('p', { class: 'hint', text: `${cmp.judge ? `Judge ${cmp.judge.model}, suites scored in the order ${cmp.judgingOrder.join(', ')}. ` : 'No judge. '}Total cost ${formatUsd(cmp.costUsd)}${cmp.costUsd != null && !cmp.priceVerified ? ' (check pricing)' : ''}; ${cmp.calls.length} calls.` }),
     cmp.stopped ? message('warning', `Stopped early: ${cmp.stopped}`) : null,
-    h('div', { class: 'rtm-scroll', role: 'region', 'aria-label': 'Comparison table', tabindex: '0' },
-      h('table', { class: 'verify-table compare-table' },
+    h('div', { class: 'table-scroll', role: 'region', 'aria-label': 'Comparison table', tabindex: '0' },
+      h('table', { class: 'data-table compare-table' },
         h('caption', { class: 'visually-hidden', text: 'Measures per compared model' }),
         h('thead', {}, h('tr', {}, h('th', { scope: 'col', text: 'Measure' }), suites.map((s) => h('th', { scope: 'col', text: `${s.label}: ${s.model}` })))),
         h('tbody', {},
@@ -122,7 +122,7 @@ function resultView(cmp) {
       h('h4', { text: `Only in ${p.a}` }), h('ul', {}, p.onlyA.map((x) => h('li', { text: `${x.id} ${x.title}` }))),
       h('h4', { text: `Only in ${p.b}` }), h('ul', {}, p.onlyB.map((x) => h('li', { text: `${x.id} ${x.title}` }))))),
     h('div', { class: 'row', style: 'margin-top:8px' },
-      suites.filter((s) => s.status === 'done').map((s) => h('button', { type: 'button', class: 'btn btn-small', text: `Open ${s.label} as current results`, on: { click: () => openSuite(cmp, s) } }))),
+      suites.filter((s) => s.status === 'done').map((s) => h('button', { type: 'button', class: 'btn', icon: 'open', text: `Open ${s.label} as current results`, on: { click: () => openSuite(cmp, s) } }))),
     suites.filter((s) => s.status === 'done').map((s) => h('details', {},
       h('summary', { text: `${s.label} titles (${s.testCases.length})` }),
       h('ol', {}, show(s, s.testCases).map((c) => h('li', { text: `${c.id} ${c.title}` }))))));

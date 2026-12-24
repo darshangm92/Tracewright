@@ -26,7 +26,7 @@ async function setup(context, sw, extensionId, consoleErrors, settings = {}) {
   const { tabId } = await openFixture(context, sw, '/orders/new');
   await sw.evaluate(async ([rec, s]) => chrome.storage.local.set({ recording: rec, settings: s }), [seededRecording(tabId), settings]);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Dev mode').check();
   await panel.getByLabel('Model provider base URL override').fill(MOCK_BASE);
   await panel.getByLabel('API key', { exact: true }).fill('gsk_mock_key_for_tests_0001');
@@ -115,7 +115,7 @@ test('GEN-11 decision 34 decision 37 budget: confirm over the run cap, block; an
   await waitForStorage(sw, 'results', (r) => r && r.testCases && r.testCases.length === 5, 20_000);
 
   // Block: no dialog, a message, no call.
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Block the run').check();
   await expect.poll(async () => (await storage(sw, 'settings')).budget.action).toBe('block');
   await panel.getByRole('tab', { name: 'Generate' }).click();
@@ -144,7 +144,7 @@ test('GEN-11 decision 34 decision 37 budget: confirm over the run cap, block; an
 
   // Decision 37: with no monetary cap, an unpriced model is not asked about; the cost is shown as unknown before the
   // call and recorded as unknown after it.
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Per-run cap (USD)').fill('');
   await panel.getByLabel('Per-run cap (USD)').blur();
   await expect.poll(async () => (await storage(sw, 'settings')).budget.perRunUsd).toBeNull();

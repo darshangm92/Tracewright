@@ -28,7 +28,7 @@ test('T21 T22 T23 T24 costs on other models, the JSON export of the edited cases
     settings: { generation: { previewSeen: true, maxCases: 3 }, pricing: [{ model: 'openai/gpt-oss-120b', input: 0.33, output: 0.71, verified: true }] },
   }), recording(tabId));
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Dev mode').check();
   await panel.getByLabel('Model provider base URL override').fill(MOCK_BASE);
   await panel.getByLabel('API key', { exact: true }).fill('gsk_mock_key_for_tests_0001');
@@ -90,7 +90,7 @@ test('T21 T22 T23 T24 costs on other models, the JSON export of the edited cases
   expect([one.masked, one.scope, one.testCases.map((c) => c.id)]).toEqual([false, 'selected', ['TC-002']]);
 
   // T22: the long-prompt price is shown, and a price the user types replaces both.
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByRole('heading', { name: 'Advanced limits and pricing' }).click();
   const prices = panel.getByRole('group', { name: 'Pricing, USD per 1M tokens' });
   const n = saved.findIndex((p) => p.model === 'anthropic:claude-haiku-5-5') + 1;

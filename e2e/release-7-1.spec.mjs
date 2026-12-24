@@ -19,7 +19,7 @@ const stepRow = (panel, n) => card(panel).locator('li').nth(n - 1);
 
 /** UX-01: no visible bordered section without content, in any tab shown. */
 async function emptySections(panel) {
-  return panel.evaluate(() => [...document.querySelectorAll('.section')].filter((e) => e.offsetParent !== null && !e.children.length && !e.textContent.trim()).length);
+  return panel.evaluate(() => [...document.querySelectorAll('.section, .card')].filter((e) => e.offsetParent !== null && !e.children.length && !e.textContent.trim()).length);
 }
 
 /** Record three edits on the new-order fixture (three steps or more), then stop. */
@@ -39,7 +39,7 @@ async function recordThree(page, panel, sw) {
 
 async function devMock(panel, sw, key) {
   await mockReset();
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Dev mode').check();
   await panel.getByLabel('Model provider base URL override').fill(MOCK_BASE);
   await expect.poll(async () => (await storage(sw, 'settings')).dev.baseUrl).toBe(MOCK_BASE);
@@ -75,7 +75,7 @@ test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-starte
 
   // The card's step 3 button goes to Settings > API keys, focused on the provider choice (decision 65).
   await stepRow(panel, 3).getByRole('button', { name: 'Add an API key' }).click();
-  await expect(panel.getByRole('tab', { name: /^Settings/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('button', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(panel.getByLabel('Provider', { exact: true })).toBeFocused();
   await expect(panel.getByLabel('Provider', { exact: true })).toHaveValue('groq');
 
@@ -85,7 +85,7 @@ test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-starte
   await panel.getByRole('button', { name: 'Test key' }).click();
   await expect(pill).toHaveText('Key rejected');
   await expect(pill).toHaveClass(/pill-error/);
-  await expect(panel.getByRole('tabpanel', { name: 'Settings' })).toContainText('Groq rejected this key the last time it was used.');
+  await expect(panel.getByRole('region', { name: 'Settings', exact: true })).toContainText('Groq rejected this key the last time it was used.');
   const ks = await storage(sw, 'keyState');
   expect(Object.keys(ks).sort()).toEqual(['rejected', 'version']); // no key material, no response content
   await shot(panel, 'pill-key-rejected');
@@ -136,7 +136,7 @@ test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-starte
   await waitForStorage(sw, 'job', (j) => j && j.id !== prev && j.status === 'failed' && /rejected the API key/.test(j.error), 30_000);
   await expect(pill).toHaveText('Key rejected');
   // A later authenticated request with the same key that succeeds clears it.
-  await panel.getByRole('tab', { name: /^Settings/ }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByRole('button', { name: 'Test key' }).click();
   await expect(pill).toHaveText('Groq key: saved');
 
@@ -156,7 +156,7 @@ test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-starte
   await expect(panel.getByRole('tab', { name: /^Record/ })).toBeVisible();
   await expect(recordTab(panel).locator('#ready-line')).toBeVisible();
   await expect(card(panel)).toHaveCount(0);
-  await panel.getByRole('tab', { name: /^Settings/ }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByRole('button', { name: 'Show getting started' }).click();
   await expect(card(panel)).toBeVisible();
   await expect(panel.locator('#getting-started-title')).toBeFocused();
@@ -246,7 +246,7 @@ test('UX-04 a local model without a Groq key reads "Local model" and opens Setti
   // UX-02 step 3 ticks from the ready local model.
   await expect(stepRow(panel, 3)).toContainText('(done)');
   await pill.click();
-  await expect(panel.getByRole('tab', { name: /^Settings/ })).toHaveAttribute('aria-selected', 'true');
+  await expect(panel.getByRole('button', { name: 'Settings', exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(panel.getByLabel('Use local models on this computer (Ollama)')).toBeFocused();
   await panel.getByLabel('API key', { exact: true }).fill('gsk_mock_key_for_tests_0001');
   await panel.getByRole('button', { name: 'Save key' }).click();
@@ -382,6 +382,7 @@ test('UX-06 decision 64 empty state: open a saved recording after a reload; impo
   await expect(lib.getByRole('list', { name: 'Saved recordings' }).locator(':scope > li')).toHaveCount(2);
 
   // Unsaved changes, then an import from the drawer: Cancel leaves everything as it was.
+  await recordTab(panel).getByRole('button', { name: /^Login · / }).click(); // T45: two fields and a password read as a login
   await panel.getByRole('button', { name: 'Edit step 1', exact: true }).click();
   await panel.getByRole('group', { name: 'Edit step 1' }).getByRole('button', { name: 'Delete step' }).click();
   const edited = await waitForStorage(sw, 'recording', (r) => r.events.length === rec.events.length - 1);

@@ -50,6 +50,11 @@ history. The sample itself is not added to Run history. The recording is real; i
 Claude Opus 5.6 from the prompts that Tracewright made (`tools/sample/`). To run the sample scripts, serve the demo app
 with `npm run fixtures`.
 
+**Finding your way:** the five tabs (Record, Context, Generate, Results, Automation) follow the work from left to right.
+At the top right are the light or dark theme, **Tools** (the wrench) and **Settings** (the gear). A bar at the bottom
+of these tabs holds the next step (on Record and Results, once there are steps or cases). On Generate and Automation it
+has the run button with its size and estimated cost, or says why the run cannot start yet. An **i** button next to a heading or field opens a longer explanation.
+
 1. **Getting started:** on a first run the Record tab shows a **Get started** checklist (open the web app you want
    to test, record a short flow, choose how to generate, generate test cases). Each step ticks itself and stays ticked; **Dismiss** hides it, and
    **Settings > Help > Show getting started** shows it again. Recording works without a key.
@@ -69,8 +74,8 @@ with `npm run fixtures`.
    test environment and to allow it; see [Test sites](#test-sites). Pages on this computer (`localhost`) need nothing.
    When the tab reads "Ready to record · Test site ·" and the host, click **Start recording**, work through the flow,
    then click **Stop recording**. The tabs show where you are: steps recorded, a check on Context once a user
-   story is added, cases on Results, script files on Automation; a **Next step** bar at the bottom
-   of Record, Context and Results moves you on. With no steps, the Record tab offers **Open a saved recording**,
+   story is added, cases on Results, script files on Automation. The pencil button of a step edits it; login steps that
+   follow each other share one row, marked "not sent". With no steps, the Record tab offers **Open a saved recording**,
    **Import recording (.json)** (it is added to the library and opened) and the three most recently saved recordings.
    - **Recording options** (collapsed after your first recording; the summary shows the current values): mask all
      typed values, screenshots, capture errors.
@@ -93,7 +98,7 @@ with `npm run fixtures`.
 4. **Generate:** choose the model, the number of cases (1 to 15), coverage types, priorities, language and detail
    level. The estimate shows the expected tokens and cost before you send anything, and **Cost on other models** what the
    same tokens would cost elsewhere. Click **Generate test cases**.
-   The first time, **Preview what will be sent** opens instead: it shows the exact messages after masking, per
+   The first time, **Preview what will be sent** opens instead (later with the **Preview** button): it shows the exact messages after masking, per
    batch, and lets you leave out the page snapshot or the prompt packs. More cases than the batch size
    (10 by default, **Settings > Advanced**) are generated in batches, one after the other; a failed batch can be
    retried on the Results tab. Progress (characters and cases received) shows while the answer streams in.
@@ -116,7 +121,8 @@ with `npm run fixtures`.
    when its own box has a width and a height, and a role locator never counts an element hidden from the accessibility
    tree. Total and visible matches are shown apart: one visible element among hidden copies reads "only with a
    visibility filter" (an unfiltered Playwright locator fails in strict mode there), and Highlight names the numbered
-   box that is the visible one. **Download all as .zip** saves every file of
+   box that is the visible one. The table lists Locator, Result, Actions and How; scroll it sideways in a narrow panel.
+   **Download all as .zip** saves every file of
    the run (spec, page classes, data files) in the folders their paths name, with the values shown (masked or
    original) and a `README.txt` listing the gaps, code checks and assumptions. Data files keep exact values.
    **Validation status** shows six checks that do not stand in for each other: response format, evidence grounding,
@@ -132,10 +138,10 @@ with `npm run fixtures`.
    it; when there is one safe way to read it, a recovered copy is offered beside it, named as one no parser has checked.
 7. **Budget (Settings):** a per-run and a monthly cap in USD, and whether going over asks you or blocks the run. They
    cover every model call.
-8. **Tools (at the top of the Settings tab; click one to open it):** **Bug report** turns a range of steps, its errors and screenshots, and your description into a report; the
+8. **Tools** (the wrench at the top right): **Bug report** turns a range of steps, its errors and screenshots, and your description into a report; the
    steps and evidence come from the recording, the model drafts the title, expected and actual results and severity,
    and you review it before downloading `.md`, `.txt` and the screenshots. **Model comparison** runs the same generation with 2 or 3 models and scores them with
-   an independent judge.
+   an independent judge. **Prompt packs** edits the built-in packs and adds your own.
 9. **Test management export:** Results > **Download for** writes a CSV for Xray Cloud's Test Case Importer (or
    TestRail, Zephyr Scale, Azure DevOps, or your own profile from **Settings > Export profiles**) with a mapping guide.
    These are import files: values are kept exactly (a cell may start with `=` or `-`), so import them as downloaded
@@ -165,18 +171,23 @@ with `npm run fixtures`.
 <table>
   <tr>
     <td align="center"><img src="docs/guide/img/context-story.png" width="250" alt="Context tab: user story, acceptance criteria and user role"><br><sub><b>Context:</b> story, criteria, user role</sub></td>
+    <td align="center"><img src="docs/guide/img/generate.png" width="250" alt="Generate tab: language, number of cases, coverage, and the cost in the bottom bar"><br><sub><b>Generate:</b> options, with the cost below</sub></td>
     <td align="center"><img src="docs/guide/img/generate-preview.png" width="250" alt="Preview what will be sent, after masking"><br><sub><b>Generate:</b> preview what is sent, masked</sub></td>
-    <td align="center"><img src="docs/guide/img/results-review.png" width="250" alt="AI review of the suite by a second model"><br><sub><b>Results:</b> review by a second model</sub></td>
   </tr>
   <tr>
+    <td align="center"><img src="docs/guide/img/results-review.png" width="250" alt="AI review of the suite by a second model"><br><sub><b>Results:</b> review by a second model</sub></td>
+    <td align="center"><img src="docs/guide/img/automation-options.png" width="250" alt="Automation tab: framework, language, structure and login"><br><sub><b>Automation:</b> framework, language, login</sub></td>
     <td align="center"><img src="docs/guide/img/automation-status.png" width="250" alt="Validation status, notes and code checks of generated scripts"><br><sub><b>Automation:</b> validation status and code checks</sub></td>
+  </tr>
+  <tr>
     <td align="center"><img src="docs/guide/img/automation-verify.png" width="250" alt="Verify locators on the live page"><br><sub><b>Automation:</b> verify locators on the page</sub></td>
     <td align="center"><img src="docs/guide/img/automation-fix.png" width="250" alt="A locator fix proposed by the model and checked on the page"><br><sub><b>Automation:</b> Fix with AI, checked on the page</sub></td>
+    <td align="center"><img src="docs/guide/img/tools-bug.png" width="250" alt="Tools: bug report drafted from recorded steps"><br><sub><b>Tools:</b> bug report from the steps</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/guide/img/tools-bug.png" width="250" alt="Tools: bug report drafted from recorded steps"><br><sub><b>Tools:</b> bug report from the steps</sub></td>
-    <td align="center"><img src="docs/guide/img/library-saved.png" width="250" alt="Recordings library on the Record tab"><br><sub><b>Library:</b> saved recordings</sub></td>
     <td align="center"><img src="docs/guide/img/tools-compare.png" width="250" alt="Tools: model comparison with an independent judge"><br><sub><b>Tools:</b> model comparison</sub></td>
+    <td align="center"><img src="docs/guide/img/library-saved.png" width="250" alt="Recordings library on the Record tab"><br><sub><b>Library:</b> saved recordings</sub></td>
+    <td align="center"><img src="docs/guide/img/record-dark.png" width="250" alt="Record tab in the dark theme"><br><sub><b>Dark theme:</b> the moon at the top right</sub></td>
   </tr>
 </table>
 
@@ -298,12 +309,12 @@ failed network requests are steps of the recording, so Generate sends them with 
 "Errors from the session" section of the preview can remove them). A console message is cut to 300 characters; a
 network error is sent as its method, URL without the query string, and status or error name.
 
-**Draft bug report** (Settings > Tools) sends the steps you picked, word for word as the step list shows them, the errors and
+**Draft bug report** (Tools tab) sends the steps you picked, word for word as the step list shows them, the errors and
 observations in that range, your description of what went wrong (masked), the page context and the user role,
 and the file names of the screenshots you attached, never the images. The model returns only the title, the expected
 and actual results and the severity; the environment, steps and evidence in the report come from the recording.
 
-**Compare models** (Settings > Tools) sends the Generate request once to each compared model, then each suite (masked, without
+**Compare models** (Tools tab) sends the Generate request once to each compared model, then each suite (masked, without
 the name of the model that wrote it) to the judge model with the same request as Review suite.
 
 **Without an API key** Tracewright sends nothing: you copy the text yourself. It is the Generate or script request as one

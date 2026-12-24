@@ -44,7 +44,7 @@ export function reviewSection(o) {
     const options = [{ value: '', label: choices.length ? 'Choose a review model' : 'No independent model available' }, ...choices.map((m) => ({ value: m, label: modelLabel(m) }))];
     parts.push(message('error', reviewer.error),
       field('Review model', select(options, '', (v) => { if (v) saveSettings({ reviewModel: v }); }),
-        choices.length ? r.source === 'pasted' ? `${pastedNote(r)}.` : `${modelLabel(r.model)} generated these cases and is not offered, nor is the same model through another provider or version (decision 65.3).` : 'Add or refresh models in Settings: only the model that generated these cases (or the same model through another provider) is available.'));
+        choices.length ? r.source === 'pasted' ? `${pastedNote(r)}.` : `${modelLabel(r.model)} generated these cases and is not offered, nor is the same model through another provider or version.` : 'Add or refresh models in Settings: only the model that generated these cases (or the same model through another provider) is available.'));
   } else {
     let req = null;
     try { req = buildReviewRequest(state.settings, r, state.recording, reviewer.model); } catch { req = null; }
@@ -56,7 +56,7 @@ export function reviewSection(o) {
     if (req && !req.withRecording) parts.push(h('p', { class: 'hint', text: 'The recording of this run is not open, so grounding is judged without its steps.' }));
     parts.push(h('div', { class: 'row' },
       h('button', {
-        type: 'button', class: 'btn btn-primary', text: r.review ? 'Review again' : 'Review suite', disabled: !!o.why || !req,
+        type: 'button', class: 'btn', icon: 'review', text: r.review ? 'Review again' : 'Review suite', disabled: !!o.why || !req,
         on: { click: async () => {
           const res = await startModelJob('review', {}, req.estimate, `Review ${r.testCases.length} case${r.testCases.length === 1 ? '' : 's'} with ${reviewer.model}`);
           announce(res.ok ? 'Review started.' : res.error || 'The review could not start.');
@@ -112,5 +112,5 @@ export function caseReviewBlock(stored, o) {
     h('dl', { class: 'review-scores' }, REVIEW_CRITERIA.map((k) => [h('dt', { text: LABELS[k] }), h('dd', { text: `${e.scores[k]} / 5` })])),
     e.issues.length ? h('ul', {}, e.issues.map((i) => h('li', { text: o.unmask(i) }))) : null,
     e.suggestedFix ? h('p', {}, h('strong', { text: 'Suggested fix: ' }), o.unmask(e.suggestedFix)) : null,
-    e.suggestedFix ? h('button', { type: 'button', class: 'btn btn-small', text: 'Apply fix', 'aria-label': `Apply fix to ${stored.id}`, disabled: !!o.why, on: { click: apply } }) : null);
+    e.suggestedFix ? h('button', { type: 'button', class: 'btn', icon: 'check', text: 'Apply fix', 'aria-label': `Apply fix to ${stored.id}`, disabled: !!o.why, on: { click: apply } }) : null);
 }

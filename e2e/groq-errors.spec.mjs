@@ -23,7 +23,7 @@ async function setup(context, sw, extensionId, consoleErrors) {
   // These tests are about one Groq call: one batch (GEN-06) and no first-run preview (GEN-03).
   await sw.evaluate(async () => chrome.storage.local.set({ settings: { generation: { batchSize: 25, previewSeen: true } } }));
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Dev mode').check();
   await panel.getByLabel('Model provider base URL override').fill(MOCK_BASE);
   await panel.getByLabel('API key', { exact: true }).fill('gsk_mock_key_for_tests_0001');

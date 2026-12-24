@@ -1,4 +1,4 @@
-// Settings tab (section 5.2): the Tools group (T26, T27), then API keys per cloud provider (SEC-01, LLM-13), models (LLM-02, LLM-11), GEN-11 budget, advanced limits and pricing
+// Settings tab (section 5.2): API keys per cloud provider (SEC-01, LLM-13), models (LLM-02, LLM-11), GEN-11 budget, advanced limits and pricing
 // (LLM-03, 05, 06, 08, 09, GEN-06 batch size, GEN-09 review model),
 // test sites (SEC-05, decision 163), masking (SEC-02), unstable patterns (REC-04),
 // page selector config (rule 0.1 #4), developer base URL (LLM-12), clear all data; LLM-10 local model (Ollama,
@@ -10,13 +10,13 @@ import { siteConfig, pageUrl, masking } from '../../shared/dual.js';
 import { formatUsd, monthKey } from '../../background/llm/usage.js';
 import { shotUsageText } from '../../shared/screenshots.js';
 import { allShotMeta } from '../lib/shots.js';
-import { PRESETS, SOURCES, LAYOUTS, PROFILES_MAX, PROFILE_COLUMNS_MAX, allProfiles, duplicateProfile, validateProfile } from '../../shared/exporters/tm-profiles.js';
-import { h, setChildren, field, checkbox, select, message, debounce, confirmDialog, announce, toast } from '../lib/ui.js';
+import { PRESETS, SOURCES, LAYOUTS, PROFILES_MAX, PROFILE_COLUMNS_MAX, allProfiles, duplicateProfile, profileStatus, validateProfile } from '../../shared/exporters/tm-profiles.js';
+import { h, setChildren, field, checkbox, select, heading, help, message, debounce, confirmDialog, announce, toast, copyText } from '../lib/ui.js';
+import { codeParts } from '../../shared/highlight.js';
 import { state, saveSettings, savePanel, sendMessage, refreshKeyStatus, allowSite, modelIds, keyBlock, savedOptionLabel, unavailableReason, nav } from '../lib/store.js';
 import { PROVIDERS, CLOUD_PROVIDERS, firstModelFor, hostPermissionFor } from '../../shared/providers.js';
 import { checkLocalUrl, ollamaOriginsSetting, isLocalModel, modelLabel, toLocalModelId, DEFAULT_LOCAL_URL } from '../../shared/local-model.js';
 import { sampleButton } from '../lib/sample.js';
-import * as tools from './tools.js';
 
 export const id = 'settings';
 export const label = 'Settings';
@@ -24,23 +24,21 @@ export const label = 'Settings';
 const els = {};
 
 export function mount(container) {
-  els.tools = h('div', { class: 'section', id: 'tools' });
-  els.key = h('div', { class: 'section', id: 'api-keys' });
-  els.models = h('div', { class: 'section' });
-  els.local = h('div', { class: 'section', id: 'local-model' });
-  els.usage = h('div', { class: 'section' });
-  els.budget = h('div', { class: 'section' });
-  els.advanced = h('div', { class: 'section' });
-  els.sites = h('div', { class: 'section', id: 'test-sites' });
-  els.masking = h('div', { class: 'section' });
-  els.unstable = h('div', { class: 'section' });
-  els.sfcfg = h('div', { class: 'section' });
-  els.dev = h('div', { class: 'section' });
-  els.danger = h('div', { class: 'section' });
-  els.help = h('div', { class: 'section', id: 'help' });
-  els.profiles = h('div', { class: 'section', id: 'export-profiles' });
-  setChildren(container, els.tools, els.key, els.models, els.local, els.usage, els.budget, els.advanced, els.sites, els.masking, els.unstable, els.sfcfg, els.profiles, els.dev, els.help, els.danger);
-  tools.mount(els.tools);
+  els.key = h('div', { class: 'card', id: 'api-keys' });
+  els.models = h('div', { class: 'card' });
+  els.local = h('div', { class: 'card', id: 'local-model' });
+  els.usage = h('div', { class: 'card' });
+  els.budget = h('div', { class: 'card' });
+  els.advanced = h('div', { class: 'card' });
+  els.sites = h('div', { class: 'card', id: 'test-sites' });
+  els.masking = h('div', { class: 'card' });
+  els.unstable = h('div', { class: 'card' });
+  els.sfcfg = h('div', { class: 'card' });
+  els.dev = h('div', { class: 'card' });
+  els.danger = h('div', { class: 'card' });
+  els.help = h('div', { class: 'card', id: 'help' });
+  els.profiles = h('div', { class: 'card', id: 'export-profiles' });
+  setChildren(container, els.key, els.models, els.local, els.usage, els.budget, els.advanced, els.sites, els.masking, els.unstable, els.sfcfg, els.profiles, els.dev, els.help, els.danger);
   renderKey();
   renderModels();
   renderLocal();
@@ -68,14 +66,14 @@ function renderHelp() {
   };
   setChildren(els.help,
     h('h2', { text: 'Help' }),
-    h('p', { class: 'hint', text: 'The getting-started checklist on the Record tab: open the app you want to test, record a flow, choose how to generate, generate test cases. Steps you completed stay ticked.' }),
-    h('button', { type: 'button', class: 'btn', text: 'Show getting started', on: { click: show } }),
-    h('p', { class: 'hint', text: 'The sample journey: a recording of a demo order app with its test cases and scripts, to look around without a key. Your test cases stay in Run history.' }),
-    sampleButton());
+    help('The getting-started checklist opens on the Record tab.', 'What the checklist covers', 'Open the app you want to test, record a flow, choose how to generate, generate test cases. Steps you completed stay ticked.'),
+    h('button', { type: 'button', class: 'btn', icon: 'info', text: 'Show getting started', on: { click: show } }),
+    h('div', { class: 'sub' },
+      help('The sample journey: look around without a key.', 'What the sample holds', 'A recording of a demo order app with its test cases and scripts. Your test cases stay in Run history.'),
+      sampleButton()));
 }
 
 export function update(changed) {
-  tools.update(changed);
   if (changed.has('settings')) renderSites();
   // SEC-01 the key section depends on the key state (saved, encrypted, locked).
   if ((changed.has('keyStatus') || changed.has('settings')) && keyViewSig() !== lastKeyView) renderKey();
@@ -126,17 +124,24 @@ function renderKey() {
   const info = PROVIDERS[provider];
   const k = statusOf(provider);
   const input = h('input', { type: 'password', autocomplete: 'off', spellcheck: 'false', placeholder: info.placeholder });
+  const showText = h('span', { text: 'Show' });
   const show = h('button', {
-    type: 'button', class: 'btn btn-small', text: 'Show', 'aria-pressed': 'false',
-    on: { click: () => { const on = input.type === 'password'; input.type = on ? 'text' : 'password'; show.textContent = on ? 'Hide' : 'Show'; show.setAttribute('aria-pressed', String(on)); } },
-  });
+    type: 'button', class: 'btn', icon: 'eye', 'aria-pressed': 'false',
+    on: { click: () => { const on = input.type === 'password'; input.type = on ? 'text' : 'password'; showText.textContent = on ? 'Hide' : 'Show'; show.setAttribute('aria-pressed', String(on)); } },
+  }, showText);
   els.keyStatus = h('p', { class: 'hint', role: 'status' });
   els.keyMsg = h('div', { 'aria-live': 'polite' });
   const remember = checkbox('Remember key on this computer', state.settings.rememberKey, (v) => saveSettings({ rememberKey: v }));
   els.remember = remember.querySelector('input');
   // SEC-01 optional passphrase for a remembered key (plan assumption 6); used only while "Remember key" is on.
   const newPass = h('input', { type: 'password', autocomplete: 'new-password', spellcheck: 'false' });
-  els.newPass = k.encrypted ? null : field('Passphrase (optional)', newPass, 'Encrypts the remembered key (AES-GCM). You unlock it once per browser session. A forgotten passphrase cannot be recovered; you would enter the key again.');
+  els.newPass = k.encrypted ? null : field('Passphrase (optional)', newPass, 'A forgotten passphrase cannot be recovered.',
+    ['How the encryption works', 'It encrypts the remembered key (AES-GCM). You unlock it once per browser session. Without it you would enter the key again.']);
+  const keyField = field('API key', input, `${info.keyHelp} It is sent only to ${info.host}.`);
+  const line = h('div', { class: 'input-row' });
+  input.before(line);
+  line.append(input, show);
+  const locked = k.encrypted && k.locked; // T46: then Unlock is the filled button
   const pick = (v) => {
     keyProvider = v;
     keyMsg = null;
@@ -184,19 +189,16 @@ function renderKey() {
     setMsg('ok', 'Key removed.');
   };
   setChildren(els.key,
-    h('h2', { text: 'API keys' }),
-    h('p', { class: 'hint', text: 'Add a key for each provider you want to use; their models then appear wherever you choose a model. Each key is sent only to its own provider.' }),
+    heading('API keys', 'How keys are used', 'Add a key for each provider you want to use; their models then appear wherever you choose a model. Each key is sent only to its own provider.'),
     field('Provider', select(choices, provider, pick, { id: 'key-provider' })),
-    field('API key', input, `${info.keyHelp} It is sent only to ${info.host}.`),
+    keyField,
     els.keyAccess,
-    h('div', { class: 'row' }, show),
-    remember,
-    h('p', { class: 'hint', text: 'Off: the key is kept only until the browser closes.' }),
+    h('div', { class: 'opt' }, remember, h('p', { class: 'hint', text: 'Off: the key is kept only until the browser closes.' })),
     els.newPass,
-    h('div', { class: 'row', style: 'margin-top:6px' },
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Save key', on: { click: save } }),
-      h('button', { type: 'button', class: 'btn', text: 'Test key', id: 'key-test', on: { click: test } }),
-      h('button', { type: 'button', class: 'btn btn-danger', text: 'Remove key', on: { click: remove } })),
+    h('div', { class: 'row', style: 'margin-bottom:12px' },
+      h('button', { type: 'button', class: locked ? 'btn' : 'btn btn-primary', icon: 'save', text: 'Save key', on: { click: save } }),
+      h('button', { type: 'button', class: 'btn', icon: 'check', text: 'Test key', id: 'key-test', on: { click: test } }),
+      h('button', { type: 'button', class: 'btn btn-danger', icon: 'trash', text: 'Remove key', on: { click: remove } })),
     encryptionSection(provider),
     els.keyStatus,
     els.keyMsg);
@@ -253,19 +255,19 @@ function encryptionSection(provider) {
   if (k.encrypted && k.locked) {
     return h('fieldset', {}, h('legend', { text: 'Encrypted key: locked' }),
       field('Passphrase', pass, 'Unlocks the key until the browser closes.'),
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Unlock', on: { click: () => run('key:unlock', 'Key unlocked until the browser closes.') } }));
+      h('button', { type: 'button', class: 'btn btn-primary', icon: 'unlock', text: 'Unlock', on: { click: () => run('key:unlock', 'Key unlocked until the browser closes.') } }));
   }
   if (k.encrypted) {
     return h('fieldset', {}, h('legend', { text: 'Encrypted key: unlocked' }),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn', text: 'Lock now', on: { click: () => run('key:lock', 'Key locked.') } }),
-        h('button', { type: 'button', class: 'btn', text: 'Remove encryption', on: { click: () => run('key:decrypt', 'Encryption removed. The key is remembered without a passphrase.') } })),
+        h('button', { type: 'button', class: 'btn', icon: 'lock', text: 'Lock now', on: { click: () => run('key:lock', 'Key locked.') } }),
+        h('button', { type: 'button', class: 'btn', icon: 'unlock', text: 'Remove encryption', on: { click: () => run('key:decrypt', 'Encryption removed. The key is remembered without a passphrase.') } })),
       field('New passphrase', pass),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Change passphrase', on: { click: () => run('key:encrypt', 'Passphrase changed.') } }));
+      h('button', { type: 'button', class: 'btn', icon: 'edit', text: 'Change passphrase', on: { click: () => run('key:encrypt', 'Passphrase changed.') } }));
   }
   return h('fieldset', {}, h('legend', { text: 'Encrypt the remembered key' }),
     field('Passphrase', pass, 'At least 8 characters. A forgotten passphrase cannot be recovered.'),
-    h('button', { type: 'button', class: 'btn btn-small', text: 'Encrypt key', on: { click: () => run('key:encrypt', 'Key encrypted. It stays unlocked until the browser closes.') } }));
+    h('button', { type: 'button', class: 'btn', icon: 'lock', text: 'Encrypt key', on: { click: () => run('key:encrypt', 'Key encrypted. It stays unlocked until the browser closes.') } }));
 }
 
 function setMsg(kind, text) {
@@ -313,7 +315,7 @@ function renderModels() {
     field('Default model', select(list, state.settings.model, (v) => saveSettings({ model: v }))),
     unavailableReason(state.settings.model) ? message('warning', unavailableReason(state.settings.model)) : null,
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Refresh model list', on: { click: refresh } }),
+      h('button', { type: 'button', class: 'btn', icon: 'refresh', text: 'Refresh model list', on: { click: refresh } }),
       h('span', { class: 'hint', text: cache ? `Groq list refreshed ${new Date(cache.fetchedAt).toLocaleString()}` : 'Groq: using the built-in list.' })),
     modelsMsg ? h('p', { class: 'hint', role: 'status', text: modelsMsg }) : null);
 }
@@ -356,24 +358,24 @@ function renderLocal() {
   const usesLocal = isLocalModel(state.settings.model);
   setChildren(els.local,
     h('details', { open: l.enabled || !!localMsg },
-      h('summary', {}, h('h2', { text: 'Local model (Ollama)', style: 'display:inline' })),
-      h('div', { style: 'margin-top:8px' },
-        h('p', { class: 'hint', text: 'Optional and off by default. Runs models on this computer with Ollama instead of a cloud provider, for any operation: choose a local model wherever you choose a model. Requests are masked exactly like cloud requests (Ollama may log them), cost $0.00, and are counted apart from cloud usage. Only this computer is allowed: localhost, 127.0.0.1 or [::1].' }),
+      h('summary', {}, h('h2', { text: 'Local model (Ollama)' })),
+      h('div', {},
+        help('Runs models on this computer with Ollama, at no cost.', 'How it works', 'Optional and off by default. Choose a local model wherever you choose a model, for any operation. Requests are masked exactly like cloud requests (Ollama may log them), cost $0.00, and are counted apart from cloud usage. Only this computer is allowed: localhost, 127.0.0.1 or [::1].'),
         checkbox('Use local models on this computer (Ollama)', !!l.enabled, (v) => { saveSettings({ local: { enabled: v } }).then(renderLocal); }, { id: 'local-enabled' }),
         l.enabled ? [
           field('Local model URL', url, 'Ollama\'s OpenAI-compatible API. Default: http://localhost:11434/v1.'),
           h('div', { class: 'row' },
-            h('button', { type: 'button', class: 'btn btn-small', text: 'Save URL', on: { click: saveUrl } }),
-            h('button', { type: 'button', class: 'btn btn-small', text: 'Refresh local models', disabled: !chk.ok, on: { click: refresh } })),
-          listed && listed.length ? h('div', { class: 'row', style: 'margin-top:6px' },
+            h('button', { type: 'button', class: 'btn', icon: 'save', text: 'Save URL', on: { click: saveUrl } }),
+            h('button', { type: 'button', class: 'btn', icon: 'refresh', text: 'Refresh local models', disabled: !chk.ok, on: { click: refresh } })),
+          listed && listed.length ? h('div', { class: 'row', style: 'align-items:flex-end' },
             field('Test with', select(listed, testModel, (v) => { localTestModel = v; })),
-            h('button', { type: 'button', class: 'btn btn-small', text: 'Test local model', on: { click: test } })) : null,
+            h('button', { type: 'button', class: 'btn', icon: 'check', style: 'margin-bottom:10px', text: 'Test local model', on: { click: test } })) : null,
           listed ? h('p', { class: 'hint', text: listed.length ? `Local models: ${listed.join(', ')}.` : 'No local chat models listed.' }) : null,
           h('fieldset', {}, h('legend', { text: 'Allow this extension in Ollama' }),
-            h('p', { class: 'hint', text: 'Ollama answers only the browser origins it allows, and an extension is not allowed by default: listing models works, but every request to a model gets HTTP 403. Allow this extension only, with this exact setting for the Ollama server (no spaces; to keep an existing OLLAMA_ORIGINS value, add this origin after a comma):' }),
+            help('Give the Ollama server this exact setting, without spaces:', 'Why this is needed', 'Ollama answers only the browser origins it allows, and an extension is not allowed by default: listing models works, but every request to a model gets HTTP 403. To keep an existing OLLAMA_ORIGINS value, add this origin after a comma.'),
             h('div', { class: 'row' },
               h('code', { id: 'ollama-origins', text: setting }),
-              h('button', { type: 'button', class: 'btn btn-small', text: 'Copy', 'aria-label': 'Copy the OLLAMA_ORIGINS setting', on: { click: () => navigator.clipboard.writeText(setting).then(() => toast('Copied.')) } })),
+              h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Copy', 'aria-label': 'Copy the OLLAMA_ORIGINS setting', on: { click: () => navigator.clipboard.writeText(setting).then(() => toast('Copied.')) } })),
             h('ul', {},
               h('li', { text: 'Windows: quit Ollama from the taskbar. In Settings, search "environment variables", open "Edit environment variables for your account", add OLLAMA_ORIGINS with the value after the = sign, then start Ollama again.' }),
               h('li', { text: `macOS: run launchctl setenv OLLAMA_ORIGINS "${origin}" in Terminal, then quit and reopen Ollama.` }),
@@ -401,7 +403,7 @@ function renderUsage() {
       h('span', {}, 'Local model calls ', h('strong', { text: String(m.local.calls) })),
       h('span', {}, 'Tokens ', h('strong', { text: `${m.local.inputTokens.toLocaleString()} in / ${m.local.outputTokens.toLocaleString()} out` })),
       h('span', {}, 'Cost ', h('strong', { text: '$0.00 (on this computer)' }))) : null,
-    h('p', { class: 'hint', text: 'Costs use the pricing table below. Check prices on each provider’s pricing page; a model without a row has an unknown cost.' }));
+    help('Costs use the pricing table below.', 'How sure these costs are', 'Check prices on each provider’s pricing page; a model without a row has an unknown cost.'));
 }
 
 // ------------------------------------------------------------ GEN-11 / decision 34 budget
@@ -422,7 +424,7 @@ function renderBudget() {
     h('fieldset', {}, h('legend', { text: 'When a run is over a cap' }),
       h('div', { class: 'radio-col' }, actions.map((a) => h('label', { class: 'check' },
         h('input', { type: 'radio', name: 'budget-action', value: a.value, checked: b.action === a.value, on: { change: () => saveSettings({ budget: { action: a.value } }) } }), a.label)))),
-    h('p', { class: 'hint', text: 'Caps cover every model call: generation (all batches count as one run), review, regenerate, scripts and Fix with AI. They are checked against the estimate before a run and against actual cost after each call. When a cap is set and the model has no price, you are asked once before the operation (all its batches included), because the cap cannot be checked. Without a cap you are not asked; the cost is shown and recorded as unknown, never as $0.' }));
+    help('Caps cover every model call.', 'When caps are checked', 'Generation (all batches count as one run), review, regenerate, scripts and Fix with AI. They are checked against the estimate before a run and against actual cost after each call. When a cap is set and the model has no price, you are asked once before the operation (all its batches included), because the cap cannot be checked. Without a cap you are not asked; the cost is shown and recorded as unknown, never as $0.'));
 }
 
 // ------------------------------------------------------------ LLM-03 / 05 / 08 / 09 advanced
@@ -455,7 +457,7 @@ function editableTable(caption, columns, rows, onSave, blank, opts = {}) {
           step: c.step || null, min: c.min != null ? String(c.min) : null,
           on: { input: (e) => { row[c.key] = c.type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; edited(c.key); } },
         }));
-      const remove = h('td', {}, h('button', { type: 'button', class: 'btn btn-small', text: 'Remove', 'aria-label': `Remove row ${i + 1}`, on: { click: () => { data.splice(i, 1); onSave(data); draw(); } } }));
+      const remove = h('td', {}, h('button', { type: 'button', class: 'btn', icon: 'trash', text: 'Remove', 'aria-label': `Remove row ${i + 1}`, on: { click: () => { data.splice(i, 1); onSave(data); draw(); } } }));
       if (!opts.wide) return h('tr', {}, h('td', {}, cell(first), note), rest.map((c) => h('td', {}, cell(c))), remove);
       return [h('tr', { class: 'wide-id' }, h('td', { colspan: String(columns.length) }, cell(first), note)), h('tr', {}, rest.map((c) => h('td', {}, cell(c))), remove)];
     };
@@ -466,7 +468,7 @@ function editableTable(caption, columns, rows, onSave, blank, opts = {}) {
           ? [h('tr', {}, h('th', { scope: 'col', colspan: String(columns.length), text: first.label })), h('tr', {}, rest.map(head), actions())]
           : h('tr', {}, columns.map(head), actions())),
         h('tbody', {}, data.map(bodyRow))),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Add row', style: 'margin-top:4px', on: { click: () => { data.push({ ...blank }); draw(); } } }));
+      h('button', { type: 'button', class: 'btn', icon: 'plus', text: 'Add row', on: { click: () => { data.push({ ...blank }); draw(); } } }));
   };
   draw();
   return h('fieldset', {}, h('legend', { text: caption }), wrap);
@@ -493,20 +495,20 @@ function renderAdvanced() {
   if (s.reviewModel !== 'auto' && !models.includes(s.reviewModel)) reviewOptions.push({ value: s.reviewModel, label: savedOptionLabel(s.reviewModel) });
   setChildren(els.advanced,
     h('details', {},
-      h('summary', {}, h('h2', { text: 'Advanced limits and pricing', style: 'display:inline' })),
-      h('div', { style: 'margin-top:8px' },
+      h('summary', {}, h('h2', { text: 'Advanced limits and pricing' })),
+      h('div', {},
         h('div', { class: 'grid-2' },
           field(`Timeout (${TIMEOUT_MIN_S} to ${TIMEOUT_MAX_S} s)`, timeout),
           field('Max output tokens', maxTokens, 'Empty: use the model cap below.')),
         h('div', { class: 'grid-2' },
           field(`Batch size (${BATCH_SIZE_MIN} to ${BATCH_SIZE_MAX} cases)`, batch, 'More cases than this are generated in sequential calls.'),
-          field('Review model', select(reviewOptions, s.reviewModel, (v) => saveSettings({ reviewModel: v })), 'Automatic: gpt-oss-120b output is reviewed by gpt-oss-20b; output from an Anthropic, OpenAI, Gemini or OpenRouter model by another model of the same provider; anything else by gpt-oss-120b. A model never reviews its own output: a run generated by the chosen model is refused.')),
+          field('Review model', select(reviewOptions, s.reviewModel, (v) => saveSettings({ reviewModel: v })), 'A model never reviews its own output.', ['Who reviews by default', 'Automatic: gpt-oss-120b output is reviewed by gpt-oss-20b; output from an Anthropic, OpenAI, Gemini or OpenRouter model by another model of the same provider; anything else by gpt-oss-120b. A run generated by the chosen model is refused.'])),
         checkbox('Stream responses (live progress)', s.stream !== false, (v) => saveSettings({ stream: v })),
         editableTable('Output caps per model (regex on the model id)', [
           { key: 'pattern', label: 'Model pattern' }, { key: 'cap', label: 'Cap', type: 'number', min: 256 },
         ], s.outputCaps, (rows) => saveSettings({ outputCaps: rows.filter((r) => r.pattern) }), { pattern: '', cap: 8192 }),
         // Owner decision 66 rules 4 and 6.
-        h('p', { class: 'hint', text: 'Starting values, not verified against each provider’s documentation or real requests. The first matching row wins; the last row (8,192) applies only to a model no other row matches. If a provider refuses a limit, lower its row.' }),
+        help('Starting values, not verified. The first matching row wins.', 'More on these caps', 'They were not checked against each provider’s documentation or real requests. The last row (8,192) applies only to a model no other row matches. If a provider refuses a limit, lower its row.'),
         editableTable('Tokens-per-minute limits (from your provider plan)', [
           { key: 'model', label: 'Model id' }, { key: 'tpm', label: 'Tokens/min', type: 'number', min: 1 },
         ], tpmRows, (rows) => saveSettings({ tpmLimits: Object.fromEntries(rows.filter((r) => r.model && r.tpm).map((r) => [r.model, r.tpm])) }), { model: '', tpm: null }),
@@ -520,9 +522,9 @@ function renderAdvanced() {
           changed: (r, key) => { if (key !== 'verified') r.long = undefined; },
         }),
         // Owner decision 66 rule 6: nothing here is described as verified until it is checked.
-        h('p', { class: 'hint', text: 'Rows not marked Verified show "check pricing" next to costs. The starting prices of Groq, Anthropic, OpenAI and Gemini were read on their pricing pages in December 2026 (standard prices, without caching or batch discounts) and are not verified. A model without a row, such as every OpenRouter model, has an unknown cost (never $0) until you add one.' }),
+        help('Rows not marked Verified show "check pricing" next to costs.', 'Where the prices come from', 'The starting prices of Groq, Anthropic, OpenAI and Gemini were read on their pricing pages in December 2026 (standard prices, without caching or batch discounts) and are not verified. A model without a row, such as every OpenRouter model, has an unknown cost (never $0) until you add one.'),
         h('button', {
-          type: 'button', class: 'btn btn-small', text: 'Reset limits and pricing to defaults',
+          type: 'button', class: 'btn', icon: 'undo', text: 'Reset limits and pricing to defaults',
           on: { click: async () => {
             // Owner decision 66 rule 5: warn before replacing rows the user edited.
             const edited = editedLimitTables(state.settings);
@@ -571,13 +573,13 @@ function renderSites() {
   };
   setChildren(els.sites,
     h('h2', { text: 'Test sites' }),
-    h('p', { class: 'hint', text: 'Tracewright records only these sites and pages on this computer (localhost). Each site is allowed once, by its exact address. To record the open page, use the Record tab; add a site here when a new tab or a frame of your app uses another address.' }),
-    list.length ? h('ul', { 'aria-label': 'Test sites' }, list.map((s) => h('li', {}, h('code', { text: s.origin }), ' ',
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Remove', 'aria-label': `Remove ${s.origin}`, on: { click: () => remove(s.origin) } }))))
+    help('Only these sites and pages on this computer are recorded.', 'When to add one', 'Each site is allowed once, by its exact address. To record the open page, use the Record tab; add a site here when a new tab or a frame of your app uses another address.'),
+    list.length ? h('ul', { class: 'site-list', 'aria-label': 'Test sites' }, list.map((s) => h('li', {}, h('code', { text: s.origin }),
+      h('button', { type: 'button', class: 'btn', icon: 'trash', text: 'Remove', 'aria-label': `Remove ${s.origin}`, on: { click: () => remove(s.origin) } }))))
       : h('p', { class: 'hint', text: 'No test sites yet.' }),
     field('Site address', address),
-    h('label', { class: 'check' }, sure, ' This is a test environment, not a live system'),
-    h('button', { type: 'button', class: 'btn', id: 'site-add', text: 'Allow this site', on: { click: add } }),
+    h('div', { class: 'opt' }, h('label', { class: 'check' }, sure, ' This is a test environment, not a live system')),
+    h('button', { type: 'button', class: 'btn', icon: 'plus', id: 'site-add', text: 'Allow this site', on: { click: add } }),
     siteMsg.text ? message(siteMsg.kind, siteMsg.text) : null);
 }
 
@@ -600,8 +602,8 @@ function renderMasking() {
   const names = { SESSION: 'Salesforce session IDs', SID: 'sid= URL parameters', TOKEN: 'Access tokens (JWT, Bearer)', EMAIL: 'Emails', IBAN: 'IBANs', CARD: 'Payment cards (Luhn)', SSN: 'SSN-like numbers', PHONE: 'Phone numbers' };
   setChildren(els.masking,
     h('details', {},
-      h('summary', {}, h('h2', { text: 'Masking', style: 'display:inline' })),
-      h('div', { style: 'margin-top:8px' },
+      h('summary', {}, h('h2', { text: 'Masking' })),
+      h('div', {},
         field('Sensitive field pattern (regex on name, id or label)', pattern, 'Matching fields and password inputs are masked at capture.'),
         err,
         h('fieldset', {}, h('legend', { text: 'Value detectors (before sending to a model)' }),
@@ -610,7 +612,7 @@ function renderMasking() {
             saveSettings({ masking: { detectors: masking.ALL_DETECTORS.filter((x) => enabled.has(x)) } });
           }))),
         h('p', { class: 'hint', text: 'Detected values are replaced with placeholders such as <EMAIL_1>. Record IDs are never masked.' }),
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Reset masking', on: { click: async () => { await saveSettings({ masking: defaultSettings().masking }); renderMasking(); } } }))));
+        h('button', { type: 'button', class: 'btn', icon: 'undo', text: 'Reset masking', on: { click: async () => { await saveSettings({ masking: defaultSettings().masking }); renderMasking(); } } }))));
 }
 
 // ------------------------------------------------------------ REC-04 unstable patterns
@@ -631,11 +633,11 @@ function renderUnstable() {
   });
   setChildren(els.unstable,
     h('details', {},
-      h('summary', {}, h('h2', { text: 'Unstable ID patterns', style: 'display:inline' })),
-      h('div', { style: 'margin-top:8px' },
+      h('summary', {}, h('h2', { text: 'Unstable ID patterns' })),
+      h('div', {},
         field('One regular expression per line', ta, 'Locator candidates whose id, name or test attribute matches are dropped.'),
         err,
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Reset to defaults', on: { click: async () => { await saveSettings({ unstablePatterns: siteConfig.unstablePatterns.slice() }); renderUnstable(); } } }))));
+        h('button', { type: 'button', class: 'btn', icon: 'undo', text: 'Reset to defaults', on: { click: async () => { await saveSettings({ unstablePatterns: siteConfig.unstablePatterns.slice() }); renderUnstable(); } } }))));
 }
 
 // ------------------------------------------------------------ Page selector config (rule 0.1 #4)
@@ -652,16 +654,19 @@ function renderSiteConfig() {
   };
   setChildren(els.sfcfg,
     h('details', {},
-      h('summary', {}, h('h2', { text: 'Page selector config', style: 'display:inline' })),
-      h('div', { style: 'margin-top:8px' },
+      h('summary', {}, h('h2', { text: 'Page selector config' })),
+      h('div', {},
         h('p', { class: 'hint', text: 'Override any default selector or URL pattern with JSON. Objects merge; arrays replace.' }),
         field('Overrides (JSON)', ta),
         err,
         h('div', { class: 'row' },
-          h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Apply', on: { click: apply } }),
-          h('button', { type: 'button', class: 'btn btn-small', text: 'Clear overrides', on: { click: async () => { await saveSettings({ siteConfigOverrides: {} }); renderSiteConfig(); } } })),
-        h('details', { style: 'margin-top:8px' }, h('summary', { text: 'Show defaults' }),
-          h('pre', { class: 'mono', style: 'white-space:pre-wrap;font-size:11px', text: JSON.stringify(siteConfig, null, 2) })))));
+          h('button', { type: 'button', class: 'btn', icon: 'check', text: 'Apply', on: { click: apply } }),
+          h('button', { type: 'button', class: 'btn', icon: 'close', text: 'Clear overrides', on: { click: async () => { await saveSettings({ siteConfigOverrides: {} }); renderSiteConfig(); } } })),
+        h('details', { style: 'margin-top:12px' }, h('summary', { text: 'Show defaults' }),
+          h('div', { class: 'code-block' },
+            h('div', { class: 'code-bar' }, h('span', { text: 'JSON' }),
+              h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Copy', 'aria-label': 'Copy the default selectors', on: { click: () => copyText(JSON.stringify(siteConfig, null, 2), 'Defaults') } })),
+            h('pre', { class: 'code', tabindex: '0', 'aria-label': 'Default selectors' }, h('code', {}, codeParts(JSON.stringify(siteConfig, null, 2), 'JSON').map((p) => (p.kind ? h('span', { class: `tok-${p.kind}`, text: p.text }) : p.text)))))))));
 }
 
 // ------------------------------------------------------------ LLM-12 developer options (hidden)
@@ -718,15 +723,15 @@ function renderProfiles() {
   };
   setChildren(els.profiles,
     h('h2', { text: 'Export profiles' }),
-    h('p', { class: 'hint', text: 'CSV layouts for test management tools (Results > Download for). Presets are read-only: duplicate one to change its columns. Each export comes with a mapping guide.' }),
+    help('CSV layouts for test management tools.', 'How to change a layout', 'Presets are read-only: duplicate one to change its columns. Choose a profile in Results > Download for. Each export comes with a mapping guide.'),
     profMsg ? message(profMsg[0], profMsg[1]) : null,
     h('ul', { class: 'profile-list' }, allProfiles(user).map((p) => h('li', {},
       h('strong', { text: p.name }), ` (${LAYOUTS[p.layout] || p.layout}${p.builtIn ? ', preset' : ''})`,
-      p.status ? h('div', { class: 'hint', text: p.status }) : null,
+      h('div', { class: 'hint', text: profileStatus(p) }),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Duplicate to edit', 'aria-label': `Duplicate ${p.name}`, on: { click: () => dup(p) } }),
-        !p.builtIn ? h('button', { type: 'button', class: 'btn btn-small', text: 'Edit', 'aria-label': `Edit ${p.name}`, on: { click: () => { profDraft = structuredClone(p); profMsg = null; renderProfiles(); } } }) : null,
-        !p.builtIn ? h('button', { type: 'button', class: 'btn btn-small btn-danger', text: 'Delete', 'aria-label': `Delete ${p.name}`, on: { click: () => del(p) } }) : null)))),
+        h('button', { type: 'button', class: 'btn', icon: 'copy', text: 'Duplicate to edit', 'aria-label': `Duplicate ${p.name}`, on: { click: () => dup(p) } }),
+        !p.builtIn ? h('button', { type: 'button', class: 'btn', icon: 'edit', text: 'Edit', 'aria-label': `Edit ${p.name}`, on: { click: () => { profDraft = structuredClone(p); profMsg = null; renderProfiles(); } } }) : null,
+        !p.builtIn ? h('button', { type: 'button', class: 'btn btn-danger', icon: 'trash', text: 'Delete', 'aria-label': `Delete ${p.name}`, on: { click: () => del(p) } }) : null)))),
     profDraft ? profileEditor(user) : null);
 }
 
@@ -754,14 +759,14 @@ function profileEditor(user) {
       c.source === 'fixed' ? field(`Fixed text ${i + 1}`, h('input', { type: 'text', value: c.value || '', maxlength: '120', on: { input: (e) => { c.value = e.target.value; } } })) : null,
       d.layout === 'rows' ? checkbox(`Repeat on every step row (column ${i + 1})`, !!c.repeat, (on) => { c.repeat = on; }) : null,
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Move up', disabled: i === 0, 'aria-label': `Move column ${i + 1} up`, on: { click: () => move(i, i - 1) } }),
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Move down', disabled: i === d.columns.length - 1, 'aria-label': `Move column ${i + 1} down`, on: { click: () => move(i, i + 1) } }),
-        h('button', { type: 'button', class: 'btn btn-small btn-danger', text: 'Remove', 'aria-label': `Remove column ${i + 1}`, on: { click: () => { d.columns.splice(i, 1); redraw(); } } }))))),
-    h('button', { type: 'button', class: 'btn btn-small', text: 'Add column', disabled: d.columns.length >= PROFILE_COLUMNS_MAX, on: { click: () => { d.columns.push({ header: `Column ${d.columns.length + 1}`, source: 'empty', value: '', repeat: false, mapTo: '' }); redraw(); } } }),
+        h('button', { type: 'button', class: 'btn', icon: 'up', text: 'Move up', disabled: i === 0, 'aria-label': `Move column ${i + 1} up`, on: { click: () => move(i, i - 1) } }),
+        h('button', { type: 'button', class: 'btn', icon: 'down', text: 'Move down', disabled: i === d.columns.length - 1, 'aria-label': `Move column ${i + 1} down`, on: { click: () => move(i, i + 1) } }),
+        h('button', { type: 'button', class: 'btn btn-danger', icon: 'trash', text: 'Remove', 'aria-label': `Remove column ${i + 1}`, on: { click: () => { d.columns.splice(i, 1); redraw(); } } }))))),
+    h('button', { type: 'button', class: 'btn', icon: 'plus', text: 'Add column', disabled: d.columns.length >= PROFILE_COLUMNS_MAX, on: { click: () => { d.columns.push({ header: `Column ${d.columns.length + 1}`, source: 'empty', value: '', repeat: false, mapTo: '' }); redraw(); } } }),
     v.warnings.length ? message('warning', 'Check', v.warnings) : null,
-    h('div', { class: 'row', style: 'margin-top:6px' },
-      h('button', { type: 'button', class: 'btn btn-primary btn-small', text: 'Save profile', on: { click: save } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Cancel', on: { click: () => { profDraft = null; redraw(); } } })));
+    h('div', { class: 'row', style: 'margin-top:12px' },
+      h('button', { type: 'button', class: 'btn', icon: 'save', text: 'Save profile', on: { click: save } }),
+      h('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: () => { profDraft = null; redraw(); } } })));
 }
 
 function renderDanger() {
@@ -770,7 +775,7 @@ function renderDanger() {
     if (!ok) return;
     const res = await sendMessage({ type: 'data:clearAll' });
     toast(res.ok ? 'All data cleared.' : res.error || 'Clearing failed.');
-    if (res.ok) location.reload();
+    if (res.ok) { localStorage.removeItem('tw-theme'); location.reload(); } // T44
   };
   const capture = state.settings.capture;
   const num = (key, labelText, min, max) => field(labelText, h('input', {
@@ -792,9 +797,9 @@ function renderDanger() {
     h('h3', { text: 'Screenshots' }),
     h('div', { class: 'grid-2' }, num('screenshotMaxMb', 'Size cap (MB)', 10, 2000), num('screenshotMaxDays', 'Keep for (days)', 1, 365)),
     els.shotUsage,
-    h('button', { type: 'button', class: 'btn btn-small', text: 'Delete all screenshots', on: { click: delShots } }),
-    h('h3', { text: 'Everything' }),
-    h('button', { type: 'button', class: 'btn btn-danger', text: 'Clear all data', on: { click: clear } }));
+    h('button', { type: 'button', class: 'btn', icon: 'trash', text: 'Delete all screenshots', on: { click: delShots } }),
+    h('h3', { class: 'sub', text: 'Everything' }),
+    h('button', { type: 'button', class: 'btn btn-danger', icon: 'trash', text: 'Clear all data', on: { click: clear } }));
   renderShotUsage();
 }
 

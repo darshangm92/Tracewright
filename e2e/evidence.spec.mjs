@@ -7,7 +7,7 @@ import { test, expect, openFixture, openPanel, storage, waitForStorage, startRec
 /** Point the extension at the mock Groq server (LLM-12 dev override) and save a test key. */
 async function connectMock(panel, sw) {
   await mockReset();
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Dev mode').check();
   await panel.getByLabel('Model provider base URL override').fill(MOCK_BASE);
   await panel.getByLabel('API key', { exact: true }).fill('gsk_mock_key_for_tests_0001');
@@ -142,6 +142,7 @@ test.describe('with access to all sites', () => {
     expect(Math.max(...pixels.field)).toBeLessThan(40);
     expect(Math.max(...pixels.page)).toBeGreaterThan(150);
     await stopRecording(panel, sw);
+    await tab.getByRole('button', { name: /^Login · / }).click(); // T45: a password on its own is a login step
     const thumb = tab.getByRole('button', { name: /Open the screenshot after step \d+/ }).first();
     await expect(thumb).toBeVisible({ timeout: 5000 });
     await thumb.click();
@@ -149,8 +150,8 @@ test.describe('with access to all sites', () => {
     await expect(dlg.getByRole('img')).toBeVisible();
     await dlg.getByRole('button', { name: 'Close' }).click();
     // Owner decision 39: nothing was sent anywhere; Settings shows the local usage.
-    await panel.getByRole('tab', { name: 'Settings' }).click();
-    await expect(panel.getByRole('tabpanel', { name: 'Settings' })).toContainText(/Stored: [\d.]+ (KB|MB) in \d+ screenshots?\./);
+    await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+    await expect(panel.getByRole('region', { name: 'Settings', exact: true })).toContainText(/Stored: [\d.]+ (KB|MB) in \d+ screenshots?\./);
     expect(consoleErrors).toEqual([]);
   });
 
@@ -172,9 +173,8 @@ test.describe('with access to all sites', () => {
     await page.waitForTimeout(900);
     await stopRecording(panel, sw);
 
-    await panel.getByRole('tab', { name: 'Settings' }).click();
+    await panel.getByRole('button', { name: 'Tools', exact: true }).click();
     const tool = panel.locator('#tool-bug');
-    await tool.locator('> summary').click();
     await expect(tool.getByRole('heading', { name: 'Bug report' })).toBeVisible();
     await expect(tool.getByRole('group', { name: /Errors in these steps/ })).toBeVisible();
     await expect(tool.getByRole('group', { name: /Screenshots in these steps \(2\)/ })).toBeVisible({ timeout: 5000 });
@@ -256,9 +256,8 @@ test('TOOL-03 decision 42 comparison: an independent judge or stop and ask; meas
   await sw.evaluate(async (s) => chrome.storage.local.set({ recording: s.recording, settings: { generation: { previewSeen: true, maxCases: 5 } } }), seed);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await connectMock(panel, sw);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Tools', exact: true }).click();
   const tool = panel.locator('#tool-compare');
-  await tool.locator('> summary').click();
   // All three configured models compared: no independent judge, so the panel stops and asks.
   await tool.getByLabel(/^openai\/gpt-oss-120b/).check();
   await tool.getByLabel(/^openai\/gpt-oss-20b/).check();
@@ -295,8 +294,8 @@ test('TOOL-03 decision 42 comparison: an independent judge or stop and ask; meas
 test('SEC-01 passphrase encryption: only the encrypted key at rest, lock, wrong passphrase, unlock, remove', async ({ context, sw, extensionId, consoleErrors }) => {
   const { tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
-  const settings = panel.getByRole('tabpanel', { name: 'Settings' });
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = panel.getByRole('region', { name: 'Settings', exact: true });
   await settings.getByLabel('API key', { exact: true }).fill('gsk_secret_key_for_tests_0002');
   await settings.getByLabel('Passphrase (optional)').fill('short');
   await settings.getByRole('button', { name: 'Save key' }).click();
@@ -336,7 +335,7 @@ test('EXP-02 decision 43 Xray Cloud profile download with its mapping guide; a d
   await panel.getByRole('tab', { name: /Results/ }).click();
   const tab = panel.getByRole('tabpanel', { name: /Results/ });
   await expect(tab.getByLabel('Export profile')).toHaveValue('xray-cloud');
-  await expect(tab).toContainText('Xray Cloud (Test Case Importer): Built against published Xray Cloud requirements; not tenant-confirmed.');
+  await expect(tab).toContainText('Xray Cloud (Test Case Importer): Built for the Xray Cloud Test Case Importer (CSV).');
   const downloads = [];
   panel.on('download', (d) => downloads.push(d));
   await expect(tab).toContainText('Xray import data, not spreadsheet-safe: values are exact.');
@@ -356,12 +355,14 @@ test('EXP-02 decision 43 Xray Cloud profile download with its mapping guide; a d
   expect(text).not.toContain("'-5 discount");
   const g = await readFile(await guide.path(), 'utf8');
   expect(g).toContain('Tracewright export profile: Xray Cloud (Test Case Importer)');
-  expect(g).toContain('not tenant-confirmed');
+  expect(g).toContain('Status: Built for the Xray Cloud Test Case Importer (CSV).');
   expect(g).toContain('Xray import data, not spreadsheet-safe');
   expect(g).toContain('Issue ID -> Issue Id (required');
 
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   const profiles = panel.locator('#export-profiles');
+  await expect(profiles).toContainText('Built for the TestRail CSV import.');
+  await expect(profiles).not.toContainText(/confirmed|verify|A11/i); // T41
   await profiles.getByRole('button', { name: 'Duplicate Xray Cloud (Test Case Importer)' }).click();
   await profiles.getByRole('button', { name: 'Remove column 3' }).click();
   await expect(profiles).toContainText("Xray Cloud's importer requires a mapping for Test Type");
@@ -381,9 +382,8 @@ test('TOOL-02 decision T39 the bug report shows a screenshot that is stored afte
   await sw.evaluate(async (r) => chrome.storage.local.set({ recording: r }), recording);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await expect(panel.locator('#panel-record')).toContainText('Steps (1)');
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Tools', exact: true }).click();
   const tool = panel.locator('#tool-bug');
-  await tool.locator('> summary').click();
   await expect(tool.getByRole('button', { name: 'Draft bug report' })).toBeVisible();
   await panel.waitForTimeout(700); // both have read the empty store
   // The step is stored first, its screenshot a moment later: the tool has read the store by then, the Record tab has not.

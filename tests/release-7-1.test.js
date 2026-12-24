@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readyLine, checklistState, showChecklist, initialMilestones, withMilestone } from '../shared/onboarding.js';
 import { pageUrl } from '../shared/dual.js';
-import { tabIndicators, nextSteps, keyPill, optionChips, optionsOpen } from '../shared/workflow.js';
+import { tabIndicators, nextSteps, keyPill, optionChips, optionsOpen, footerSummary } from '../shared/workflow.js';
 import { INITIAL_KEY_STATE, keySaved, authOutcome, afterRequest } from '../shared/key-state.js';
 import { defaultSettings, mergeSettings } from '../shared/settings.js';
 
@@ -90,9 +90,9 @@ test('UX-03 decision 61 tab indicators and their accessible names', () => {
   assert.deepEqual(empty.context, { text: '•', label: 'Context, no user story yet' });
   assert.deepEqual(empty.results, { text: '', label: 'Results, no cases yet' });
   assert.deepEqual(empty.automation, { text: '•', label: 'Automation, no scripts yet' });
-  for (const t of ['generate', 'settings']) assert.equal(empty[t].text, '', t);
-  // T26: the five flow tabs and Settings, nothing else.
-  assert.deepEqual(Object.keys(empty), ['record', 'context', 'generate', 'results', 'automation', 'settings']);
+  for (const t of ['generate', 'tools', 'settings']) assert.equal(empty[t].text, '', t);
+  // T40: the five flow tabs, Tools and Settings.
+  assert.deepEqual(Object.keys(empty), ['record', 'context', 'generate', 'results', 'automation', 'tools', 'settings']);
   const rec = { events: new Array(12).fill({}), story: { text: '  ' } };
   const full = tabIndicators({ recording: rec, results: { testCases: new Array(25).fill({}) }, automation: { files: [{}, {}, {}] } });
   assert.deepEqual(full.record, { text: '12', label: 'Record, 12 steps' });
@@ -113,7 +113,7 @@ test('UX-03 Next step: Record after stopping, Context, Results with cases', () =
   assert.deepEqual(nextSteps('context', {}), [{ label: 'Go to Generate', target: 'generate', primary: true }]);
   assert.deepEqual(nextSteps('results', { results: null }), []);
   assert.deepEqual(nextSteps('results', { results: { testCases: [{}] } }), [{ label: 'Generate scripts', target: 'automation', primary: true }]);
-  for (const t of ['generate', 'automation', 'settings']) assert.deepEqual(nextSteps(t, { recording: { events: [{}] }, results: { testCases: [{}] } }), [], t);
+  for (const t of ['generate', 'automation', 'tools', 'settings']) assert.deepEqual(nextSteps(t, { recording: { events: [{}] }, results: { testCases: [{}] } }), [], t);
 });
 
 // ------------------------------------------------------------------ UX-04
@@ -170,10 +170,19 @@ test('UX-04 decision 62 key rejected is never set for other failures, local mode
 
 test('UX-05 decision 63 option chips and the remembered open state', () => {
   const s = defaultSettings();
-  assert.deepEqual(optionChips(s), ['Mask: sensitive fields', 'Screenshots off', 'Errors off']);
-  assert.deepEqual(optionChips({ masking: { maskAllTyped: true }, capture: { screenshots: true, errors: true } }), ['Mask: all typed', 'Screenshots on', 'Errors on']);
+  const chips = (x) => optionChips(x).map((c) => [c.text, c.on]);
+  assert.deepEqual(chips(s), [['Mask: sensitive fields', true], ['Screenshots off', false], ['Errors off', false]]);
+  assert.deepEqual(chips({ masking: { maskAllTyped: true }, capture: { screenshots: true, errors: true } }), [['Mask: all typed', true], ['Screenshots on', true], ['Errors on', true]]);
   assert.equal(optionsOpen(undefined, false), true);
   assert.equal(optionsOpen(undefined, true), false);
   assert.equal(optionsOpen(true, true), true);
   assert.equal(optionsOpen(false, false), false);
+});
+
+test('T42 the line above the Next step buttons says how much there is and where it was recorded', () => {
+  const recording = { events: new Array(54).fill({}), site: { kind: 'site' } };
+  assert.equal(footerSummary('record', { recording, results: null }), '54 steps · Test site');
+  assert.equal(footerSummary('context', { recording: { events: [{}], site: { kind: 'local' } }, results: null }), '1 step · Local page');
+  assert.equal(footerSummary('results', { recording, results: { testCases: [{}, {}] } }), '2 test cases');
+  assert.equal(footerSummary('context', { recording: null, results: null }), 'No steps recorded yet');
 });

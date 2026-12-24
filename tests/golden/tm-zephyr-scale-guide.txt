@@ -1,5 +1,5 @@
 Tracewright export profile: Zephyr Scale
-Status: Confirmed with a Zephyr Scale Cloud import (Excel CSV). Not confirmed for Zephyr Scale Data Center; not for Zephyr Squad.
+Status: Built for the Zephyr Scale Cloud import (Excel CSV).
 File: z.csv (3 tests, one row per step; no column repeats on every row).
 Zephyr Scale import data, not spreadsheet-safe (owner decision 44). Values are exact, including cells that start with = + - @. Import the file as downloaded; opening and resaving it in a spreadsheet application may alter values or evaluate formula-like cells.
 Encoding UTF-8 with a byte order mark; comma delimiter; every cell quoted, inner quotes doubled; line breaks inside cells.

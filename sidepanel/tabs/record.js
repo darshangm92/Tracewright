@@ -13,7 +13,8 @@ import { refreshShots, onShots, shotMeta, shotUrl, skipText } from '../lib/shots
 import { splitLoginSteps } from '../../shared/automation.js';
 import { canEditValue, stepValue, STEP_COMMENT_MAX, NOTE_MAX, STEP_VALUE_MAX } from '../../shared/step-edit.js';
 import { mountLibrary, updateLibrary, ensureEntries, recentEntries, onEntries, openDrawer, openEntry, importFile, onOpened } from './library.js';
-import { h, setChildren, field, checkbox, message, emptyState, confirmDialog, formatDuration, announce } from '../lib/ui.js';
+import { h, setChildren, field, checkbox, message, emptyState, confirmDialog, formatDuration, announce, infoTip } from '../lib/ui.js';
+import { icon } from '../lib/icons.js';
 import { state, sendMessage, siteInfo, saveSettings, effectiveSiteConfig, savePanel, allowSite } from '../lib/store.js';
 
 export const id = 'record';
@@ -28,13 +29,13 @@ let assertShortcut = null; // REC-05: the key bound to "toggle-assert" (users ca
 export function mount(container) {
   // UX-02 the getting-started card; UX-01 the status band is hidden when it has nothing to say.
   els.card = h('div', { hidden: true });
-  els.status = h('div', { class: 'section', id: 'rec-status', tabindex: '-1', hidden: true });
+  els.status = h('div', { id: 'rec-status', tabindex: '-1', hidden: true });
   els.controls = h('div', { class: 'rec-controls' });
   els.timer = h('span', { class: 'timer', 'aria-label': 'Recording time', text: '00:00' });
   els.error = h('div', { 'aria-live': 'polite' });
   els.assert = h('div', { hidden: true });
   // UX-05 Recording options as a disclosure; a user's open or close is remembered (programmatic changes are not).
-  els.options = h('details', { class: 'section rec-options', id: 'rec-options' });
+  els.options = h('details', { class: 'card rec-options', id: 'rec-options' });
   els.options.addEventListener('toggle', () => {
     if (els.options.open === optionsIntended) return;
     optionsIntended = els.options.open;
@@ -42,14 +43,13 @@ export function mount(container) {
   });
   els.warnings = h('div');
   els.steps = h('ol', { class: 'steps', 'aria-label': 'Recorded steps' });
-  els.stepsHeader = h('div', { class: 'row spread' });
+  els.stepsHeader = h('div', { class: 'row steps-header' });
   els.editMsg = h('div', { 'aria-live': 'polite' });
   setChildren(container,
     els.card,
-    els.status,
-    h('div', { class: 'section' }, els.controls, els.error, els.assert),
+    h('div', { class: 'card stack' }, els.status, els.controls, els.error, els.assert),
     els.options,
-    h('div', { class: 'section' }, els.stepsHeader, els.editMsg, els.warnings, els.steps));
+    h('div', { class: 'card' }, els.stepsHeader, els.editMsg, els.warnings, els.steps));
   mountLibrary(container);
   // UX-06 the empty state lists the latest saved recordings; decision 64: focus goes to the opened recording.
   onEntries(() => { stepsKey = ''; renderSteps(); });
@@ -139,7 +139,7 @@ function renderStatus() {
     const ready = readyLine({ site, allowed, active: false });
     if (ready) parts.push(h('p', { class: 'ready-line', id: 'ready-line', text: ready.text }), h('p', { class: 'hint', text: ready.hint }));
     if (!allowed) parts.push(siteCard(site, confirmed));
-    else if (site.kind === 'site') parts.push(h('button', { type: 'button', class: 'btn btn-small', id: 'site-remove', text: 'Remove this test site', on: { click: () => forgetSite(site) } }));
+    else if (site.kind === 'site') parts.push(h('button', { type: 'button', class: 'btn-link', id: 'site-remove', text: 'Remove this test site', on: { click: () => forgetSite(site) } }));
   }
   setChildren(els.status, parts);
   // UX-01: nothing to say, nothing shown (no empty bordered band).
@@ -155,7 +155,8 @@ let siteError = { origin: '', text: '' };
 function siteCard(site, confirmed) {
   const ticked = confirmed || siteTick === site.origin;
   const allow = h('button', {
-    type: 'button', class: 'btn btn-primary', id: 'site-allow', 'data-keep': 'site-allow', text: `Allow ${site.host}`, disabled: !ticked,
+    // One primary button per screen: with recorded steps, that is "Check context" at the bottom.
+    type: 'button', class: `btn ${recording() && recording().events.length ? '' : 'btn-primary'}`, id: 'site-allow', 'data-keep': 'site-allow', text: `Allow ${site.host}`, disabled: !ticked,
     on: { click: async () => {
       const res = await allowSite(site.origin);
       siteError = { origin: site.origin, text: res.ok ? '' : res.error };
@@ -203,22 +204,22 @@ function renderControls() {
   const canStart = !active() && !!state.tab.id && allowed && !busy;
   const r0 = recording();
   // Rebuild only when something visible changes, so keyboard focus is not lost on every recorded event.
-  const key = JSON.stringify([active(), canStart, !!(r0 && r0.events.length), lastError]);
+  const key = JSON.stringify([active(), canStart, busy, !!(r0 && r0.events.length), lastError]);
   if (key === controlsKey) return;
   controlsKey = key;
   const btns = [];
   if (active()) {
-    btns.push(h('button', { type: 'button', class: 'btn btn-primary', id: 'rec-stop', text: 'Stop recording', on: { click: stop } }));
+    btns.push(h('button', { type: 'button', class: 'btn btn-primary', id: 'rec-stop', on: { click: stop } }, icon('stop'), 'Stop recording'));
   } else {
     btns.push(h('button', {
-      type: 'button', class: 'btn btn-record', id: 'rec-start', text: 'Start recording', disabled: !canStart,
+      type: 'button', class: 'btn btn-record', id: 'rec-start', disabled: !canStart, 'aria-busy': busy ? 'true' : null,
       'aria-describedby': 'rec-status', on: { click: start },
-    }));
+    }, icon('record'), 'Start recording'));
   }
   btns.push(els.timer);
   const r = recording();
   if (r && !active() && r.events.length) {
-    btns.push(h('button', { type: 'button', class: 'btn btn-small btn-danger', text: 'Clear recording', on: { click: clear } }));
+    btns.push(h('button', { type: 'button', class: 'btn btn-danger', on: { click: clear } }, icon('trash'), 'Clear recording'));
   }
   setChildren(els.controls, btns);
   setChildren(els.error, lastError ? message('error', lastError) : null);
@@ -233,8 +234,8 @@ function followPrompt(p) {
   return h('div', { class: 'msg msg-info', role: 'group', 'aria-label': 'Follow new tab?' },
     h('p', {}, h('strong', { text: 'Follow new tab? ' }), `Tab ${tabNumber(p.opener)} opened a new tab. Record its steps too?`),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Follow new tab', on: { click: () => answer(true) } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Do not record it', on: { click: () => answer(false) } })));
+      h('button', { type: 'button', class: 'btn', text: 'Follow new tab', on: { click: () => answer(true) } }),
+      h('button', { type: 'button', class: 'btn', text: 'Do not record it', on: { click: () => answer(false) } })));
 }
 
 // ------------------------------------------------------------ REC-09 screenshots permission (owner decision 38)
@@ -287,7 +288,7 @@ function shotsExplain() {
     h('p', { text: 'Chrome lets an extension capture the visible tab only with access to all sites. Tracewright uses it only to take a screenshot after each recorded step. It still records only the test sites you allowed.' }),
     h('p', { text: 'Screenshots stay on this computer. They are never sent to a model. Masked fields are blacked out, but other names, emails and amounts on the page stay visible.' }),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-small btn-primary', id: 'shots-allow', text: 'Allow access to all sites', on: { click: allowShots } }),
+      h('button', { type: 'button', class: 'btn', id: 'shots-allow', text: 'Allow access to all sites', on: { click: allowShots } }),
       h('button', { type: 'button', class: 'btn btn-small', text: 'Cancel', on: { click: () => { shotAsk = false; shotMsg = 'Screenshots stay off.'; announce(shotMsg); optionsKey = ''; renderOptions(); } } })));
 }
 
@@ -314,8 +315,8 @@ function renderOptions() {
   const keyHint = assertShortcut ? `Shortcut: ${assertShortcut}.` : 'No shortcut is set. You can set one in chrome://extensions/shortcuts.';
   // REC-05 assert mode stays in view while recording (outside the options disclosure).
   setChildren(els.assert, active() ? h('div', { class: 'assert-mode' },
-    checkbox('Assert mode', assertOn, setAssertMode, { id: 'assert-mode' }),
-    h('p', { class: 'hint', text: `While on, hold Alt and click an element in the page to add a check (visible, text, value, state, count or URL). ${keyHint}` })) : null);
+    option(checkbox('Assert mode', assertOn, setAssertMode, { id: 'assert-mode' }), 'Hold Alt and click an element to add a check.',
+      'How to add a check', `While on, hold Alt and click an element in the page to add a check (visible, text, value, state, count or URL). ${keyHint}`)) : null);
   els.assert.hidden = !active();
   // UX-05 the summary shows the current values; the help text inside is unchanged in meaning.
   const chips = optionChips(state.settings);
@@ -324,21 +325,30 @@ function renderOptions() {
     // The summary's name comes from its text (heading and chips); no aria-label, which would also match "Screenshots".
     h('summary', { 'data-keep': 'opt-summary' },
       h('h2', { text: 'Recording options' }),
-      chips.map((c) => h('span', { class: 'chip', text: c }))),
-    checkbox('Mask all typed values', masking.maskAllTyped, (v) => saveSettings({ masking: { maskAllTyped: v } }), { disabled: active(), 'data-keep': 'opt-mask' }),
-    h('p', { class: 'hint', text: 'Password fields and fields named like pass, token, card or SSN are always masked. The option applies from the next recording.' }),
-    checkbox('Screenshots', !!capture.screenshots || shotAsk, setShots, { id: 'opt-screenshots', 'data-keep': 'opt-shots' }),
-    h('p', { class: 'hint', text: 'A screenshot after each step, kept on this computer only and never sent to a model. Masked fields are blacked out.' }),
+      chips.map((c) => h('span', { class: `chip ${c.on ? 'chip-on' : 'chip-off'}` }, c.on ? icon('check') : null, c.text))),
+    option(checkbox('Mask all typed values', masking.maskAllTyped, (v) => saveSettings({ masking: { maskAllTyped: v } }), { disabled: active(), 'data-keep': 'opt-mask' }),
+      'Passwords and tokens are always masked.', 'What is always masked',
+      'Password fields and fields named like pass, token, card or SSN are always masked. The option applies from the next recording.'),
+    option(checkbox('Screenshots', !!capture.screenshots || shotAsk, setShots, { id: 'opt-screenshots', 'data-keep': 'opt-shots' }),
+      'Kept on this computer, never sent to a model.', 'Where images are kept',
+      'A screenshot after each step, kept on this computer only and never sent to a model. Masked fields are blacked out.'),
     shotAsk ? shotsExplain() : null,
     shotMsg ? h('p', { class: 'hint', role: 'status', text: shotMsg }) : null,
-    checkbox('Capture errors', !!capture.errors, (v) => saveSettings({ capture: { errors: v } }), { disabled: active(), id: 'opt-errors', 'data-keep': 'opt-errors' }),
-    h('p', { class: 'hint', text: 'Console errors and failed network requests of the recorded tabs become steps (masked before sending). Applies from the next recording.' }));
+    option(checkbox('Capture errors', !!capture.errors, (v) => saveSettings({ capture: { errors: v } }), { disabled: active(), id: 'opt-errors', 'data-keep': 'opt-errors' }),
+      'Console and network errors become steps.', 'Which errors, and from when',
+      'Console errors and failed network requests of the recorded tabs become steps (masked before sending). Applies from the next recording.'));
+}
+
+/** T42 One option: its checkbox, one line of help, and the rest behind an info button. */
+function option(box, hint, tipName, tipText) {
+  return h('div', { class: 'opt' }, h('div', { class: 'opt-head' }, box, infoTip(tipName, tipText)), h('p', { class: 'hint', text: hint }));
 }
 
 let stepsKey = '';
 let openStep = null; // REC-07: id of the step whose editor is open
 let editError = '';
 let dragId = null;
+const openLogins = new Set(); // T45: the open login rows, by the id of their first step
 
 function editable() {
   const r = recording();
@@ -349,19 +359,19 @@ function renderSteps() {
   const r = recording();
   const events = r ? r.events : [];
   const key = JSON.stringify([r && r.id, events.length, r && r.changedAt, r && r.active, r && r.undoLabel, r && r.dropped,
-    r && r.warnings.length, openStep, editError, state.settings.siteConfigOverrides, events.length ? null : [recentEntries(3), emptyMsg]]);
+    r && r.warnings.length, openStep, editError, [...openLogins], state.settings.siteConfigOverrides, events.length ? null : [recentEntries(3), emptyMsg]]);
   if (key === stepsKey) return;
   stepsKey = key;
   const canEdit = editable();
   setChildren(els.stepsHeader,
     // Owner decision 64: focus lands here after a recording is opened or imported (data-keep keeps it on rebuilds).
     h('h2', { id: 'steps-title', tabindex: '-1', 'data-keep': 'steps-title', text: `Steps (${events.length})` }),
+    canEdit && events.length ? infoTip('How to change and reorder steps', 'Edit steps before generating: open a step with its pencil button, drag it to reorder, or press Alt+Up and Alt+Down on its pencil button.') : null,
+    h('span', { class: 'grow' }),
     r && r.dropped ? h('span', { class: 'hint', text: `${r.dropped} oldest dropped` }) : null,
-    canEdit && r.undoLabel ? h('button', { type: 'button', class: 'btn btn-small', id: 'step-undo', text: 'Undo', title: `Undo: ${r.undoLabel}`, 'aria-label': `Undo: ${r.undoLabel}`, on: { click: () => edit({ kind: 'undo' }) } }) : null,
-    canEdit && events.length ? h('button', { type: 'button', class: 'btn btn-small', text: 'Add note at top', on: { click: () => addNote('') } }) : null);
-  setChildren(els.editMsg,
-    editError ? message('error', editError) : null,
-    canEdit && events.length ? h('p', { class: 'hint', text: 'Edit steps before generating: open a step with Edit, drag it to reorder, or press Alt+Up and Alt+Down on its Edit button.' }) : null);
+    canEdit && r.undoLabel ? h('button', { type: 'button', class: 'btn', id: 'step-undo', title: `Undo: ${r.undoLabel}`, 'aria-label': `Undo: ${r.undoLabel}`, on: { click: () => edit({ kind: 'undo' }) } }, icon('undo'), 'Undo') : null,
+    canEdit && events.length ? h('button', { type: 'button', class: 'btn', on: { click: () => addNote('') } }, icon('plus'), 'Add note at top') : null);
+  setChildren(els.editMsg, editError ? message('error', editError) : null);
   setChildren(els.warnings, r && r.warnings.length ? message('warning', 'Warnings', r.warnings) : null);
   if (!events.length) {
     setChildren(els.steps, h('li', {}, emptyState('No steps yet', 'Click Start recording, then work through the flow in the page.', emptyActions())));
@@ -370,6 +380,7 @@ function renderSteps() {
   }
   emptyMsg = null; // an import error belongs to the empty state only
   const items = [];
+  let logins = null; // T45 the login row being filled
   let n = 0;
   // Owner decision 17: login steps are never sent, and do not count toward the 300-step limit.
   const login = new Set(splitLoginSteps(events, effectiveSiteConfig().login).removed);
@@ -384,9 +395,9 @@ function renderSteps() {
     if (e.type === 'assert') tags.push(h('span', { class: 'tag tag-check', text: 'check' }));
     if (e.type === 'note') tags.push(h('span', { class: 'tag tag-check', text: 'note' }));
     if (e.auto) tags.push(h('span', { class: 'tag tag-auto', text: 'auto', title: 'Observed automatically' }));
-    if (e.masked) tags.push(h('span', { class: 'tag', text: 'masked' }));
+    if (e.masked) tags.push(h('span', { class: 'tag tag-masked', text: 'masked' }));
     if (e.edited) tags.push(h('span', { class: 'tag', text: 'edited' }));
-    if (e.ignored) tags.push(h('span', { class: 'tag tag-auto', text: 'ignored, not sent' }));
+    if (e.ignored) tags.push(h('span', { class: 'tag tag-unsent', text: 'ignored, not sent' }));
     if (top && top.fragile) tags.push(h('span', { class: 'tag tag-warn', text: 'fragile locator' }));
     if (top && top.matchCount !== 1) tags.push(h('span', { class: 'tag tag-warn', text: `${top.matchCount} matches` }));
     if (e.langWarning) tags.push(h('span', { class: 'tag tag-warn', text: 'text locator, non-English UI' }));
@@ -394,32 +405,54 @@ function renderSteps() {
     if (e.tab != null && r.tabs && r.tabs.length > 1 && e.type !== 'switchTab' && e.type !== 'closeTab') tags.push(h('span', { class: 'tag', text: `tab ${tabNumber(e.tab)}` }));
     if (e.type === 'switchTab' || e.type === 'closeTab') tags.push(h('span', { class: 'tag tag-nav', text: 'tab' }));
     if (excluded) tags.push(h('span', { class: 'tag tag-warn', text: 'not sent (300-step limit)' }));
-    if (isLogin) tags.push(h('span', { class: 'tag tag-auto', text: 'login, not sent', title: 'Login steps are replaced by the configured login method' }));
+    if (isLogin) tags.push(h('span', { class: 'tag tag-unsent', text: 'login, not sent', title: 'Login steps are replaced by the configured login method' }));
     const place = placeText(e);
+    const loc = top ? locatorText(top) : '';
     const open = canEdit && openStep === e.id;
     const li = h('li', {
-      class: `step${excluded || isLogin || e.ignored ? ' excluded' : ''}${e.auto ? ' step-auto' : ''}`,
+      class: `step${excluded || isLogin || e.ignored ? ' excluded' : ''}${e.auto ? ' step-auto' : ''}${open ? ' step-open' : ''}`,
       'data-step-id': e.id,
       draggable: canEdit ? 'true' : null,
     },
       h('div', { class: 'step-head' },
-        canEdit ? h('span', { class: 'drag-handle', 'aria-hidden': 'true', title: 'Drag to reorder', text: '⠇' }) : null,
+        canEdit ? h('span', { class: 'drag-handle', 'aria-hidden': 'true', title: 'Drag to reorder' }, icon('grip')) : null,
         h('span', { class: 'step-num', text: String(i + 1) }),
-        h('span', { class: 'step-desc', text: describeEvent(e) }), tags,
+        h('div', { class: 'step-main' },
+          h('span', { class: 'step-desc', text: describeEvent(e) }), tags,
+          loc ? h('div', { class: 'step-loc', text: loc, title: loc }) : null,
+          place ? h('div', { class: 'step-meta', text: place }) : null,
+          e.comment ? h('div', { class: 'step-meta step-comment', text: `Comment: ${e.comment}` }) : null,
+          shotView(e, i)),
         canEdit ? h('button', {
-          type: 'button', class: 'btn btn-small step-edit-btn', text: open ? 'Close' : 'Edit',
+          type: 'button', class: 'icon-btn step-edit-btn', title: open ? 'Close' : 'Edit',
           'aria-expanded': String(open), 'aria-label': `${open ? 'Close editor for' : 'Edit'} step ${i + 1}`,
           on: { click: () => toggleEditor(e.id), keydown: (ev) => moveByKey(ev, e.id, i) },
-        }) : null),
-      top ? h('div', { class: 'step-loc', text: locatorText(top) }) : null,
-      place ? h('div', { class: 'step-meta', text: place }) : null,
-      e.comment ? h('div', { class: 'step-meta step-comment', text: `Comment: ${e.comment}` }) : null,
-      shotView(e, i),
+        }, icon(open ? 'close' : 'edit')) : null),
       open ? stepEditor(e, i, events.length) : null);
     if (canEdit) wireDrag(li, e.id);
-    items.push(li);
+    // T45 login steps that follow each other share one row.
+    if (!isLogin) { logins = null; items.push(li); return; }
+    if (!logins) { logins = { id: e.id, steps: [] }; items.push(logins); }
+    logins.steps.push(li);
   });
-  setChildren(els.steps, items);
+  setChildren(els.steps, items.map((x) => (x instanceof Node ? x : loginRow(x))));
+}
+
+/** T45 "Login · 5 steps · not sent": opens to the login steps, which keep their numbers and controls. */
+function loginRow({ id, steps }) {
+  const open = openLogins.has(id);
+  const listId = `login-${id}`;
+  return h('li', { class: 'step login-row', 'data-login': id },
+    h('button', {
+      type: 'button', class: 'login-toggle', 'data-keep': listId, 'aria-expanded': String(open), 'aria-controls': listId,
+      title: 'Login steps are replaced by the configured login method',
+      on: { click: () => {
+        if (open) openLogins.delete(id);
+        else openLogins.add(id);
+        renderSteps();
+      } },
+    }, icon('chevron'), `Login · ${steps.length} ${steps.length === 1 ? 'step' : 'steps'} · not sent`),
+    h('ol', { class: 'steps', id: listId, 'aria-label': 'Login steps', hidden: !open }, steps));
 }
 
 // ------------------------------------------------------------ UX-06 empty state (owner decision 64)
@@ -443,15 +476,15 @@ function emptyActions() {
   return h('div', {},
     emptyMsg ? message(emptyMsg[0], emptyMsg[1]) : null,
     h('div', { class: 'empty-actions' },
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Open a saved recording', on: { click: () => openDrawer() } }),
-      h('button', { type: 'button', class: 'btn btn-small', id: 'empty-import', text: 'Import recording (.json)', on: { click: () => file.click() } }),
+      h('button', { type: 'button', class: 'btn btn-small', icon: 'open', text: 'Open a saved recording', on: { click: () => openDrawer() } }),
+      h('button', { type: 'button', class: 'btn btn-small', icon: 'upload', id: 'empty-import', text: 'Import recording (.json)', on: { click: () => file.click() } }),
       sampleButton(), // T36
       file),
     recent.length ? h('div', {},
       h('h3', { class: 'visually-hidden', text: 'Recently saved recordings' }),
       h('ul', { class: 'recent', 'aria-label': 'Recently saved recordings' }, recent.map((e) => h('li', {},
         h('span', { class: 'recent-name' }, h('strong', { text: e.name }), h('br'), h('span', { class: 'hint', text: `${e.steps} steps · ${new Date(e.savedAt).toLocaleString()}` })),
-        h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Open', 'aria-label': `Open ${e.name}`, on: { click: () => openEntry(e) } }))))) : null);
+        h('button', { type: 'button', class: 'btn', text: 'Open', 'aria-label': `Open ${e.name}`, on: { click: () => openEntry(e) } }))))) : null);
 }
 
 /** REC-09 Thumbnail (a button that opens the full image), or why there is none. */
@@ -483,23 +516,23 @@ function stepEditor(e, i, total) {
     const isNote = e.type === 'note';
     const input = h(isNote ? 'textarea' : 'input', { type: isNote ? null : 'text', value: stepValue(e), maxlength: isNote ? NOTE_MAX : STEP_VALUE_MAX, rows: isNote ? 2 : null });
     parts.push(field(isNote ? 'Note' : 'Value', input),
-      h('button', { type: 'button', class: 'btn btn-small', text: isNote ? 'Save note' : 'Save value', on: { click: () => edit({ kind: 'value', id: e.id, value: input.value }) } }));
+      h('button', { type: 'button', class: 'btn btn-small', icon: 'save', text: isNote ? 'Save note' : 'Save value', on: { click: () => edit({ kind: 'value', id: e.id, value: input.value }) } }));
   } else if (e.masked) {
     parts.push(h('p', { class: 'hint', text: 'This value was masked when it was recorded, so it cannot be edited. Add a comment instead.' }));
   }
   const comment = h('textarea', { rows: 2, maxlength: STEP_COMMENT_MAX, value: e.comment || '', placeholder: 'e.g. this should fail when discount > 50%' });
   parts.push(field('Comment for the generator', comment),
-    h('button', { type: 'button', class: 'btn btn-small', text: 'Save comment', on: { click: () => edit({ kind: 'comment', id: e.id, text: comment.value }) } }));
+    h('button', { type: 'button', class: 'btn btn-small', icon: 'save', text: 'Save comment', on: { click: () => edit({ kind: 'comment', id: e.id, text: comment.value }) } }));
   parts.push(h('label', { class: 'check' },
     h('input', { type: 'checkbox', checked: !!e.ignored, on: { change: (ev) => edit({ kind: 'ignore', id: e.id, ignored: ev.target.checked }) } }),
     'Ignore for generation'));
   const note = h('textarea', { rows: 2, maxlength: NOTE_MAX, placeholder: 'A manual step or an observation the recording cannot show' });
   parts.push(field('New note after this step', note),
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Add note', on: { click: () => addNote(e.id, note.value) } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Move up', disabled: i === 0, on: { click: () => edit({ kind: 'move', id: e.id, to: i - 1 }, e.id) } }),
-      h('button', { type: 'button', class: 'btn btn-small', text: 'Move down', disabled: i === total - 1, on: { click: () => edit({ kind: 'move', id: e.id, to: i + 1 }, e.id) } }),
-      h('button', { type: 'button', class: 'btn btn-small btn-danger', text: 'Delete step', on: { click: () => edit({ kind: 'delete', id: e.id }) } })));
+      h('button', { type: 'button', class: 'btn btn-small', icon: 'plus', text: 'Add note', on: { click: () => addNote(e.id, note.value) } }),
+      h('button', { type: 'button', class: 'btn btn-small', icon: 'up', text: 'Move up', disabled: i === 0, on: { click: () => edit({ kind: 'move', id: e.id, to: i - 1 }, e.id) } }),
+      h('button', { type: 'button', class: 'btn btn-small', icon: 'down', text: 'Move down', disabled: i === total - 1, on: { click: () => edit({ kind: 'move', id: e.id, to: i + 1 }, e.id) } }),
+      h('button', { type: 'button', class: 'btn btn-small btn-danger', icon: 'trash', text: 'Delete step', on: { click: () => edit({ kind: 'delete', id: e.id }) } })));
   return h('div', { class: 'step-editor', role: 'group', 'aria-label': `Edit step ${i + 1}` }, parts);
 }
 
@@ -512,7 +545,10 @@ function toggleEditor(id) {
 }
 
 function focusStep(id) {
-  const btn = els.steps.querySelector(`li[data-step-id="${CSS.escape(id)}"] .step-edit-btn`);
+  const find = () => els.steps.querySelector(`li[data-step-id="${CSS.escape(id)}"] .step-edit-btn`);
+  let btn = find();
+  const login = btn && btn.closest('.login-row');
+  if (login && !openLogins.has(login.dataset.login)) { openLogins.add(login.dataset.login); renderSteps(); btn = find(); }
   if (btn) btn.focus();
 }
 

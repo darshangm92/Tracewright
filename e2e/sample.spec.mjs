@@ -70,7 +70,7 @@ test('T37 the sample asks before it replaces unsaved work, keeps test cases in R
   await sw.evaluate(async (x) => chrome.storage.local.set(x), { recording: own(tabId), results: ownRun, automation: ownScripts });
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await panel.setViewportSize({ width: 400, height: 900 });
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   const open = panel.locator('#panel-settings').getByRole('button', { name: 'Open the sample journey' });
   await open.click();
   const dlg = panel.getByRole('dialog', { name: 'Open the sample journey?' });

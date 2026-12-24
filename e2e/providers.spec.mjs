@@ -23,7 +23,7 @@ async function setup(context, sw, extensionId, consoleErrors) {
   await sw.evaluate(async (rec) => chrome.storage.local.set({ recording: rec }), seededRecording(tabId));
   await sw.evaluate(async () => chrome.storage.local.set({ settings: { generation: { batchSize: 25, previewSeen: true } } }));
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await panel.getByLabel('Dev mode').check();
   await panel.getByLabel('Model provider base URL override').fill(MOCK_BASE);
   await expect.poll(async () => (await storage(sw, 'settings')).dev.baseUrl).toBe(MOCK_BASE);
@@ -122,7 +122,7 @@ test('LLM-13 decision 65 OpenAI, Gemini and OpenRouter: one Bearer key each, gen
   expect(servers.groq.headersSeen.filter((h) => h.method === 'POST').at(-1)).toMatchObject({ path: '/openai/v1/chat/completions', bearer: 'AIza' });
 
   // Removing the OpenRouter key removes its models; the others stay.
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   const section = panel.locator('#api-keys');
   await section.getByLabel('Provider', { exact: true }).selectOption('openrouter');
   await section.getByRole('button', { name: 'Remove key' }).click();
@@ -152,7 +152,7 @@ test('decisions 65.1 65.3 65.4 access is explained first; the same model through
   await sw.evaluate(async (rec) => chrome.storage.local.set({ recording: rec }), seededRecording(tabId));
   await sw.evaluate(async () => chrome.storage.local.set({ settings: { generation: { batchSize: 25, previewSeen: true } } }));
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   const section = panel.locator('#api-keys');
 
   // 65.1 rule 6: before Save key, the panel says which site Chrome will ask for and why (Groq's access is built in).
@@ -184,7 +184,7 @@ test('decisions 65.1 65.3 65.4 access is explained first; the same model through
 
   // 65.4 rules 4 to 6: remove the Groq key. Groq's models leave the pickers; the saved Groq selection stays, marked
   // unavailable, and Generate asks for an available model instead of running it elsewhere.
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   await section.getByLabel('Provider', { exact: true }).selectOption('groq');
   await section.getByRole('button', { name: 'Remove key' }).click();
   await panel.getByRole('dialog', { name: 'Remove the Groq key?' }).getByRole('button', { name: 'Remove' }).click();
@@ -206,7 +206,7 @@ test('decision 65.1 a key being typed survives a settings change; only the acces
   await mockReset();
   const { tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await panel.getByRole('tab', { name: 'Settings' }).click();
+  await panel.getByRole('button', { name: 'Settings', exact: true }).click();
   const section = panel.locator('#api-keys');
   await section.getByLabel('Provider', { exact: true }).selectOption('openai');
   await expect(section.locator('#key-access')).toContainText('api.openai.com');

@@ -1,5 +1,5 @@
 Tracewright export profile: Xray Cloud (Test Case Importer)
-Status: Built against published Xray Cloud requirements; not tenant-confirmed. Not for Xray Server / Data Center.
+Status: Built for the Xray Cloud Test Case Importer (CSV).
 File: x.csv (2 tests, one row per step; Issue ID repeats on every row).
 Xray import data, not spreadsheet-safe (owner decision 44). Values are exact, including cells that start with = + - @. Import the file as downloaded; opening and resaving it in a spreadsheet application may alter values or evaluate formula-like cells.
 Encoding UTF-8 with a byte order mark; comma delimiter; every cell quoted, inner quotes doubled; line breaks inside cells.

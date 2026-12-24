@@ -47,9 +47,9 @@ export function caseEditor(shown, opts) {
         field(`Step ${n} action`, h('textarea', { rows: '2', value: s.action, on: { input: (e) => { s.action = e.target.value; } } })),
         field(`Step ${n} expected result`, h('textarea', { rows: '2', value: s.expected, on: { input: (e) => { s.expected = e.target.value; } } })),
         h('div', { class: 'row' },
-          h('button', { type: 'button', class: 'btn btn-small', text: 'Move up', 'aria-label': `Move step ${n} up`, 'data-step-move': `${i}:-1`, disabled: i === 0, on: { click: () => move(-1) } }),
-          h('button', { type: 'button', class: 'btn btn-small', text: 'Move down', 'aria-label': `Move step ${n} down`, 'data-step-move': `${i}:1`, disabled: i === f.steps.length - 1, on: { click: () => move(1) } }),
-          h('button', { type: 'button', class: 'btn btn-small btn-danger', text: 'Delete step', 'aria-label': `Delete step ${n}`, on: { click: () => { f.steps.splice(i, 1); drawSteps(); announce(`Step ${n} deleted.`); } } })));
+          h('button', { type: 'button', class: 'btn', icon: 'up', text: 'Move up', 'aria-label': `Move step ${n} up`, 'data-step-move': `${i}:-1`, disabled: i === 0, on: { click: () => move(-1) } }),
+          h('button', { type: 'button', class: 'btn', icon: 'down', text: 'Move down', 'aria-label': `Move step ${n} down`, 'data-step-move': `${i}:1`, disabled: i === f.steps.length - 1, on: { click: () => move(1) } }),
+          h('button', { type: 'button', class: 'btn btn-danger', icon: 'trash', text: 'Delete step', 'aria-label': `Delete step ${n}`, on: { click: () => { f.steps.splice(i, 1); drawSteps(); announce(`Step ${n} deleted.`); } } })));
     }));
   };
   drawSteps();
@@ -90,13 +90,13 @@ export function caseEditor(shown, opts) {
     text('testData', 'Test data', 'One per line, for example: Customer = Example Ltd', 2),
     h('h4', { text: 'Steps' }),
     steps,
-    h('button', { type: 'button', class: 'btn btn-small', text: 'Add step', on: { click: () => { f.steps.push({ action: '', expected: '' }); drawSteps(); const last = steps.querySelector('.step-row:last-child textarea'); if (last) last.focus(); } } }),
+    h('button', { type: 'button', class: 'btn', icon: 'plus', text: 'Add step', on: { click: () => { f.steps.push({ action: '', expected: '' }); drawSteps(); const last = steps.querySelector('.step-row:last-child textarea'); if (last) last.focus(); } } }),
     text('expectedResult', 'Expected result', '', 2),
     checkbox('Automation candidate', f.automationCandidate, (v) => { f.automationCandidate = v; }),
     text('automationReason', 'Automation reason'),
     err,
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn btn-primary', text: 'Save', on: { click: save } }),
+      h('button', { type: 'button', class: 'btn', icon: 'save', text: 'Save', on: { click: save } }),
       h('button', { type: 'button', class: 'btn', text: 'Cancel', on: { click: cancel } })));
   return root;
 }
