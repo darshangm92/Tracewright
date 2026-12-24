@@ -15,6 +15,7 @@ import { h, setChildren, field, checkbox, select, message, debounce, confirmDial
 import { state, saveSettings, savePanel, sendMessage, refreshKeyStatus, allowSite, modelIds, keyBlock, savedOptionLabel, unavailableReason, nav } from '../lib/store.js';
 import { PROVIDERS, CLOUD_PROVIDERS, firstModelFor, hostPermissionFor } from '../../shared/providers.js';
 import { checkLocalUrl, ollamaOriginsSetting, isLocalModel, modelLabel, toLocalModelId, DEFAULT_LOCAL_URL } from '../../shared/local-model.js';
+import { sampleButton } from '../lib/sample.js';
 import * as tools from './tools.js';
 
 export const id = 'settings';
@@ -68,7 +69,9 @@ function renderHelp() {
   setChildren(els.help,
     h('h2', { text: 'Help' }),
     h('p', { class: 'hint', text: 'The getting-started checklist on the Record tab: open the app you want to test, record a flow, choose how to generate, generate test cases. Steps you completed stay ticked.' }),
-    h('button', { type: 'button', class: 'btn', text: 'Show getting started', on: { click: show } }));
+    h('button', { type: 'button', class: 'btn', text: 'Show getting started', on: { click: show } }),
+    h('p', { class: 'hint', text: 'The sample journey: a recording of a demo order app with its test cases and scripts, to look around without a key. Your test cases stay in Run history.' }),
+    sampleButton());
 }
 
 export function update(changed) {

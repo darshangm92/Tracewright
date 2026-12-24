@@ -94,6 +94,11 @@ export function optionChips(settings) {
   ];
 }
 
+/** REC-08 Has the recording changes that the library does not hold? */
+export function unsavedChanges(r) {
+  return !!r && r.events.length > 0 && (!r.savedAt || (r.changedAt || 0) > r.savedAt);
+}
+
 /**
  * UX-05 Is "Recording options" open? The user's last choice wins; until there is one, open only until the first
  * recording is made.

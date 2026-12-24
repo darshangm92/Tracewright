@@ -370,3 +370,30 @@ test('EXP-02 decision 43 Xray Cloud profile download with its mapping guide; a d
   expect((await storage(sw, 'settings')).exportProfiles[0].columns.map((c) => c.header)).not.toContain('Test Type');
   expect(consoleErrors).toEqual([]);
 });
+
+test('TOOL-02 decision T39 the bug report shows a screenshot that is stored after its step, also when the Record tab saw it first', async ({ context, sw, extensionId, consoleErrors }) => {
+  const { tabId } = await openFixture(context, sw, '/errors');
+  const at = { url: 'http://localhost:4310/errors', frame: { isTop: true, frameId: 0 }, framePath: [], target: null };
+  const recording = {
+    id: 'rec-late', active: false, tabId, windowId: 1, startedAt: 1, stoppedAt: 2, changedAt: 1, site: { host: 'localhost', origin: 'http://localhost:4310', kind: 'local' }, lang: 'en', options: {},
+    events: [{ id: 'late-1', type: 'navigate', ts: 1, ...at }], snapshots: [], warnings: [], dropped: 0, contextOverride: null,
+  };
+  await sw.evaluate(async (r) => chrome.storage.local.set({ recording: r }), recording);
+  const panel = await openPanel(context, extensionId, tabId, consoleErrors);
+  await expect(panel.locator('#panel-record')).toContainText('Steps (1)');
+  await panel.getByRole('tab', { name: 'Settings' }).click();
+  const tool = panel.locator('#tool-bug');
+  await tool.locator('> summary').click();
+  await expect(tool.getByRole('button', { name: 'Draft bug report' })).toBeVisible();
+  await panel.waitForTimeout(700); // both have read the empty store
+  // The step is stored first, its screenshot a moment later: the tool has read the store by then, the Record tab has not.
+  await panel.evaluate(async (r) => {
+    const db = await new Promise((ok) => { const q = indexedDB.open('tracewright'); q.onsuccess = () => ok(q.result); });
+    await chrome.storage.local.set({ recording: r });
+    await new Promise((ok) => setTimeout(ok, 100));
+    const tx = db.transaction('shotMeta', 'readwrite');
+    tx.objectStore('shotMeta').put({ id: 'late-1', recordingId: r.id, eventId: 'late-1', status: 'ok', size: 10, width: 10, height: 10, capturedAt: 5 });
+    await new Promise((ok) => { tx.oncomplete = ok; });
+  }, { ...recording, changedAt: 9 });
+  await expect(tool.getByRole('group', { name: /Screenshots in these steps \(1\)/ })).toBeVisible();
+});

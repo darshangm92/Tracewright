@@ -11,7 +11,7 @@ import { estimateCostText } from '../../../background/llm/usage.js';
 import { h, setChildren, field, checkbox, message, emptyState, announce, downloadText, downloadBlob, copyText } from '../../lib/ui.js';
 import { state, setLocal, jobRunning, keyBlock, keySig } from '../../lib/store.js';
 import { startModelJob } from '../../lib/budget.js';
-import { refreshShots, shotMeta, shotUrl, shotBlob } from '../../lib/shots.js';
+import { refreshShots, onShots, shotMeta, shotUrl, shotBlob } from '../../lib/shots.js';
 
 let root = null;
 let key = '';
@@ -22,6 +22,7 @@ let msg = null;
 export function mount(container) {
   root = container;
   render();
+  onShots(() => { key = ''; render(); });
   loadShots();
 }
 
@@ -30,9 +31,9 @@ export function update(changed) {
   if (['recording', 'bugReport', 'job', 'settings', 'keyStatus'].some((k) => changed.has(k))) render();
 }
 
-async function loadShots() {
+function loadShots() {
   const r = state.recording;
-  if (await refreshShots(r ? r.events.map((e) => e.id) : [])) { key = ''; render(); }
+  refreshShots(r ? r.events.map((e) => e.id) : []);
 }
 
 function events() { return (state.recording && state.recording.events) || []; }

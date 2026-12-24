@@ -253,6 +253,26 @@
     return stripRequired(rawAccessibleName(el, false));
   }
 
+  /**
+   * Decision T35 The name for a role locator. `accessibleName` is for people and leaves out the marker of a required field;
+   * `getByRole(..., { exact: true })` compares the name the page has, which holds a marker the page exposes ("*Order Name").
+   * The page's name is used when the marker is the only difference, so nothing else of the page can enter a locator here.
+   */
+  function exactName(el) {
+    const name = accessibleName(el);
+    if (!name || !TW.accname) return name;
+    const page = TW.accname.nameOf(el);
+    return page !== name && stripRequired(page) === name ? page : name;
+  }
+
+  /** Decision T35 The label text for a label locator: as `getByLabel` reads it, by the same rule as exactName. */
+  function exactLabel(el) {
+    const label = labelText(el);
+    if (!label || !TW.accname) return label;
+    const page = TW.accname.labelsOf(el);
+    return page.includes(label) ? label : page.find((x) => stripRequired(x) === label) || label;
+  }
+
   /** SEC-02 decision 124 The accessible name of a form control without its own text (see labelWithoutOwnText). */
   function nameWithoutOwnText(el) {
     return stripRequired(rawAccessibleName(el, true));
@@ -338,12 +358,12 @@
   /** Role + EXACT accessible name (owner decision 7: exact: true is not optional). */
   function countRoleName(rootNode, role, name) {
     const sel = ROLE_SELECTORS[role] || '[role="' + cssAttr(role) + '"]';
-    return tally(safeQuery(rootNode, sel), (e) => roleOf(e) === role && accessibleName(e) === name);
+    return tally(safeQuery(rootNode, sel), (e) => roleOf(e) === role && accessibleName(e) === stripRequired(name) && exactName(e) === name);
   }
 
   function countLabel(rootNode, label) {
     return tally(safeQuery(rootNode, 'input,select,textarea,[role=combobox],[role=textbox],[role=checkbox],[role=radio],[role=switch]'),
-      (e) => isFormControl(e) && labelText(e) === label);
+      (e) => isFormControl(e) && labelText(e) === stripRequired(label) && exactLabel(e) === label);
   }
 
   function countText(rootNode, tag, text) {
@@ -549,7 +569,7 @@
     const c = [];
 
     const role = roleOf(el);
-    const name = accessibleName(el);
+    const name = exactName(el);
     if (role && name) {
       c.push({ strategy: 'role', role, name, value: role, exact: true, score: SCORES.role, ...pick(countRoleName(r, role, name)) });
     }
@@ -592,7 +612,7 @@
     }
 
     if (isFormControl(el)) {
-      const lab = labelText(el);
+      const lab = exactLabel(el);
       if (lab) c.push({ strategy: 'label', value: lab, exact: true, score: SCORES.label, ...pick(countLabel(r, lab)) });
     }
 
@@ -663,7 +683,7 @@
     SCORES, SCOPE_PENALTY, compileUnstable, isUnstableValue, isIgnoredAttribute, cleanText, stripRequired, implicitRole,
     rankCandidates, rankFor, isTextBased, cssAttr, cssIdent,
     // DOM
-    openOrClosed, roleOf, accessibleName, labelText, nameWithoutOwnText, labelWithoutOwnText, isFormControl, isVisible, cssPath, closestDeep, shadowPath, labelBeside,
+    openOrClosed, roleOf, accessibleName, exactName, labelText, nameWithoutOwnText, labelWithoutOwnText, isFormControl, isVisible, cssPath, closestDeep, shadowPath, labelBeside,
     containerName, buildCandidates, describe,
   };
 })(globalThis);

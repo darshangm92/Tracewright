@@ -1,5 +1,6 @@
 // AUTO-08 / owner decision 112: the accessible name as the browser and a test script's engine compute it (dual script:
-// classic in every frame, and an ES module through shared/dual.js). Only the verifier uses it.
+// classic in every frame, and an ES module through shared/dual.js). The verifier uses it, and the
+// recorder for the names in its role and label locators (decision T35).
 //
 // Two different things were called "name" before this file:
 // - the recorder's label (content/locators.js: accessibleName, labelText) is for people. It leaves out the marker of a

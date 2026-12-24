@@ -42,6 +42,14 @@ No build step is needed. `npm install` is only for the developer tests.
 
 ## Use
 
+**See a finished example first:** click **Open the sample journey** on the Get started card, in the empty Record tab or in
+**Settings > Help**. It opens a recording of the built-in demo app with 6 test cases and Playwright scripts for 2 of them.
+It needs no key and sends nothing. A bar at the top says that the sample is open; **Remove sample** clears it. Your own
+work is safe: you are asked before unsaved recording changes or scripts are replaced, and your test cases stay in Run
+history. The sample itself is not added to Run history. The recording is real; its two model answers were written by
+Claude Opus 5.6 from the prompts that Tracewright made (`tools/sample/`). To run the sample scripts, serve the demo app
+with `npm run fixtures`.
+
 1. **Getting started:** on a first run the Record tab shows a **Get started** checklist (open the web app you want
    to test, record a short flow, choose how to generate, generate test cases). Each step ticks itself and stays ticked; **Dismiss** hides it, and
    **Settings > Help > Show getting started** shows it again. Recording works without a key.
@@ -456,6 +464,7 @@ Node 20 or later is used only for tooling and tests. The extension has no runtim
 | `npm run eval:locators -- <result.json> --out <new.json>` | Compares the locators a kept answer lists with the locators its code really uses; reads text only, no generated code is run |
 | `npm run eval:live:traced -- <same options>` | A live run that also records the latency and token counts of every request, never the key, prompts or answers |
 | `npm run eval:providers -- --run "A=a.json" --run "B=b.json"` | One scorecard over results of different providers; no provider call |
+| `npm run sample:build` | Rebuilds `sample/journey.json`: records the demo app with the extension and pastes the answers in `tools/sample/` |
 | `npm run guide:shots` | Retakes the user guide screenshots in `docs/guide/img/` (example journey on the fixture pages, with an example model server) |
 | `npm run guide:pdf` | Rebuilds `Tracewright-Guide.pdf` from `docs/guide/index.html` |
 

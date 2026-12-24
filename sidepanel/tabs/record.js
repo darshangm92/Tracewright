@@ -7,8 +7,9 @@ import { MAX_EVENTS_FOR_GENERATION } from '../../shared/constants.js';
 import { readyLine } from '../../shared/onboarding.js';
 import { optionChips, optionsOpen } from '../../shared/workflow.js';
 import { onboardingCard, cardKey } from '../lib/onboarding.js';
+import { sampleButton } from '../lib/sample.js';
 import { describeEvent, locatorText, placeText, tabNumber } from '../../shared/steps.js';
-import { refreshShots, shotMeta, shotUrl, skipText } from '../lib/shots.js';
+import { refreshShots, onShots, shotMeta, shotUrl, skipText } from '../lib/shots.js';
 import { splitLoginSteps } from '../../shared/automation.js';
 import { canEditValue, stepValue, STEP_COMMENT_MAX, NOTE_MAX, STEP_VALUE_MAX } from '../../shared/step-edit.js';
 import { mountLibrary, updateLibrary, ensureEntries, recentEntries, onEntries, openDrawer, openEntry, importFile, onOpened } from './library.js';
@@ -55,6 +56,7 @@ export function mount(container) {
   onOpened(focusSteps);
   render();
   loadShortcut();
+  onShots(() => { stepsKey = ''; renderSteps(); });
   scheduleShots();
 }
 
@@ -90,9 +92,9 @@ export function update(changed) {
 let shotsTimer = null;
 function scheduleShots() {
   clearTimeout(shotsTimer);
-  shotsTimer = setTimeout(async () => {
+  shotsTimer = setTimeout(() => {
     const r = recording();
-    if (await refreshShots(r ? r.events.map((e) => e.id) : [])) { stepsKey = ''; renderSteps(); }
+    refreshShots(r ? r.events.map((e) => e.id) : []);
   }, 700);
 }
 
@@ -443,6 +445,7 @@ function emptyActions() {
     h('div', { class: 'empty-actions' },
       h('button', { type: 'button', class: 'btn btn-small', text: 'Open a saved recording', on: { click: () => openDrawer() } }),
       h('button', { type: 'button', class: 'btn btn-small', id: 'empty-import', text: 'Import recording (.json)', on: { click: () => file.click() } }),
+      sampleButton(), // T36
       file),
     recent.length ? h('div', {},
       h('h3', { class: 'visually-hidden', text: 'Recently saved recordings' }),

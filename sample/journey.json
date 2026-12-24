@@ -1,0 +1,2659 @@
+{
+ "format": "tracewright-sample",
+ "formatVersion": 1,
+ "builtAt": "2026-12-24T05:29:50.966Z",
+ "recording": {
+  "id": "835d873b-38df-411b-9358-d43c610b49df",
+  "name": "Sample: create an order",
+  "tags": [],
+  "site": {
+   "host": "localhost",
+   "origin": "http://localhost:4310",
+   "kind": "local"
+  },
+  "lang": "en-US",
+  "startedAt": 1798090184304,
+  "stoppedAt": 1798090188653,
+  "events": [
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true
+    },
+    "framePath": [],
+    "fromUrl": "",
+    "id": "f73cce6c-a244-426d-a105-9c05d2171ceb",
+    "target": null,
+    "ts": 1798090184304,
+    "type": "navigate",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "8d1ff6a0-e0c8-4188-b272-894d9a6b45e8",
+    "lang": "en-US",
+    "masked": false,
+    "target": {
+     "accessibleName": "Order Name",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "*Order Name",
+       "role": "textbox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "textbox"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "*Order Name"
+      },
+      {
+       "css": "#f-name > input",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#f-name > input"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "text",
+     "label": "Order Name",
+     "name": "",
+     "placeholder": "",
+     "role": "textbox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090184544,
+    "type": "change",
+    "url": "http://localhost:4310/orders/new",
+    "value": "Acme - 200 Widgets"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "3265b951-9974-42eb-a534-cf47a88de9c0",
+    "key": "Tab",
+    "lang": "en-US",
+    "target": {
+     "accessibleName": "Order Name",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "*Order Name",
+       "role": "textbox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "textbox"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "*Order Name"
+      },
+      {
+       "css": "#f-name > input",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#f-name > input"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "text",
+     "label": "Order Name",
+     "name": "",
+     "placeholder": "",
+     "role": "textbox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090184547,
+    "type": "keydown",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "462e5698-43e3-4ac9-9983-d079eec4a0ec",
+    "lang": "en-US",
+    "masked": false,
+    "target": {
+     "accessibleName": "Customer Name",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Customer Name",
+       "role": "combobox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "combobox"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "Customer Name"
+      },
+      {
+       "css": "[placeholder=\"Search Customers...\"]",
+       "exact": true,
+       "matchCount": 1,
+       "score": 70,
+       "strategy": "placeholder",
+       "totalCount": 1,
+       "value": "Search Customers..."
+      },
+      {
+       "css": "#new-order > div:nth-of-type(2) > div > input",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#new-order > div:nth-of-type(2) > div > input"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "text",
+     "label": "Customer Name",
+     "name": "",
+     "placeholder": "Search Customers...",
+     "role": "combobox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090184820,
+    "type": "change",
+    "url": "http://localhost:4310/orders/new",
+    "value": "Acme"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "199390fb-2848-4009-831e-2d071a1a6434",
+    "lang": "en-US",
+    "target": {
+     "accessibleName": "Acme Corp",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Acme Corp",
+       "role": "option",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "option"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 60,
+       "strategy": "text",
+       "tag": "div",
+       "totalCount": 1,
+       "value": "Acme Corp"
+      },
+      {
+       "css": "#acct-list > div:nth-of-type(1)",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#acct-list > div:nth-of-type(1)"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "",
+     "label": "",
+     "name": "",
+     "placeholder": "",
+     "role": "option",
+     "shadowPath": [],
+     "tag": "div",
+     "testAttributes": {},
+     "text": "Acme Corp",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090184823,
+    "type": "click",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "09827a54-66eb-438d-9c9a-0b37c943d0cd",
+    "lang": "en-US",
+    "masked": false,
+    "target": {
+     "accessibleName": "Customer Name",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Customer Name",
+       "role": "combobox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "combobox"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "Customer Name"
+      },
+      {
+       "css": "[placeholder=\"Search Customers...\"]",
+       "exact": true,
+       "matchCount": 1,
+       "score": 70,
+       "strategy": "placeholder",
+       "totalCount": 1,
+       "value": "Search Customers..."
+      },
+      {
+       "css": "#new-order > div:nth-of-type(2) > div > input",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#new-order > div:nth-of-type(2) > div > input"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "text",
+     "label": "Customer Name",
+     "name": "",
+     "placeholder": "Search Customers...",
+     "role": "combobox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090184826,
+    "type": "change",
+    "url": "http://localhost:4310/orders/new",
+    "value": "Acme Corp"
+   },
+   {
+    "foldOpener": true,
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "a39bad23-7017-467c-8bd9-10e8659ff109",
+    "lang": "en-US",
+    "masked": false,
+    "pickerClicks": 1,
+    "target": {
+     "accessibleName": "Delivery Date",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "*Delivery Date",
+       "role": "textbox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "textbox"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "*Delivery Date"
+      },
+      {
+       "css": "[placeholder=\"MM/DD/YYYY\"]",
+       "exact": true,
+       "matchCount": 1,
+       "score": 70,
+       "strategy": "placeholder",
+       "totalCount": 1,
+       "value": "MM/DD/YYYY"
+      },
+      {
+       "css": "#new-order > div:nth-of-type(3) > div > input",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#new-order > div:nth-of-type(3) > div > input"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "text",
+     "label": "Delivery Date",
+     "name": "",
+     "placeholder": "MM/DD/YYYY",
+     "role": "textbox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090184981,
+    "type": "pickDate",
+    "url": "http://localhost:4310/orders/new",
+    "value": "12/31/2026"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "9c34bba9-d471-42c8-88f4-aac183dff488",
+    "lang": "en-US",
+    "target": {
+     "accessibleName": "Stage",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "*Stage",
+       "role": "combobox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "combobox"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "*Stage"
+      },
+      {
+       "css": "#f-stage > div > button",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#f-stage > div > button"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "",
+     "label": "Stage",
+     "name": "",
+     "placeholder": "",
+     "role": "combobox",
+     "shadowPath": [],
+     "tag": "button",
+     "testAttributes": {},
+     "text": "--None--",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090185044,
+    "type": "click",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "b1e15fdc-025e-4bba-a1de-37d261142495",
+    "lang": "en-US",
+    "target": {
+     "accessibleName": "Confirmed",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Confirmed",
+       "role": "option",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "option"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 60,
+       "strategy": "text",
+       "tag": "div",
+       "totalCount": 1,
+       "value": "Confirmed"
+      },
+      {
+       "css": "#f-stage > div > div > div:nth-of-type(2)",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#f-stage > div > div > div:nth-of-type(2)"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "",
+     "label": "",
+     "name": "",
+     "placeholder": "",
+     "role": "option",
+     "shadowPath": [],
+     "tag": "div",
+     "testAttributes": {},
+     "text": "Confirmed",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090185098,
+    "type": "click",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "9fd19f8d-6c79-4dee-b505-434887f242e5",
+    "lang": "en-US",
+    "masked": false,
+    "target": {
+     "accessibleName": "Contact Email",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Contact Email",
+       "role": "textbox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "textbox"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "Contact Email"
+      },
+      {
+       "css": "#new-order > div:nth-of-type(7) > input",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#new-order > div:nth-of-type(7) > input"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "email",
+     "label": "Contact Email",
+     "name": "",
+     "placeholder": "",
+     "role": "textbox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090185145,
+    "type": "change",
+    "url": "http://localhost:4310/orders/new",
+    "value": "jane.doe@example.com"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "c4f829ba-6427-4acd-a3a2-afb0d36a3f1b",
+    "key": "Tab",
+    "lang": "en-US",
+    "target": {
+     "accessibleName": "Contact Email",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Contact Email",
+       "role": "textbox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "textbox"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "Contact Email"
+      },
+      {
+       "css": "#new-order > div:nth-of-type(7) > input",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#new-order > div:nth-of-type(7) > input"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "email",
+     "label": "Contact Email",
+     "name": "",
+     "placeholder": "",
+     "role": "textbox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090185146,
+    "type": "keydown",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "15e3294b-9f54-438a-83a6-0f845529ab64",
+    "lang": "en-US",
+    "masked": true,
+    "target": {
+     "accessibleName": "Partner Portal Password",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Partner Portal Password",
+       "role": "textbox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "textbox"
+      },
+      {
+       "css": "#pw-field",
+       "matchCount": 1,
+       "score": 86,
+       "strategy": "id",
+       "totalCount": 1,
+       "value": "pw-field"
+      },
+      {
+       "css": "input[name=\"partnerPassword\"]",
+       "matchCount": 1,
+       "score": 85,
+       "strategy": "name",
+       "totalCount": 1,
+       "value": "partnerPassword"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "Partner Portal Password"
+      },
+      {
+       "css": "#pw-field",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#pw-field"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "pw-field",
+     "inputType": "password",
+     "label": "Partner Portal Password",
+     "name": "partnerPassword",
+     "placeholder": "",
+     "role": "textbox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090185196,
+    "type": "change",
+    "url": "http://localhost:4310/orders/new",
+    "value": "<MASKED>"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "03969daa-5367-43dd-a84a-11173b89e4a6",
+    "key": "Tab",
+    "lang": "en-US",
+    "target": {
+     "accessibleName": "Partner Portal Password",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Partner Portal Password",
+       "role": "textbox",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 1,
+       "value": "textbox"
+      },
+      {
+       "css": "#pw-field",
+       "matchCount": 1,
+       "score": 86,
+       "strategy": "id",
+       "totalCount": 1,
+       "value": "pw-field"
+      },
+      {
+       "css": "input[name=\"partnerPassword\"]",
+       "matchCount": 1,
+       "score": 85,
+       "strategy": "name",
+       "totalCount": 1,
+       "value": "partnerPassword"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 75,
+       "strategy": "label",
+       "totalCount": 1,
+       "value": "Partner Portal Password"
+      },
+      {
+       "css": "#pw-field",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#pw-field"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "pw-field",
+     "inputType": "password",
+     "label": "Partner Portal Password",
+     "name": "partnerPassword",
+     "placeholder": "",
+     "role": "textbox",
+     "shadowPath": [],
+     "tag": "input",
+     "testAttributes": {},
+     "text": "",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090185196,
+    "type": "keydown",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "7b13d2d4-3744-4d90-8609-fe74ffd1c1c9",
+    "lang": "en-US",
+    "target": {
+     "accessibleName": "Save",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "name": "Save",
+       "role": "button",
+       "score": 95,
+       "strategy": "role",
+       "totalCount": 2,
+       "value": "button"
+      },
+      {
+       "attr": "data-testid",
+       "css": "[data-testid=\"save-order\"]",
+       "matchCount": 1,
+       "score": 90,
+       "strategy": "testid",
+       "totalCount": 1,
+       "value": "save-order"
+      },
+      {
+       "css": "button[name=\"SaveEdit\"]",
+       "matchCount": 1,
+       "score": 85,
+       "strategy": "name",
+       "totalCount": 2,
+       "value": "SaveEdit"
+      },
+      {
+       "exact": true,
+       "matchCount": 1,
+       "score": 60,
+       "strategy": "text",
+       "tag": "button",
+       "totalCount": 2,
+       "value": "Save"
+      },
+      {
+       "css": "#app > section > footer:nth-of-type(1) > button:nth-of-type(3)",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#app > section > footer:nth-of-type(1) > button:nth-of-type(3)"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "",
+     "label": "",
+     "name": "SaveEdit",
+     "placeholder": "",
+     "role": "button",
+     "shadowPath": [],
+     "tag": "button",
+     "testAttributes": {
+      "data-testid": "save-order"
+     },
+     "text": "Save",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090185315,
+    "type": "click",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "auto": true,
+    "durationMs": 502,
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/new"
+    },
+    "framePath": [],
+    "id": "5e1dfeb7-860f-411f-bbc0-363d6065b868",
+    "kind": "spinner",
+    "lang": "en-US",
+    "selector": "[role=\"progressbar\"]",
+    "target": null,
+    "ts": 1798090185317,
+    "type": "observe",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "frame": {
+     "frameId": 0,
+     "isTop": true
+    },
+    "framePath": [],
+    "fromUrl": "http://localhost:4310/orders/new",
+    "id": "8c4db319-9898-41ff-982b-9bc3ef55ae84",
+    "target": null,
+    "ts": 1798090185900,
+    "type": "navigate",
+    "url": "http://localhost:4310/orders/1043"
+   },
+   {
+    "auto": true,
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/1043"
+    },
+    "framePath": [],
+    "id": "b718393a-0f54-402a-89cd-ab34f5478e44",
+    "kind": "toast",
+    "lang": "en-US",
+    "selector": "[role=\"status\"]",
+    "target": null,
+    "text": "Order \"Acme - 200 Widgets\" was created.",
+    "ts": 1798090185842,
+    "type": "observe",
+    "url": "http://localhost:4310/orders/1043",
+    "variant": "success"
+   },
+   {
+    "assertType": "textEquals",
+    "auto": false,
+    "expected": "Acme - 200 Widgets",
+    "frame": {
+     "frameId": 0,
+     "isTop": true,
+     "url": "http://localhost:4310/orders/1043"
+    },
+    "framePath": [],
+    "id": "cfe052d4-ce2d-47db-ad2f-f76a0680336c",
+    "lang": "en-US",
+    "masked": false,
+    "target": {
+     "accessibleName": "Acme - 200 Widgets",
+     "ariaLabel": "",
+     "candidates": [
+      {
+       "exact": true,
+       "matchCount": 1,
+       "scope": {
+        "name": "Acme - 200 Widgets",
+        "nameFrom": "heading",
+        "selector": "header"
+       },
+       "score": 57,
+       "strategy": "text",
+       "tag": "span",
+       "totalCount": 1,
+       "unscopedCount": 3,
+       "value": "Acme - 200 Widgets"
+      },
+      {
+       "css": "#app > header > div > div:nth-of-type(1) > h1 > span",
+       "fragile": true,
+       "matchCount": 1,
+       "score": 20,
+       "strategy": "css",
+       "totalCount": 1,
+       "value": "#app > header > div > div:nth-of-type(1) > h1 > span"
+      },
+      {
+       "exact": true,
+       "matchCount": 3,
+       "score": 60,
+       "strategy": "text",
+       "tag": "span",
+       "totalCount": 3,
+       "value": "Acme - 200 Widgets"
+      }
+     ],
+     "checkState": "",
+     "customAncestors": [],
+     "id": "",
+     "inputType": "",
+     "label": "",
+     "name": "",
+     "placeholder": "",
+     "role": "",
+     "shadowPath": [],
+     "tag": "span",
+     "testAttributes": {},
+     "text": "Acme - 200 Widgets",
+     "title": "",
+     "visible": true
+    },
+    "ts": 1798090188446,
+    "type": "assert",
+    "url": "http://localhost:4310/orders/1043"
+   }
+  ],
+  "snapshots": [
+   {
+    "buttons": [
+     "📅",
+     "Stage",
+     "Cancel",
+     "Save & New",
+     "Save",
+     "Clear note"
+    ],
+    "context": {
+     "actions": [],
+     "activeTab": "",
+     "breadcrumb": [],
+     "heading": "",
+     "lang": "en-US",
+     "path": "/orders/new",
+     "recordId": "",
+     "sections": [
+      "New Order"
+     ]
+    },
+    "durationMs": 8,
+    "fields": [
+     {
+      "label": "Order Name",
+      "locators": [
+       {
+        "exact": true,
+        "name": "*Order Name",
+        "role": "textbox",
+        "strategy": "role",
+        "value": "textbox"
+       }
+      ],
+      "name": "",
+      "readOnly": false,
+      "required": true,
+      "role": "textbox",
+      "value": "Acme - 200 Widgets"
+     },
+     {
+      "label": "Customer Name",
+      "locators": [
+       {
+        "exact": true,
+        "name": "Customer Name",
+        "role": "combobox",
+        "strategy": "role",
+        "value": "combobox"
+       }
+      ],
+      "name": "",
+      "readOnly": false,
+      "required": false,
+      "role": "combobox",
+      "value": "Acme"
+     },
+     {
+      "label": "Delivery Date",
+      "locators": [
+       {
+        "exact": true,
+        "name": "*Delivery Date",
+        "role": "textbox",
+        "strategy": "role",
+        "value": "textbox"
+       }
+      ],
+      "name": "",
+      "readOnly": false,
+      "required": true,
+      "role": "textbox",
+      "value": ""
+     },
+     {
+      "label": "Stage",
+      "locators": [
+       {
+        "exact": true,
+        "name": "*Stage",
+        "role": "combobox",
+        "strategy": "role",
+        "value": "combobox"
+       }
+      ],
+      "name": "",
+      "readOnly": false,
+      "required": true,
+      "role": "combobox",
+      "value": "--None--"
+     },
+     {
+      "label": "Description",
+      "locators": [
+       {
+        "exact": true,
+        "name": "Description",
+        "role": "textbox",
+        "strategy": "role",
+        "value": "textbox"
+       }
+      ],
+      "name": "",
+      "readOnly": false,
+      "required": false,
+      "role": "textbox",
+      "value": ""
+     },
+     {
+      "label": "Contact Email",
+      "limits": {
+       "type": "email"
+      },
+      "locators": [
+       {
+        "exact": true,
+        "name": "Contact Email",
+        "role": "textbox",
+        "strategy": "role",
+        "value": "textbox"
+       }
+      ],
+      "name": "",
+      "readOnly": false,
+      "required": false,
+      "role": "textbox",
+      "value": ""
+     },
+     {
+      "label": "Partner Portal Password",
+      "limits": {
+       "type": "password"
+      },
+      "locators": [
+       {
+        "exact": true,
+        "name": "Partner Portal Password",
+        "role": "textbox",
+        "strategy": "role",
+        "value": "textbox"
+       },
+       {
+        "css": "#pw-field",
+        "strategy": "id",
+        "value": "pw-field"
+       }
+      ],
+      "name": "partnerPassword",
+      "password": true,
+      "readOnly": false,
+      "required": false,
+      "role": "textbox",
+      "value": "<MASKED>"
+     },
+     {
+      "label": "Private",
+      "locators": [
+       {
+        "exact": true,
+        "name": "Private",
+        "role": "checkbox",
+        "strategy": "role",
+        "value": "checkbox"
+       },
+       {
+        "css": "input[name=\"private\"]",
+        "strategy": "name",
+        "value": "private"
+       }
+      ],
+      "name": "private",
+      "readOnly": false,
+      "required": false,
+      "role": "checkbox",
+      "value": "unchecked"
+     },
+     {
+      "label": "Sales Channel",
+      "limits": {
+       "options": [
+        "--None--",
+        "Web",
+        "Partner Referral"
+       ]
+      },
+      "locators": [
+       {
+        "exact": true,
+        "name": "Sales Channel",
+        "role": "combobox",
+        "strategy": "role",
+        "value": "combobox"
+       },
+       {
+        "css": "#sales-channel",
+        "strategy": "id",
+        "value": "sales-channel"
+       }
+      ],
+      "name": "SalesChannel",
+      "readOnly": false,
+      "required": false,
+      "role": "combobox",
+      "value": "--None--"
+     },
+     {
+      "inShadow": true,
+      "label": "Amount",
+      "limits": {
+       "step": "0.01",
+       "type": "number"
+      },
+      "locators": [
+       {
+        "exact": true,
+        "name": "Amount",
+        "role": "spinbutton",
+        "strategy": "role",
+        "value": "spinbutton"
+       },
+       {
+        "css": "input[name=\"amount\"]",
+        "strategy": "name",
+        "value": "amount"
+       }
+      ],
+      "name": "amount",
+      "readOnly": false,
+      "required": false,
+      "role": "spinbutton",
+      "value": ""
+     },
+     {
+      "label": "Private Note",
+      "name": "privateNote",
+      "readOnly": false,
+      "required": false,
+      "role": "textbox",
+      "value": ""
+     }
+    ],
+    "links": [
+     {
+      "href": "/orders",
+      "text": "Orders"
+     },
+     {
+      "href": "/orders/new",
+      "text": "New Order"
+     },
+     {
+      "href": "/cart",
+      "text": "Cart editor"
+     },
+     {
+      "href": "/errors",
+      "text": "Errors page"
+     }
+    ],
+    "shown": [],
+    "takenAt": 1798090184734,
+    "title": "Order desk",
+    "url": "http://localhost:4310/orders/new"
+   },
+   {
+    "buttons": [
+     "Edit",
+     "Clone",
+     "Delete",
+     "Mark Stage as Complete",
+     "✎",
+     "New"
+    ],
+    "context": {
+     "actions": [
+      "Edit",
+      "Clone",
+      "Delete"
+     ],
+     "activeTab": "Details",
+     "breadcrumb": [],
+     "heading": "Acme - 200 Widgets",
+     "lang": "en-US",
+     "path": "/orders/1043",
+     "recordId": "1043",
+     "sections": [
+      "Contacts",
+      "Quotes"
+     ]
+    },
+    "durationMs": 2,
+    "fields": [],
+    "links": [
+     {
+      "href": "/orders",
+      "text": "Orders"
+     },
+     {
+      "href": "/orders/new",
+      "text": "New Order"
+     },
+     {
+      "href": "/cart",
+      "text": "Cart editor"
+     },
+     {
+      "href": "/errors",
+      "text": "Errors page"
+     },
+     {
+      "href": "/orders/1043",
+      "text": "Details"
+     },
+     {
+      "href": "/orders/1043",
+      "text": "Related"
+     }
+    ],
+    "shown": [
+     {
+      "locators": [
+       {
+        "attr": "data-testid",
+        "css": "[data-testid=\"field.Order.Probability\"]",
+        "strategy": "testid",
+        "value": "field.Order.Probability"
+       }
+      ],
+      "name": "field.Order.Probability",
+      "text": "Probability (%) 10"
+     }
+    ],
+    "takenAt": 1798090188640,
+    "title": "Order desk",
+    "url": "http://localhost:4310/orders/1043"
+   }
+  ],
+  "warnings": [],
+  "dropped": 0,
+  "contextOverride": null,
+  "story": {
+   "text": "As a sales employee, I want to create an order from the New Order form so that the warehouse can plan it.\nAC1: Given every required field is filled, when I click Save, then the order is created and its page opens.\nAC2: Given a required field is empty, when I click Save, then an error names the field and nothing is saved.\nAC3: Given I pick a customer in Customer Name, then the order is linked to that customer."
+  },
+  "runningUser": {
+   "role": "Sales employee"
+  },
+  "sample": true
+ },
+ "results": {
+  "calls": [],
+  "changeLog": [],
+  "context": {
+   "actions": [
+    "Edit",
+    "Clone",
+    "Delete"
+   ],
+   "activeTab": "Details",
+   "breadcrumb": [],
+   "heading": "Acme - 200 Widgets",
+   "lang": "en-US",
+   "pageTitle": "Order desk",
+   "path": "/orders/1043",
+   "recordId": "1043",
+   "sections": [
+    "Contacts",
+    "Quotes"
+   ]
+  },
+  "costUsd": 0,
+  "createdAt": 1798090190077,
+  "createdRecords": [
+   {
+    "at": "orders/",
+    "id": "1043",
+    "object": "order",
+    "step": 16,
+    "why": "saved on the page that creates a new order"
+   }
+  ],
+  "durationMs": 0,
+  "excludedEvents": 0,
+  "id": "run-1798090190077",
+  "maskMap": [
+   {
+    "placeholder": "<EMAIL_1>",
+    "value": "jane.doe@example.com"
+   }
+  ],
+  "maskedValues": 1,
+  "model": "",
+  "options": {
+   "coverage": [
+    "Functional",
+    "Negative",
+    "Boundary"
+   ],
+   "detail": "standard",
+   "language": "US English",
+   "maxCases": 6,
+   "priorities": [
+    "High",
+    "Medium",
+    "Low"
+   ]
+  },
+  "original": {
+   "summary": "A sales employee creates the order \"Acme - 200 Widgets\" for Acme Corp in the New Order form, with a delivery date, the stage Confirmed and a contact email. After Save a message confirms the order and its page opens.",
+   "testCases": [
+    {
+     "acceptanceCriteria": [
+      "AC-1",
+      "AC-3"
+     ],
+     "automationCandidate": {
+      "reason": "Main flow with stable role locators for every field",
+      "value": true
+     },
+     "dataSetup": [
+      "Customer \"Acme Corp\" exists"
+     ],
+     "expectedResult": "The page of the new order opens with the heading \"Acme - 200 Widgets\", and the order is linked to the customer \"Acme Corp\"",
+     "id": "TC-001",
+     "module": "Orders",
+     "preconditions": [
+      "The New Order form is open at /orders/new"
+     ],
+     "priority": "High",
+     "steps": [
+      {
+       "action": "Enter \"Acme - 200 Widgets\" in \"Order Name\"",
+       "expected": "\"Order Name\" shows \"Acme - 200 Widgets\"",
+       "step": 1
+      },
+      {
+       "action": "Enter \"Acme\" in \"Customer Name\" and click the option \"Acme Corp\"",
+       "expected": "\"Customer Name\" shows \"Acme Corp\"",
+       "step": 2
+      },
+      {
+       "action": "Pick 12/31/2026 in \"Delivery Date\"",
+       "expected": "\"Delivery Date\" shows \"12/31/2026\"",
+       "step": 3
+      },
+      {
+       "action": "Click \"Stage\" and click the option \"Confirmed\"",
+       "expected": "\"Stage\" shows \"Confirmed\"",
+       "step": 4
+      },
+      {
+       "action": "Enter \"<EMAIL_1>\" in \"Contact Email\"",
+       "expected": "\"Contact Email\" shows \"<EMAIL_1>\"",
+       "step": 5
+      },
+      {
+       "action": "Click \"Save\"",
+       "expected": "The message \"Order \"Acme - 200 Widgets\" was created.\" appears and the page of the new order opens",
+       "step": 6
+      }
+     ],
+     "tags": [
+      "orders",
+      "create",
+      "smoke"
+     ],
+     "testData": [
+      "Order Name = Acme - 200 Widgets",
+      "Customer Name = Acme Corp",
+      "Delivery Date = 12/31/2026",
+      "Stage = Confirmed",
+      "Contact Email = <EMAIL_1>"
+     ],
+     "title": "Create an order for a customer and open its page",
+     "type": "Functional",
+     "userContext": "Sales employee"
+    },
+    {
+     "acceptanceCriteria": [
+      "AC-2"
+     ],
+     "automationCandidate": {
+      "reason": "Short, repeatable check; the exact error text has to be recorded first",
+      "value": true
+     },
+     "dataSetup": [],
+     "expectedResult": "Nothing is saved while \"Order Name\" is empty; one order is created after it is filled",
+     "id": "TC-002",
+     "module": "Orders",
+     "preconditions": [
+      "The New Order form is open at /orders/new"
+     ],
+     "priority": "High",
+     "steps": [
+      {
+       "action": "Leave \"Order Name\" empty and pick 12/31/2026 in \"Delivery Date\"",
+       "expected": "\"Delivery Date\" shows \"12/31/2026\"",
+       "step": 1
+      },
+      {
+       "action": "Click \"Stage\" and click the option \"Confirmed\"",
+       "expected": "\"Stage\" shows \"Confirmed\"",
+       "step": 2
+      },
+      {
+       "action": "Click \"Save\"",
+       "expected": "An error names \"Order Name\" and the New Order form stays open",
+       "step": 3
+      },
+      {
+       "action": "Enter \"Acme - 200 Widgets\" in \"Order Name\" and click \"Save\"",
+       "expected": "The error is gone and the message \"Order \"Acme - 200 Widgets\" was created.\" appears",
+       "step": 4
+      }
+     ],
+     "tags": [
+      "orders",
+      "validation",
+      "required"
+     ],
+     "testData": [
+      "Order Name = (empty), then Acme - 200 Widgets",
+      "Delivery Date = 12/31/2026",
+      "Stage = Confirmed"
+     ],
+     "title": "Save is blocked when \"Order Name\" is empty, and works once it is filled",
+     "type": "Negative",
+     "userContext": "Sales employee"
+    },
+    {
+     "acceptanceCriteria": [
+      "AC-1"
+     ],
+     "automationCandidate": {
+      "reason": "Same locators as TC-001 with less data",
+      "value": true
+     },
+     "dataSetup": [],
+     "expectedResult": "The page of the new order opens with the heading \"Required fields only\"",
+     "id": "TC-003",
+     "module": "Orders",
+     "preconditions": [
+      "The New Order form is open at /orders/new"
+     ],
+     "priority": "High",
+     "steps": [
+      {
+       "action": "Enter \"Required fields only\" in \"Order Name\"",
+       "expected": "\"Order Name\" shows \"Required fields only\"",
+       "step": 1
+      },
+      {
+       "action": "Pick 12/31/2026 in \"Delivery Date\"",
+       "expected": "\"Delivery Date\" shows \"12/31/2026\"",
+       "step": 2
+      },
+      {
+       "action": "Click \"Stage\" and click the option \"Confirmed\"",
+       "expected": "\"Stage\" shows \"Confirmed\"",
+       "step": 3
+      },
+      {
+       "action": "Leave \"Customer Name\", \"Contact Email\" and \"Amount\" empty and click \"Save\"",
+       "expected": "A message says that the order was created and the page of the new order opens",
+       "step": 4
+      }
+     ],
+     "tags": [
+      "orders",
+      "create",
+      "required"
+     ],
+     "testData": [
+      "Order Name = Required fields only",
+      "Delivery Date = 12/31/2026",
+      "Stage = Confirmed"
+     ],
+     "title": "Create an order with only the required fields",
+     "type": "Functional",
+     "userContext": "Sales employee"
+    },
+    {
+     "acceptanceCriteria": [],
+     "automationCandidate": {
+      "reason": "The message is not in the recording; record it first",
+      "value": false
+     },
+     "dataSetup": [],
+     "expectedResult": "No order named \"Email format check\" is created",
+     "id": "TC-004",
+     "module": "Orders",
+     "preconditions": [
+      "The New Order form is open at /orders/new",
+      "Assumption: the form checks the format of \"Contact Email\", because the page marks it as an email field"
+     ],
+     "priority": "Medium",
+     "steps": [
+      {
+       "action": "Enter \"Email format check\" in \"Order Name\"",
+       "expected": "\"Order Name\" shows \"Email format check\"",
+       "step": 1
+      },
+      {
+       "action": "Pick 12/31/2026 in \"Delivery Date\", then click \"Stage\" and click the option \"Confirmed\"",
+       "expected": "Both fields show the chosen values",
+       "step": 2
+      },
+      {
+       "action": "Enter \"not-an-email\" in \"Contact Email\"",
+       "expected": "\"Contact Email\" shows \"not-an-email\"",
+       "step": 3
+      },
+      {
+       "action": "Click \"Save\"",
+       "expected": "A message about \"Contact Email\" asks for a valid address and the New Order form stays open",
+       "step": 4
+      }
+     ],
+     "tags": [
+      "orders",
+      "validation",
+      "email"
+     ],
+     "testData": [
+      "Order Name = Email format check",
+      "Delivery Date = 12/31/2026",
+      "Stage = Confirmed",
+      "Contact Email = not-an-email"
+     ],
+     "title": "\"Contact Email\" refuses a value that is not an email address",
+     "type": "Negative",
+     "userContext": "Sales employee"
+    },
+    {
+     "acceptanceCriteria": [],
+     "automationCandidate": {
+      "reason": "One extra field on the main flow",
+      "value": true
+     },
+     "dataSetup": [],
+     "expectedResult": "The order is created with the amount 0.01",
+     "id": "TC-005",
+     "module": "Orders",
+     "preconditions": [
+      "The New Order form is open at /orders/new"
+     ],
+     "priority": "Medium",
+     "steps": [
+      {
+       "action": "Enter \"Amount 0.01\" in \"Order Name\"",
+       "expected": "\"Order Name\" shows \"Amount 0.01\"",
+       "step": 1
+      },
+      {
+       "action": "Pick 12/31/2026 in \"Delivery Date\", then click \"Stage\" and click the option \"Confirmed\"",
+       "expected": "Both fields show the chosen values",
+       "step": 2
+      },
+      {
+       "action": "Enter \"0.01\" in \"Amount\"",
+       "expected": "\"Amount\" shows \"0.01\"",
+       "step": 3
+      },
+      {
+       "action": "Click \"Save\"",
+       "expected": "No error is shown for \"Amount\" and the page of the new order opens",
+       "step": 4
+      }
+     ],
+     "tags": [
+      "orders",
+      "boundary",
+      "amount"
+     ],
+     "testData": [
+      "Order Name = Amount 0.01",
+      "Delivery Date = 12/31/2026",
+      "Stage = Confirmed",
+      "Amount = 0.01"
+     ],
+     "title": "\"Amount\" accepts its smallest step, 0.01",
+     "type": "Boundary",
+     "userContext": "Sales employee"
+    },
+    {
+     "acceptanceCriteria": [],
+     "automationCandidate": {
+      "reason": "The message is not in the recording; record it first",
+      "value": false
+     },
+     "dataSetup": [],
+     "expectedResult": "No order named \"Amount 0.001\" is created",
+     "id": "TC-006",
+     "module": "Orders",
+     "preconditions": [
+      "The New Order form is open at /orders/new"
+     ],
+     "priority": "Low",
+     "steps": [
+      {
+       "action": "Enter \"Amount 0.001\" in \"Order Name\"",
+       "expected": "\"Order Name\" shows \"Amount 0.001\"",
+       "step": 1
+      },
+      {
+       "action": "Pick 12/31/2026 in \"Delivery Date\", then click \"Stage\" and click the option \"Confirmed\"",
+       "expected": "Both fields show the chosen values",
+       "step": 2
+      },
+      {
+       "action": "Enter \"0.001\" in \"Amount\"",
+       "expected": "\"Amount\" shows \"0.001\"",
+       "step": 3
+      },
+      {
+       "action": "Click \"Save\"",
+       "expected": "A message about \"Amount\" says that the value is not allowed and the New Order form stays open",
+       "step": 4
+      }
+     ],
+     "tags": [
+      "orders",
+      "boundary",
+      "amount"
+     ],
+     "testData": [
+      "Order Name = Amount 0.001",
+      "Delivery Date = 12/31/2026",
+      "Stage = Confirmed",
+      "Amount = 0.001"
+     ],
+     "title": "\"Amount\" refuses a value between two steps, 0.001",
+     "type": "Boundary",
+     "userContext": "Sales employee"
+    }
+   ]
+  },
+  "priceVerified": true,
+  "promptMode": "default",
+  "recordingId": "835d873b-38df-411b-9358-d43c610b49df",
+  "rtm": {
+   "criteria": [
+    {
+     "id": "AC-1",
+     "text": "Given every required field is filled, when I click Save, then the order is created and its page opens."
+    },
+    {
+     "id": "AC-2",
+     "text": "Given a required field is empty, when I click Save, then an error names the field and nothing is saved."
+    },
+    {
+     "id": "AC-3",
+     "text": "Given I pick a customer in Customer Name, then the order is linked to that customer."
+    }
+   ]
+  },
+  "settingsUsed": {
+   "batchSize": null,
+   "model": "",
+   "packs": [
+    "Forms and validation"
+   ],
+   "promptMode": "default",
+   "reasoningEffort": "medium",
+   "sections": {
+    "errors": true,
+    "packs": true,
+    "snapshot": true
+   },
+   "temperature": 0.2
+  },
+  "source": "pasted",
+  "summary": "A sales employee creates the order \"Acme - 200 Widgets\" for Acme Corp in the New Order form, with a delivery date, the stage Confirmed and a contact email. After Save a message confirms the order and its page opens.",
+  "systemReplaced": false,
+  "testCases": [
+   {
+    "acceptanceCriteria": [
+     "AC-1",
+     "AC-3"
+    ],
+    "automationCandidate": {
+     "reason": "Main flow with stable role locators for every field",
+     "value": true
+    },
+    "dataSetup": [
+     "Customer \"Acme Corp\" exists"
+    ],
+    "expectedResult": "The page of the new order opens with the heading \"Acme - 200 Widgets\", and the order is linked to the customer \"Acme Corp\"",
+    "id": "TC-001",
+    "module": "Orders",
+    "preconditions": [
+     "The New Order form is open at /orders/new"
+    ],
+    "priority": "High",
+    "steps": [
+     {
+      "action": "Enter \"Acme - 200 Widgets\" in \"Order Name\"",
+      "expected": "\"Order Name\" shows \"Acme - 200 Widgets\"",
+      "step": 1
+     },
+     {
+      "action": "Enter \"Acme\" in \"Customer Name\" and click the option \"Acme Corp\"",
+      "expected": "\"Customer Name\" shows \"Acme Corp\"",
+      "step": 2
+     },
+     {
+      "action": "Pick 12/31/2026 in \"Delivery Date\"",
+      "expected": "\"Delivery Date\" shows \"12/31/2026\"",
+      "step": 3
+     },
+     {
+      "action": "Click \"Stage\" and click the option \"Confirmed\"",
+      "expected": "\"Stage\" shows \"Confirmed\"",
+      "step": 4
+     },
+     {
+      "action": "Enter \"<EMAIL_1>\" in \"Contact Email\"",
+      "expected": "\"Contact Email\" shows \"<EMAIL_1>\"",
+      "step": 5
+     },
+     {
+      "action": "Click \"Save\"",
+      "expected": "The message \"Order \"Acme - 200 Widgets\" was created.\" appears and the page of the new order opens",
+      "step": 6
+     }
+    ],
+    "tags": [
+     "orders",
+     "create",
+     "smoke"
+    ],
+    "testData": [
+     "Order Name = Acme - 200 Widgets",
+     "Customer Name = Acme Corp",
+     "Delivery Date = 12/31/2026",
+     "Stage = Confirmed",
+     "Contact Email = <EMAIL_1>"
+    ],
+    "title": "Create an order for a customer and open its page",
+    "type": "Functional",
+    "userContext": "Sales employee"
+   },
+   {
+    "acceptanceCriteria": [
+     "AC-2"
+    ],
+    "automationCandidate": {
+     "reason": "Short, repeatable check; the exact error text has to be recorded first",
+     "value": true
+    },
+    "dataSetup": [],
+    "expectedResult": "Nothing is saved while \"Order Name\" is empty; one order is created after it is filled",
+    "id": "TC-002",
+    "module": "Orders",
+    "preconditions": [
+     "The New Order form is open at /orders/new"
+    ],
+    "priority": "High",
+    "steps": [
+     {
+      "action": "Leave \"Order Name\" empty and pick 12/31/2026 in \"Delivery Date\"",
+      "expected": "\"Delivery Date\" shows \"12/31/2026\"",
+      "step": 1
+     },
+     {
+      "action": "Click \"Stage\" and click the option \"Confirmed\"",
+      "expected": "\"Stage\" shows \"Confirmed\"",
+      "step": 2
+     },
+     {
+      "action": "Click \"Save\"",
+      "expected": "An error names \"Order Name\" and the New Order form stays open",
+      "step": 3
+     },
+     {
+      "action": "Enter \"Acme - 200 Widgets\" in \"Order Name\" and click \"Save\"",
+      "expected": "The error is gone and the message \"Order \"Acme - 200 Widgets\" was created.\" appears",
+      "step": 4
+     }
+    ],
+    "tags": [
+     "orders",
+     "validation",
+     "required"
+    ],
+    "testData": [
+     "Order Name = (empty), then Acme - 200 Widgets",
+     "Delivery Date = 12/31/2026",
+     "Stage = Confirmed"
+    ],
+    "title": "Save is blocked when \"Order Name\" is empty, and works once it is filled",
+    "type": "Negative",
+    "userContext": "Sales employee"
+   },
+   {
+    "acceptanceCriteria": [
+     "AC-1"
+    ],
+    "automationCandidate": {
+     "reason": "Same locators as TC-001 with less data",
+     "value": true
+    },
+    "dataSetup": [],
+    "expectedResult": "The page of the new order opens with the heading \"Required fields only\"",
+    "id": "TC-003",
+    "module": "Orders",
+    "preconditions": [
+     "The New Order form is open at /orders/new"
+    ],
+    "priority": "High",
+    "steps": [
+     {
+      "action": "Enter \"Required fields only\" in \"Order Name\"",
+      "expected": "\"Order Name\" shows \"Required fields only\"",
+      "step": 1
+     },
+     {
+      "action": "Pick 12/31/2026 in \"Delivery Date\"",
+      "expected": "\"Delivery Date\" shows \"12/31/2026\"",
+      "step": 2
+     },
+     {
+      "action": "Click \"Stage\" and click the option \"Confirmed\"",
+      "expected": "\"Stage\" shows \"Confirmed\"",
+      "step": 3
+     },
+     {
+      "action": "Leave \"Customer Name\", \"Contact Email\" and \"Amount\" empty and click \"Save\"",
+      "expected": "A message says that the order was created and the page of the new order opens",
+      "step": 4
+     }
+    ],
+    "tags": [
+     "orders",
+     "create",
+     "required"
+    ],
+    "testData": [
+     "Order Name = Required fields only",
+     "Delivery Date = 12/31/2026",
+     "Stage = Confirmed"
+    ],
+    "title": "Create an order with only the required fields",
+    "type": "Functional",
+    "userContext": "Sales employee"
+   },
+   {
+    "acceptanceCriteria": [],
+    "automationCandidate": {
+     "reason": "The message is not in the recording; record it first",
+     "value": false
+    },
+    "dataSetup": [],
+    "expectedResult": "No order named \"Email format check\" is created",
+    "id": "TC-004",
+    "module": "Orders",
+    "preconditions": [
+     "The New Order form is open at /orders/new",
+     "Assumption: the form checks the format of \"Contact Email\", because the page marks it as an email field"
+    ],
+    "priority": "Medium",
+    "steps": [
+     {
+      "action": "Enter \"Email format check\" in \"Order Name\"",
+      "expected": "\"Order Name\" shows \"Email format check\"",
+      "step": 1
+     },
+     {
+      "action": "Pick 12/31/2026 in \"Delivery Date\", then click \"Stage\" and click the option \"Confirmed\"",
+      "expected": "Both fields show the chosen values",
+      "step": 2
+     },
+     {
+      "action": "Enter \"not-an-email\" in \"Contact Email\"",
+      "expected": "\"Contact Email\" shows \"not-an-email\"",
+      "step": 3
+     },
+     {
+      "action": "Click \"Save\"",
+      "expected": "A message about \"Contact Email\" asks for a valid address and the New Order form stays open",
+      "step": 4
+     }
+    ],
+    "tags": [
+     "orders",
+     "validation",
+     "email"
+    ],
+    "testData": [
+     "Order Name = Email format check",
+     "Delivery Date = 12/31/2026",
+     "Stage = Confirmed",
+     "Contact Email = not-an-email"
+    ],
+    "title": "\"Contact Email\" refuses a value that is not an email address",
+    "type": "Negative",
+    "userContext": "Sales employee"
+   },
+   {
+    "acceptanceCriteria": [],
+    "automationCandidate": {
+     "reason": "One extra field on the main flow",
+     "value": true
+    },
+    "dataSetup": [],
+    "expectedResult": "The order is created with the amount 0.01",
+    "id": "TC-005",
+    "module": "Orders",
+    "preconditions": [
+     "The New Order form is open at /orders/new"
+    ],
+    "priority": "Medium",
+    "steps": [
+     {
+      "action": "Enter \"Amount 0.01\" in \"Order Name\"",
+      "expected": "\"Order Name\" shows \"Amount 0.01\"",
+      "step": 1
+     },
+     {
+      "action": "Pick 12/31/2026 in \"Delivery Date\", then click \"Stage\" and click the option \"Confirmed\"",
+      "expected": "Both fields show the chosen values",
+      "step": 2
+     },
+     {
+      "action": "Enter \"0.01\" in \"Amount\"",
+      "expected": "\"Amount\" shows \"0.01\"",
+      "step": 3
+     },
+     {
+      "action": "Click \"Save\"",
+      "expected": "No error is shown for \"Amount\" and the page of the new order opens",
+      "step": 4
+     }
+    ],
+    "tags": [
+     "orders",
+     "boundary",
+     "amount"
+    ],
+    "testData": [
+     "Order Name = Amount 0.01",
+     "Delivery Date = 12/31/2026",
+     "Stage = Confirmed",
+     "Amount = 0.01"
+    ],
+    "title": "\"Amount\" accepts its smallest step, 0.01",
+    "type": "Boundary",
+    "userContext": "Sales employee"
+   },
+   {
+    "acceptanceCriteria": [],
+    "automationCandidate": {
+     "reason": "The message is not in the recording; record it first",
+     "value": false
+    },
+    "dataSetup": [],
+    "expectedResult": "No order named \"Amount 0.001\" is created",
+    "id": "TC-006",
+    "module": "Orders",
+    "preconditions": [
+     "The New Order form is open at /orders/new"
+    ],
+    "priority": "Low",
+    "steps": [
+     {
+      "action": "Enter \"Amount 0.001\" in \"Order Name\"",
+      "expected": "\"Order Name\" shows \"Amount 0.001\"",
+      "step": 1
+     },
+     {
+      "action": "Pick 12/31/2026 in \"Delivery Date\", then click \"Stage\" and click the option \"Confirmed\"",
+      "expected": "Both fields show the chosen values",
+      "step": 2
+     },
+     {
+      "action": "Enter \"0.001\" in \"Amount\"",
+      "expected": "\"Amount\" shows \"0.001\"",
+      "step": 3
+     },
+     {
+      "action": "Click \"Save\"",
+      "expected": "A message about \"Amount\" says that the value is not allowed and the New Order form stays open",
+      "step": 4
+     }
+    ],
+    "tags": [
+     "orders",
+     "boundary",
+     "amount"
+    ],
+    "testData": [
+     "Order Name = Amount 0.001",
+     "Delivery Date = 12/31/2026",
+     "Stage = Confirmed",
+     "Amount = 0.001"
+    ],
+    "title": "\"Amount\" refuses a value between two steps, 0.001",
+    "type": "Boundary",
+    "userContext": "Sales employee"
+   }
+  ],
+  "updatedAt": 1798090190077,
+  "usage": {
+   "estimated": true,
+   "inputTokens": 2583,
+   "outputTokens": 2210,
+   "reasoningTokens": 0
+  },
+  "warnings": [],
+  "name": "Sample: create an order",
+  "answeredBy": "Claude Opus 5.6",
+  "sample": true
+ },
+ "automation": {
+  "assumptions": [
+   "APP_URL names the application under test; without it the tests use http://localhost:4310.",
+   "An application with a sign-in needs APP_STORAGE_STATE. `npx playwright codegen --save-storage=<file> <address>` creates the file after signing in by hand.",
+   "The customer \"Acme Corp\" exists.",
+   "\"Confirmed\" is an option of \"Stage\" for the signed-in user."
+  ],
+  "calls": [],
+  "caseIds": [
+   "TC-001",
+   "TC-002"
+  ],
+  "context": {
+   "actions": [
+    "Edit",
+    "Clone",
+    "Delete"
+   ],
+   "activeTab": "Details",
+   "breadcrumb": [],
+   "heading": "Acme - 200 Widgets",
+   "lang": "en-US",
+   "pageTitle": "Order desk",
+   "path": "/orders/1043",
+   "recordId": "1043",
+   "sections": [
+    "Contacts",
+    "Quotes"
+   ]
+  },
+  "costUsd": 0,
+  "createdAt": 1798090190758,
+  "createdRecords": [
+   {
+    "at": "orders/",
+    "id": "1043",
+    "object": "order",
+    "step": 16,
+    "why": "saved on the page that creates a new order"
+   }
+  ],
+  "dataCheck": null,
+  "dataDriven": false,
+  "deviations": [],
+  "durationMs": 0,
+  "files": [
+   {
+    "content": "import { expect, type Locator, type Page } from '@playwright/test';\n\nconst BASE_URL = process.env.APP_URL || 'http://localhost:4310';\n\n/** The New Order form (/orders/new). */\nexport class OrdersNewPage {\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  readonly orderName: Locator;\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  readonly customerName: Locator;\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  readonly deliveryDate: Locator;\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  readonly stage: Locator;\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  readonly contactEmail: Locator;\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  readonly save: Locator;\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  readonly spinner: Locator;\n\n  constructor(private readonly page: Page) {\n    this.orderName = page.getByRole('textbox', { name: '*Order Name', exact: true });\n    this.customerName = page.getByRole('combobox', { name: 'Customer Name', exact: true });\n    this.deliveryDate = page.getByRole('textbox', { name: '*Delivery Date', exact: true });\n    this.stage = page.getByRole('combobox', { name: '*Stage', exact: true });\n    this.contactEmail = page.getByRole('textbox', { name: 'Contact Email', exact: true });\n    // A hidden copy of the button also matches, so only the visible one is used.\n    this.save = page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true });\n    this.spinner = page.locator('[role=\"progressbar\"]');\n  }\n\n  async open(): Promise<void> {\n    await this.page.goto(`${BASE_URL}/orders/new`);\n    await expect(this.orderName).toBeVisible();\n  }\n\n  async pickCustomer(search: string, name: string): Promise<void> {\n    await this.customerName.fill(search);\n    await this.option(name).click();\n    await expect(this.customerName).toHaveValue(name);\n  }\n\n  async enterDeliveryDate(date: string): Promise<void> {\n    await this.deliveryDate.fill(date);\n    await this.deliveryDate.press('Tab');\n    await expect(this.deliveryDate).toHaveValue(date);\n  }\n\n  async pickStage(name: string): Promise<void> {\n    await this.stage.click();\n    await this.option(name).click();\n  }\n\n  /** Click Save and wait until the page has finished working on it. */\n  async submit(): Promise<void> {\n    await this.save.click();\n    await expect(this.spinner).toBeHidden();\n  }\n\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  private option(name: string): Locator {\n    return this.page.getByRole('option', { name, exact: true });\n  }\n}\n",
+    "name": "OrdersNewPage.ts",
+    "path": "pages/OrdersNewPage.ts",
+    "role": "page"
+   },
+   {
+    "content": "import { expect, type Locator, type Page } from '@playwright/test';\n\n/** The page of one order (/orders/:id). It is reached by saving the form, never by its address. */\nexport class OrderPage {\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  readonly message: Locator;\n\n  constructor(private readonly page: Page) {\n    this.message = page.locator('[role=\"status\"]');\n  }\n\n  // NOT YET CONFIRMED: recorded 2026-12-24\n  title(orderName: string): Locator {\n    const header = this.page.locator('header').filter({ has: this.page.getByRole('heading', { name: orderName, exact: true }), visible: true });\n    return header.getByText(orderName, { exact: true });\n  }\n\n  async expectCreated(orderName: string): Promise<void> {\n    await expect(this.message.filter({ hasText: orderName })).toHaveText(`Order \"${orderName}\" was created.`);\n    await expect(this.title(orderName)).toHaveText(orderName);\n    await expect(this.page).not.toHaveURL(/\\/orders\\/new$/);\n  }\n}\n",
+    "name": "OrderPage.ts",
+    "path": "pages/OrderPage.ts",
+    "role": "page"
+   },
+   {
+    "content": "import { test, expect } from '@playwright/test';\nimport { OrdersNewPage } from '../pages/OrdersNewPage';\nimport { OrderPage } from '../pages/OrderPage';\n\n// A saved session, for an application with a sign-in. Without the variable the tests run without a session.\ntest.use({ storageState: process.env.APP_STORAGE_STATE || undefined });\n\ntest.describe('New Order', () => {\n  test('TC-001 Create an order for a customer and open its page', async ({ page }) => {\n    const form = new OrdersNewPage(page);\n    const order = new OrderPage(page);\n    await form.open();\n    await form.orderName.fill('Acme - 200 Widgets');\n    await form.pickCustomer('Acme', 'Acme Corp');\n    await form.enterDeliveryDate('12/31/2026');\n    await form.pickStage('Confirmed');\n    await form.contactEmail.fill('<EMAIL_1>');\n    await expect(form.contactEmail).toHaveValue('<EMAIL_1>');\n    await form.submit();\n    await order.expectCreated('Acme - 200 Widgets');\n    // TODO: The customer shown on the page of the new order was not recorded, so the link to \"Acme Corp\" is not checked there. Add an assert step on that page.\n  });\n\n  test('TC-002 Save is blocked when \"Order Name\" is empty, and works once it is filled', async ({ page }) => {\n    const form = new OrdersNewPage(page);\n    const order = new OrderPage(page);\n    await form.open();\n    await form.enterDeliveryDate('12/31/2026');\n    await form.pickStage('Confirmed');\n    await form.submit();\n    // TODO: The error shown for an empty \"Order Name\" was not recorded, so its text and element are unknown. Record Save with an empty \"Order Name\" to add the check.\n    await expect(page).toHaveURL(/\\/orders\\/new$/);\n    await expect(form.orderName).toBeVisible();\n    await form.orderName.fill('Acme - 200 Widgets');\n    await form.submit();\n    await order.expectCreated('Acme - 200 Widgets');\n  });\n});\n",
+    "name": "new-order.spec.ts",
+    "path": "tests/new-order.spec.ts",
+    "role": "spec"
+   }
+  ],
+  "followsReference": false,
+  "framework": "playwright",
+  "frameworkLabel": "Playwright",
+  "gaps": [
+   "The error shown for an empty \"Order Name\" was not recorded, so its text and element are unknown. Record Save with an empty \"Order Name\" to add the check.",
+   "The customer shown on the page of the new order was not recorded, so the link to \"Acme Corp\" is not checked there. Add an assert step on that page."
+  ],
+  "grounding": {
+   "citations": {
+    "accuracy": 1,
+    "checked": 11,
+    "incorrect": 0,
+    "missing": 0,
+    "nonexistent": 0,
+    "ok": 11
+   },
+   "derived": 1,
+   "fixed": 0,
+   "gaps": [],
+   "grounded": 10,
+   "items": [
+    {
+     "citation": "ok",
+     "id": "L1",
+     "kind": "locator",
+     "matchedSteps": [
+      2,
+      3
+     ],
+     "name": "*Order Name",
+     "reason": "Steps 2, 3: same as a recorded locator.",
+     "steps": [
+      2,
+      3
+     ],
+     "strategy": "role",
+     "value": "textbox",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L2",
+     "kind": "locator",
+     "matchedSteps": [
+      4,
+      6
+     ],
+     "name": "Customer Name",
+     "reason": "Steps 4, 6: same as a recorded locator.",
+     "steps": [
+      4,
+      6
+     ],
+     "strategy": "role",
+     "value": "combobox",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L3",
+     "kind": "locator",
+     "matchedSteps": [
+      5
+     ],
+     "name": "Acme Corp",
+     "reason": "Step 5: same as a recorded locator.",
+     "steps": [
+      5
+     ],
+     "strategy": "role",
+     "value": "option",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L4",
+     "kind": "locator",
+     "matchedSteps": [
+      7
+     ],
+     "name": "*Delivery Date",
+     "reason": "Step 7: same as a recorded locator.",
+     "steps": [
+      7
+     ],
+     "strategy": "role",
+     "value": "textbox",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L5",
+     "kind": "locator",
+     "matchedSteps": [
+      8
+     ],
+     "name": "*Stage",
+     "reason": "Step 8: same as a recorded locator.",
+     "steps": [
+      8
+     ],
+     "strategy": "role",
+     "value": "combobox",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L6",
+     "kind": "locator",
+     "matchedSteps": [
+      9
+     ],
+     "name": "Confirmed",
+     "reason": "Step 9: same as a recorded locator.",
+     "steps": [
+      9
+     ],
+     "strategy": "role",
+     "value": "option",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L7",
+     "kind": "locator",
+     "matchedSteps": [
+      10,
+      11
+     ],
+     "name": "Contact Email",
+     "reason": "Steps 10, 11: same as a recorded locator.",
+     "steps": [
+      10,
+      11
+     ],
+     "strategy": "role",
+     "value": "textbox",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L8",
+     "kind": "locator",
+     "matchedSteps": [
+      14
+     ],
+     "name": "Save",
+     "reason": "Step 14: same as a recorded locator.",
+     "steps": [
+      14
+     ],
+     "strategy": "role",
+     "value": "button",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L9",
+     "kind": "locator",
+     "matchedSteps": [
+      15
+     ],
+     "reason": "Step 15: the recorded observation's selector.",
+     "steps": [
+      15
+     ],
+     "strategy": "css",
+     "value": "[role=\"progressbar\"]",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L10",
+     "kind": "locator",
+     "matchedSteps": [
+      17
+     ],
+     "reason": "Step 17: the recorded observation's selector.",
+     "steps": [
+      17
+     ],
+     "strategy": "css",
+     "value": "[role=\"status\"]",
+     "verdict": "grounded"
+    },
+    {
+     "citation": "ok",
+     "id": "L11",
+     "kind": "locator",
+     "matchedSteps": [
+      18
+     ],
+     "name": "Acme - 200 Widgets",
+     "reason": "Built from recorded parts: locator \"Acme - 200 Widgets\" (step 18).",
+     "steps": [
+      18
+     ],
+     "strategy": "role",
+     "value": "heading",
+     "verdict": "derived"
+    }
+   ],
+   "measured": true,
+   "total": 11,
+   "ungrounded": 0,
+   "urlsUngrounded": 0
+  },
+  "id": "auto-1798090190758",
+  "issues": [],
+  "language": "TypeScript",
+  "locatorReport": {
+   "accepted": 11,
+   "dropped": 0,
+   "generated": 11,
+   "malformed": 0,
+   "problems": [],
+   "recovered": 0
+  },
+  "locators": [
+   {
+    "framePath": [],
+    "id": "L1",
+    "intent": "Order Name field",
+    "name": "*Order Name",
+    "shadowPath": [],
+    "steps": [
+     2,
+     3
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "textbox"
+   },
+   {
+    "framePath": [],
+    "id": "L2",
+    "intent": "Customer Name search field",
+    "name": "Customer Name",
+    "shadowPath": [],
+    "steps": [
+     4,
+     6
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "combobox"
+   },
+   {
+    "framePath": [],
+    "id": "L3",
+    "intent": "Acme Corp in the customer list",
+    "name": "Acme Corp",
+    "shadowPath": [],
+    "steps": [
+     5
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "option"
+   },
+   {
+    "framePath": [],
+    "id": "L4",
+    "intent": "Delivery Date field",
+    "name": "*Delivery Date",
+    "shadowPath": [],
+    "steps": [
+     7
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "textbox"
+   },
+   {
+    "framePath": [],
+    "id": "L5",
+    "intent": "Stage list",
+    "name": "*Stage",
+    "shadowPath": [],
+    "steps": [
+     8
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "combobox"
+   },
+   {
+    "framePath": [],
+    "id": "L6",
+    "intent": "Confirmed in the stage list",
+    "name": "Confirmed",
+    "shadowPath": [],
+    "steps": [
+     9
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "option"
+   },
+   {
+    "framePath": [],
+    "id": "L7",
+    "intent": "Contact Email field",
+    "name": "Contact Email",
+    "shadowPath": [],
+    "steps": [
+     10,
+     11
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "textbox"
+   },
+   {
+    "framePath": [],
+    "id": "L8",
+    "intent": "Save button (the visible one)",
+    "name": "Save",
+    "shadowPath": [],
+    "steps": [
+     14
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "button"
+   },
+   {
+    "framePath": [],
+    "id": "L9",
+    "intent": "Spinner after Save",
+    "name": "",
+    "shadowPath": [],
+    "steps": [
+     15
+    ],
+    "strategy": "css",
+    "usedIn": [
+     "pages/OrdersNewPage.ts"
+    ],
+    "value": "[role=\"progressbar\"]"
+   },
+   {
+    "framePath": [],
+    "id": "L10",
+    "intent": "Message after Save",
+    "name": "",
+    "shadowPath": [],
+    "steps": [
+     17
+    ],
+    "strategy": "css",
+    "usedIn": [
+     "pages/OrderPage.ts"
+    ],
+    "value": "[role=\"status\"]"
+   },
+   {
+    "framePath": [],
+    "id": "L11",
+    "intent": "Heading of the order page",
+    "name": "Acme - 200 Widgets",
+    "shadowPath": [],
+    "steps": [
+     18
+    ],
+    "strategy": "role",
+    "usedIn": [
+     "pages/OrderPage.ts"
+    ],
+    "value": "heading"
+   }
+  ],
+  "loginStrategy": "session",
+  "maskMap": [
+   {
+    "placeholder": "<EMAIL_1>",
+    "value": "jane.doe@example.com"
+   }
+  ],
+  "missingCases": [],
+  "model": "",
+  "pages": [
+   {
+    "className": "OrdersNewPage",
+    "route": "/orders/new",
+    "steps": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10,
+     11,
+     12,
+     13,
+     14,
+     15
+    ]
+   },
+   {
+    "className": "OrderPage",
+    "route": "/orders/:id",
+    "steps": [
+     16,
+     17,
+     18
+    ]
+   }
+  ],
+  "priceVerified": true,
+  "recordingGaps": [],
+  "recordingId": "835d873b-38df-411b-9358-d43c610b49df",
+  "resultsId": "run-1798090190077",
+  "source": "pasted",
+  "structure": "pom",
+  "truncated": false,
+  "usage": {
+   "estimated": true,
+   "inputTokens": 4320,
+   "outputTokens": 2466,
+   "reasoningTokens": 0
+  },
+  "validity": {
+   "errors": [],
+   "raw": true,
+   "recovered": true
+  },
+  "warnings": [],
+  "answeredBy": "Claude Opus 5.6",
+  "sample": true
+ }
+}

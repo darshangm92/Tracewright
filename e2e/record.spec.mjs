@@ -115,10 +115,11 @@ test('REC-01 REC-02 REC-03 REC-04 SF-03 SF-04 SF-05 SEC-02 record a new-order fl
   const scopedNew = newQuote.target.candidates.find((c) => c.strategy === 'role' && c.scope);
   expect(scopedNew).toMatchObject({ role: 'button', name: 'New', exact: true, matchCount: 1, unscopedCount: 2, scope: { selector: 'article', name: 'Quotes' } });
   expect(newQuote.target.candidates[0].scope).toMatchObject({ selector: 'article', name: 'Quotes' });
-  expect(nameChanges[0].target.candidates[0]).toMatchObject({ strategy: 'role', role: 'textbox', name: 'Order Name', matchCount: 1 });
-  expect(nameChanges[0].target.candidates.some((c) => c.strategy === 'label' && c.value === 'Order Name')).toBe(true);
+  expect(nameChanges[0].target.candidates[0]).toMatchObject({ strategy: 'role', role: 'textbox', name: '*Order Name', matchCount: 1 }); // T35: as the page has it
+  expect(nameChanges[0].target).toMatchObject({ accessibleName: 'Order Name', label: 'Order Name' }); // for people
+  expect(nameChanges[0].target.candidates.some((c) => c.strategy === 'label' && c.value === '*Order Name')).toBe(true);
   const stage = ev.find((e) => e.type === 'click' && e.target.role === 'combobox');
-  expect(stage.target.candidates[0]).toMatchObject({ strategy: 'role', name: 'Stage' });
+  expect(stage.target.candidates[0]).toMatchObject({ strategy: 'role', name: '*Stage' });
   // REC-13 pickDate: the click inside the picker folds into one step with the final input value.
   const dateChange = ev.find((e) => e.type === 'pickDate' && e.target.label === 'Delivery Date');
   expect(dateChange.value).toBe('12/15/2026');

@@ -27,7 +27,7 @@ export function scoreBadge(review, c) {
 const costText = estimateCostText;
 
 /** T33 Decision 30 cannot be checked for a pasted answer: the tester knows which tool wrote it. */
-const PASTED_NOTE = 'These cases came from your own AI tool: choose a review model it did not use';
+const pastedNote = (r) => (r.sample ? `${r.answeredBy} wrote these sample cases` : 'These cases came from your own AI tool') + ': choose another model';
 
 /**
  * GEN-09 The review section.
@@ -44,14 +44,14 @@ export function reviewSection(o) {
     const options = [{ value: '', label: choices.length ? 'Choose a review model' : 'No independent model available' }, ...choices.map((m) => ({ value: m, label: modelLabel(m) }))];
     parts.push(message('error', reviewer.error),
       field('Review model', select(options, '', (v) => { if (v) saveSettings({ reviewModel: v }); }),
-        choices.length ? r.source === 'pasted' ? `${PASTED_NOTE}.` : `${modelLabel(r.model)} generated these cases and is not offered, nor is the same model through another provider or version (decision 65.3).` : 'Add or refresh models in Settings: only the model that generated these cases (or the same model through another provider) is available.'));
+        choices.length ? r.source === 'pasted' ? `${pastedNote(r)}.` : `${modelLabel(r.model)} generated these cases and is not offered, nor is the same model through another provider or version (decision 65.3).` : 'Add or refresh models in Settings: only the model that generated these cases (or the same model through another provider) is available.'));
   } else {
     let req = null;
     try { req = buildReviewRequest(state.settings, r, state.recording, reviewer.model); } catch { req = null; }
     parts.push(h('p', { id: 'reviewer-line' },
       // LLM-13: models are named as in the pickers (a Groq id is unchanged; others name their provider).
       'Reviewer: ', h('strong', { text: modelLabel(reviewer.model) }),
-      r.source === 'pasted' ? ` (${reviewer.auto ? 'automatic' : 'chosen in Settings'}). ${PASTED_NOTE}` : reviewer.auto ? ` (automatic: a different model from ${modelLabel(r.model)}, which generated these cases)` : ' (chosen in Settings)',
+      r.source === 'pasted' ? ` (${reviewer.auto ? 'automatic' : 'chosen in Settings'}). ${pastedNote(r)}` : reviewer.auto ? ` (automatic: a different model from ${modelLabel(r.model)}, which generated these cases)` : ' (chosen in Settings)',
       req ? `. Estimate: ~${req.estimate.inputTokens.toLocaleString()} in / ~${req.estimate.outputTokens.toLocaleString()} out tokens, ${costText(req.estimate)}.` : '.'));
     if (req && !req.withRecording) parts.push(h('p', { class: 'hint', text: 'The recording of this run is not open, so grounding is judged without its steps.' }));
     parts.push(h('div', { class: 'row' },

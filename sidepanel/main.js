@@ -5,6 +5,7 @@ import { tabIndicators, nextSteps, keyPill } from '../shared/workflow.js';
 import { checklistState } from '../shared/onboarding.js';
 import { h, setChildren } from './lib/ui.js';
 import { promptCopied } from './lib/manual.js';
+import { renderSampleBar } from './lib/sample.js';
 import { state, init, subscribe, siteInfo, savePanel, cancelJob, jobRunning, localReady, nav, sendMessage, anyKeySaved, keySig } from './lib/store.js';
 import * as recordTab from './tabs/record.js';
 import * as contextTab from './tabs/context.js';
@@ -46,6 +47,7 @@ function renderHeader() {
   } else {
     jobBar.hidden = true;
   }
+  renderSampleBar(); // T38
 }
 
 function tabButton(t) {

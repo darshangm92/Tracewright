@@ -15,8 +15,9 @@ export function promptCopied() {
   return Object.keys(state.manual || {}).length > 0;
 }
 
-/** T33 The model of a run, for display. A pasted answer came from a tool we do not know. */
+/** T33 The model of a run, for display. A pasted answer came from a tool we do not know; the sample's is known (T38). */
 export function runModelText(run) {
+  if (run && run.sample && run.answeredBy) return `${run.answeredBy} (sample)`;
   return run && run.source === 'pasted' ? 'your AI tool (pasted answer)' : (run && run.model) || '';
 }
 

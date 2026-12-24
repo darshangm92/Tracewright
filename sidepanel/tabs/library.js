@@ -4,6 +4,7 @@ import { RECORDING_IMPORT_MAX } from '../../shared/constants.js';
 import { masking } from '../../shared/dual.js';
 import { recordingToJson, recordingToMarkdown } from '../../shared/recording-io.js';
 import { exportFilename } from '../../shared/exporters/filenames.js';
+import { unsavedChanges } from '../../shared/workflow.js';
 import { pageName } from '../../shared/pom.js';
 import { h, setChildren, field, message, confirmDialog, announce, downloadText } from '../lib/ui.js';
 import { state, sendMessage } from '../lib/store.js';
@@ -65,10 +66,6 @@ export async function openDrawer() {
   if (s) s.focus();
 }
 
-function unsaved(r) {
-  return !!r && r.events.length > 0 && (!r.savedAt || (r.changedAt || 0) > r.savedAt);
-}
-
 function render() {
   if (!els.body) return;
   const r = state.recording;
@@ -101,7 +98,7 @@ function currentSection(r) {
     setNote(res.ok ? 'ok' : 'error', res.ok ? `Saved "${res.name}" to the library.` : res.error);
     await refresh();
   };
-  const status = r.active ? 'Recording. Stop to save.' : r.libraryId ? (unsaved(r) ? 'Unsaved changes since the last save.' : 'Saved in the library.') : 'Not saved yet.';
+  const status = r.active ? 'Recording. Stop to save.' : r.libraryId ? (unsavedChanges(r) ? 'Unsaved changes since the last save.' : 'Saved in the library.') : 'Not saved yet.';
   return h('div', { class: 'lib-current' },
     h('h3', { text: 'Current recording' }),
     h('p', { class: 'hint', role: 'status', text: status }),
@@ -195,7 +192,7 @@ function entryItem(e) {
 export async function openEntry(e) {
   const r = state.recording;
   if (r && r.active) { setNote('error', 'Stop recording first, then open a saved recording.'); key = ''; render(); return; }
-  if (unsaved(r)) {
+  if (unsavedChanges(r)) {
     const ok = await confirmDialog('Replace the current recording?', `The current recording (${r.events.length} steps) has unsaved changes. Opening "${e.name}" replaces it.`, 'Open');
     if (!ok) return;
   }
@@ -226,7 +223,7 @@ export async function importFile(file, returnFocus) {
   if (file.size > RECORDING_IMPORT_MAX) return fail('The file is larger than 10 MB.');
   const r = state.recording;
   if (r && r.active) return fail('Stop recording first, then import a recording.');
-  if (unsaved(r)) {
+  if (unsavedChanges(r)) {
     const ok = await confirmDialog('Replace the current recording?', `The current recording (${r.events.length} steps) has unsaved changes. Importing "${file.name}" opens it in its place.`, 'Import and open');
     if (!ok) { announce('Import cancelled. The current recording is unchanged.'); back(); return { ok: false, cancelled: true }; }
   }

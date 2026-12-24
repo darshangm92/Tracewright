@@ -1100,8 +1100,8 @@
     for (const [k, v] of Object.entries(desc.testAttributes || {})) if (!holds(v)) testAttributes[k] = v;
     const candidates = (desc.candidates || []).filter((c) => {
       if (c.strategy === 'text') return false; // the combobox's own text is its value
-      if (c.strategy === 'role' && c.name !== name) return false; // its name held the value
-      if (c.strategy === 'label' && c.value !== label) return false;
+      if (c.strategy === 'role' && L.stripRequired(c.name) !== name) return false; // its name held the value (T35: a marker is no value)
+      if (c.strategy === 'label' && L.stripRequired(c.value) !== label) return false;
       return ![c.value, c.name, c.css, c.scope && c.scope.name].some(holds);
     });
     return {
@@ -1858,7 +1858,7 @@
       if (isOwnHost(input) || !visible(input)) continue;
       const picklist = input.matches(PICKLIST) ? { ...picklistState(input), ...picklistLabel(input) } : null;
       // SEC-02 decision 124: a custom select's own text (the chosen value) is never part of a locator.
-      const accName = picklist && L.nameWithoutOwnText(input) !== L.accessibleName(input) ? '' : L.accessibleName(input);
+      const accName = picklist && L.nameWithoutOwnText(input) !== L.accessibleName(input) ? '' : L.exactName(input); // decision T35
       const role = L.roleOf(input);
       count.set(`${role}|${accName}`, (count.get(`${role}|${accName}`) || 0) + 1);
       if (fields.length >= 120) continue; // counted above, not listed

@@ -23,6 +23,7 @@ import { CLOUD_PROVIDERS, providerInfo, optionalProviderPermissions } from '../s
 import { checkHostAccess } from './model-call.js';
 import { authOutcome } from '../shared/key-state.js';
 import { ensureMilestones, markFromPanel } from './onboarding.js';
+import { openSample, removeSample } from './sample.js';
 
 registerRunner('generate', runGenerate);
 registerRunner('automate', runAutomate);
@@ -218,6 +219,10 @@ async function handle(msg, sender) {
     case 'onboarding:mark': return markFromPanel(msg);
 
     // Jobs.
+    // T36 the bundled sample journey.
+    case 'sample:open': return openSample();
+    case 'sample:remove': return removeSample();
+
     case 'job:cancel': return cancelJob();
 
     // SEC-05 / decision 163 test sites (the panel asked Chrome for the permission; it is checked here).

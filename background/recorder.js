@@ -631,8 +631,8 @@ export async function setRunningUser(user) {
   });
 }
 
-/** REC-08 / owner decision 21 Make a saved recording the current one. Not while recording. */
-export async function openRecording(saved) {
+/** REC-08 / owner decision 21 Make a saved recording the current one. Not while recording. `sample`: T36, not in the library. */
+export async function openRecording(saved, { sample = false } = {}) {
   const cur = await getRecording();
   if (cur && cur.active) return { ok: false, error: 'Stop recording first, then open a saved recording.' };
   const p = portableRecording(saved);
@@ -644,10 +644,11 @@ export async function openRecording(saved) {
     windowId: null,
     options: { maskAllTyped: false },
     assertMode: false,
-    libraryId: p.id,
+    libraryId: sample ? '' : p.id,
     savedAt: now,
     changedAt: now,
     undoLabel: '',
+    ...(sample ? { sample: true } : {}),
   };
   await serial(async () => {
     await setLocal(KEY, r);

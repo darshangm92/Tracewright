@@ -9,7 +9,7 @@ These rules also win over a team's reference script: a reference sets the flow, 
 1. **Role and accessible name, with `exact: true`.** The default wherever the element has a real accessible name.
    - `exact: true` is not optional. Without it, `'Edit'` also matches "Edit address", and `'Save'` also matches "Save and new".
    - Check the role: a number field is a `spinbutton`, not a `textbox`.
-   - The accessible name is what the browser computes, which can differ from the label a person reads. A required marker inside the label is part of the name (`*Order Name`) unless it is hidden from the accessibility tree. Read the name on the page (DevTools > Elements > Accessibility); do not assume either form. **Verify locators** compares this name.
+   - The accessible name is what the browser computes, which can differ from the label a person reads. A required marker inside the label is part of the name (`*Order Name`) unless it is hidden from the accessibility tree. Read the name on the page (DevTools > Elements > Accessibility); do not assume either form. The recorder saves this name in its role locators, while steps and test cases show the label without the marker. **Verify locators** compares this name.
    - `getByLabel` is different: it reads the label's whole text, a marker with `aria-hidden` included, and it also finds other elements with the same `aria-label`. For required fields and drop-downs use the role and the name.
 2. **A stable attribute the app itself sets**, when the role and name are missing or not unique:
    - a test attribute: `data-testid`, `data-test-id`, `data-test`, `data-cy`, `data-qa`;

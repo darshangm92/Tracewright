@@ -69,7 +69,7 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 
 .bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 13px; }
 .bar-job { background: var(--primary-soft); color: var(--text); border-bottom: 1px solid var(--border); }
-.bar-job #job-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.bar-job #job-text, .bar-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 .spinner {
   width: 14px; height: 14px; border-radius: 50%; border: 2px solid #c7d2fe; border-top-color: var(--primary);
@@ -340,6 +340,8 @@ html { scroll-padding-bottom: 64px; } /* UX-03: focus is never left under the st
 .onboarding { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; background: var(--surface); }
 .section + .onboarding, .onboarding + .section { border-top: 1px solid var(--border); }
 .onboarding .row.spread h2 { margin: 0; }
+.sample-offer { margin-top: 8px; }
+.sample-offer .hint { margin: 0 0 4px; }
 .onboarding ol { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
 .onboarding li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; align-items: start; }
 .onboarding .mark { width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; background: var(--bg); }

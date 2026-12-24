@@ -90,6 +90,33 @@ test('AUTO-08 decision 112 the verifier counts what Playwright counts: markers, 
   expect([r.A.status, r.A.seenAs, r.B.status, r.B.seenAs, r.C.seenAs]).toEqual(['none', ['*Order Name'], 'none', undefined, ['*Order Name']]);
 });
 
+test('REC-04 decision T35 the role and label locators the recorder saves find the element in Playwright, marker included', async ({ context, sw }) => {
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
+  const wrong = [];
+  let asked = 0;
+  for (const [name, [html]] of Object.entries(CASES)) {
+    await page.evaluate((h) => { document.body.innerHTML = h; }, html);
+    const saved = await sw.evaluate(async (id) => {
+      const [r] = await chrome.scripting.executeScript({ target: { tabId: id }, func: () => {
+        const { locators: L, siteConfig: cfg } = globalThis.TW;
+        const ctx = { cfg, unstable: L.compileUnstable(cfg.unstablePatterns) };
+        return [...document.querySelectorAll('input,button,select')].filter((e) => L.isVisible(e) && !e.closest('[aria-hidden=true]'))
+          .flatMap((e) => L.buildCandidates(e, ctx)).filter((c) => !c.scope && (c.strategy === 'role' || c.strategy === 'label'))
+          .map((c) => ({ strategy: c.strategy, value: c.value, name: c.name, count: c.matchCount }));
+      } });
+      return r.result;
+    }, tabId);
+    for (const c of saved) {
+      asked++;
+      const found = await ask(page, c);
+      if (found !== c.count) wrong.push(`${name}: ${c.strategy} "${c.name || c.value}" recorder ${c.count}, Playwright ${found}`);
+    }
+  }
+  expect(asked).toBeGreaterThan(40);
+  // getByLabel compares the parts of aria-labelledby one by one, the recorder joins them. The role locator ranks above it.
+  expect(wrong).toEqual(['aria-labelledby with two parts: label "Stage required" recorder 1, Playwright 0']);
+});
+
 test('AUTO-08 decision 112 the same names inside shadow roots and iframes, and only there', async ({ context, sw }) => {
   const { page, tabId } = await openFixture(context, sw, '/errors');
   await page.evaluate(SHADOW, STAR);

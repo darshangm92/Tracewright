@@ -33,6 +33,7 @@ function summaryOf(e) {
 /** Owner decision 31: save the current results as their run's entry; the oldest entries past 20 are deleted. */
 export async function syncFromResults(results) {
   if (!results || !results.id || !Array.isArray(results.testCases)) return;
+  if (results.sample) return; // T38: it would push out the user's oldest run
   await serial(async () => {
     const existing = await idbGet(STORES.runs, results.id);
     const entry = {

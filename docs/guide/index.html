@@ -105,6 +105,9 @@
       <p>On a first run the Record tab shows four steps: open the web app you want to test, record a
         short flow, choose how to generate, and generate test cases. Each step ticks itself and stays ticked. <strong>Dismiss</strong> hides the card;
         <strong>Settings › Help › Show getting started</strong> brings it back.</p>
+      <p><strong>Open the sample journey</strong> on the card shows a finished example without a key: a recording of the
+        demo app, 6 test cases and Playwright scripts. <strong>Remove sample</strong> in the bar at the top clears it. You
+        are asked before anything of yours is replaced for good.</p>
       <div class="note">Microsoft Edge, Brave and other Chromium browsers work the same way: use <code>edge://extensions</code> or <code>brave://extensions</code>.</div>
       <h3>Updating</h3>
       <p>Replace the folder with the new version (or run <code>git pull</code>), then click the reload icon on the
@@ -131,7 +134,7 @@
         <li><strong>Ready line</strong>: "Ready to record · Test site ·" and the host. The first time you open a site, a card asks you to confirm that it is a test environment and to <strong>allow</strong> it. Each site is allowed on its own; pages on this computer (localhost) need nothing.</li>
         <li><strong>Start recording</strong>, work through the flow, then <strong>Stop recording</strong>. A red REC badge shows on the page while you record.</li>
         <li><strong>Recording options</strong>: mask all typed values, screenshots after each step, capture console and network errors. The chips show the current values.</li>
-        <li><strong>Steps</strong>: each step with the element's on-screen name and its best locator, for example <code>role=textbox[name="Order Name", exact]</code>. Password and sensitive fields are recorded as <code>&lt;MASKED&gt;</code>.</li>
+        <li><strong>Steps</strong>: each step with the element's on-screen name and its best locator, for example <code>role=textbox[name="*Order Name", exact]</code> (a required marker belongs to the name). Password and sensitive fields are recorded as <code>&lt;MASKED&gt;</code>.</li>
       </ol>
       <div class="example"><div class="label">Example used in this guide</div><div class="body">
         On the <strong>New Order</strong> form: enter "Acme - 200 Widgets", pick the customer "Acme Corp", pick
@@ -424,8 +427,8 @@
 <section class="page">
   <div class="sec"><div class="num">11</div><h2>Verify locators and Fix with AI</h2></div>
   <div class="cols c2">
-    <figure><div class="shot crop" style="height:116mm"><img src="img/automation-verify.png" alt="" style="margin-top:-4mm"></div><figcaption>Verify locators: 2 of 4 pass; L1 and L4 need a fix</figcaption></figure>
-    <figure><div class="shot crop" style="height:116mm"><img src="img/automation-fix.png" alt="" style="margin-top:-26mm"></div><figcaption>Fix with AI: the proposed locator and code change</figcaption></figure>
+    <figure><div class="shot crop" style="height:114mm"><img src="img/automation-verify.png" alt="" style="margin-top:-4mm"></div><figcaption>Verify locators: 2 of 4 pass; L1 and L4 need a fix</figcaption></figure>
+    <figure><div class="shot crop" style="height:114mm"><img src="img/automation-fix.png" alt="" style="margin-top:-26mm"></div><figcaption>Fix with AI: the proposed locator and code change</figcaption></figure>
   </div>
   <div class="cols c2" style="margin-top:5mm">
     <div>
@@ -439,7 +442,7 @@
       <p><strong>Highlight</strong> outlines and numbers the matches on the page (dashed: hidden);
         <strong>Clear highlights</strong> removes them.</p>
       <div class="example"><div class="label">Example</div><div class="body">
-        L2 and L3 pass. L1 has <strong>no match</strong>: the field is required, so its exact name on the page is
+        L2 and L3 pass. L1 has <strong>no match</strong>: the model wrote the label, but the field is required, so its exact name on the page is
         "*Order Name", as the result says; use that name in the code. L4 <code>css [data-testid="save-opp"]</code> has <strong>no match</strong>: the button's real
         test id is <code>save-order</code>.
       </div></div>

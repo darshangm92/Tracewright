@@ -11,6 +11,7 @@
     "fixtures": "node tools/fixture-server.mjs",
     "e2e": "playwright test --config e2e/playwright.config.mjs",
     "icons": "node tools/make-icons.mjs",
+    "sample:build": "playwright test --config tools/sample/playwright.config.mjs",
     "guide:shots": "playwright test --config tools/guide/playwright.config.mjs",
     "guide:pdf": "node tools/guide/build-pdf.mjs",
     "eval": "node tools/eval/run.mjs",

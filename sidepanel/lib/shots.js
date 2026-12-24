@@ -7,8 +7,12 @@ import { SKIP_TEXT } from '../../shared/screenshots.js';
 /** @type {Map<string, any>} event id -> metadata (status ok or skipped) */
 let index = new Map();
 const urls = new Map();
+const listeners = new Set();
 
-/** Reload the metadata for these event ids. Returns true when anything changed. */
+/** T39 Called after the index changed, whoever refreshed it: the Record tab and the bug report share it. */
+export function onShots(fn) { listeners.add(fn); }
+
+/** Reload the metadata for these event ids and tell every place that shows screenshots when anything changed. */
 export async function refreshShots(eventIds) {
   let metas = [];
   try { metas = await idbGetAll(STORES.shotMeta); } catch { metas = []; }
@@ -21,7 +25,7 @@ export async function refreshShots(eventIds) {
     if (!m || m.status !== 'ok' || m.capturedAt !== u.capturedAt) { URL.revokeObjectURL(u.url); urls.delete(id); }
   }
   index = next;
-  return before !== after;
+  if (before !== after) for (const fn of listeners) fn();
 }
 
 /** Metadata for one step, or null. */

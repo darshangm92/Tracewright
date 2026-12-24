@@ -3,6 +3,7 @@
 import { checklistState, showChecklist } from '../../shared/onboarding.js';
 import { h, announce } from './ui.js';
 import { promptCopied } from './manual.js';
+import { sampleButton, sampleOpen } from './sample.js';
 import { state, siteInfo, saveSettings, localReady, nav, anyKeySaved } from './store.js';
 
 /** UX-02 The checklist for the current state. */
@@ -18,7 +19,7 @@ export function cardVisible() {
 /** A value that changes whenever the card would look different (for the Record tab's render keys). */
 export function cardKey() {
   const c = currentChecklist();
-  return JSON.stringify([cardVisible(), c.steps.map((s) => s.done)]);
+  return JSON.stringify([cardVisible(), sampleOpen(), c.steps.map((s) => s.done)]);
 }
 
 /**
@@ -52,6 +53,10 @@ export function onboardingCard(hooks) {
       h('h2', { id: 'getting-started-title', tabindex: '-1', text: 'Get started' }),
       h('span', { class: 'hint', text: `${c.doneCount} of ${c.steps.length} done` }),
       h('button', { type: 'button', class: 'btn btn-small', text: 'Dismiss', 'aria-label': 'Dismiss getting started', on: { click: dismiss } })),
+    // T36 what the steps lead to, before doing any of them.
+    sampleOpen() ? null : h('div', { class: 'sample-offer' },
+      h('p', { class: 'hint', text: 'Want to see the result first? Open a finished example: a recording, its test cases and its scripts. No key needed.' }),
+      sampleButton()),
     h('ol', {}, c.steps.map((s, i) => h('li', { class: s.done ? 'done' : '' },
       h('span', { class: 'mark', 'aria-hidden': 'true', text: s.done ? '✓' : String(i + 1) }),
       h('div', {},
