@@ -1,6 +1,6 @@
 // SF-09 Prompt packs: six for general web applications (decision 163, item 6). Each fragment is at most 1,500 characters (PROMPT_PACK_MAX).
 // Owner decision 12: every pack follows one structure: Focus on, Verify, "Expected results must include", then the
-// evidence clause. TOOL-04: packs are edited and added in Tools. Owner decision 26: the evidence clause is not part of
+// evidence clause. TOOL-04: packs are edited and added under Settings > Tools. Owner decision 26: the evidence clause is not part of
 // the editable text; it is appended to every pack (built-in, edited or custom) here, and counts toward the limit.
 import { PROMPT_PACK_MAX } from '../../../shared/constants.js';
 

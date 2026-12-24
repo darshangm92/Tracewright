@@ -172,8 +172,9 @@ test.describe('with access to all sites', () => {
     await page.waitForTimeout(900);
     await stopRecording(panel, sw);
 
-    await panel.getByRole('tab', { name: 'Tools' }).click();
+    await panel.getByRole('tab', { name: 'Settings' }).click();
     const tool = panel.locator('#tool-bug');
+    await tool.locator('> summary').click();
     await expect(tool.getByRole('heading', { name: 'Bug report' })).toBeVisible();
     await expect(tool.getByRole('group', { name: /Errors in these steps/ })).toBeVisible();
     await expect(tool.getByRole('group', { name: /Screenshots in these steps \(2\)/ })).toBeVisible({ timeout: 5000 });
@@ -255,8 +256,9 @@ test('TOOL-03 decision 42 comparison: an independent judge or stop and ask; meas
   await sw.evaluate(async (s) => chrome.storage.local.set({ recording: s.recording, settings: { generation: { previewSeen: true, maxCases: 5 } } }), seed);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await connectMock(panel, sw);
-  await panel.getByRole('tab', { name: 'Tools' }).click();
+  await panel.getByRole('tab', { name: 'Settings' }).click();
   const tool = panel.locator('#tool-compare');
+  await tool.locator('> summary').click();
   // All three configured models compared: no independent judge, so the panel stops and asks.
   await tool.getByLabel(/^openai\/gpt-oss-120b/).check();
   await tool.getByLabel(/^openai\/gpt-oss-20b/).check();

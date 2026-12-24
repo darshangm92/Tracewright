@@ -1,4 +1,4 @@
-// TOOL-03 model comparison on the Tools tab. Owner decision 42: one independent judge (never a compared model), shown
+// TOOL-03 model comparison under Settings > Tools. Owner decision 42: one independent judge (never a compared model), shown
 // with its pricing status and the estimated total before starting; code computes the objective measures; the judge
 // scores quality only. If no independent model is configured, the panel stops and asks. A suite can be opened as the
 // current results (it then enters the run history).
@@ -47,7 +47,7 @@ function render() {
   const k = JSON.stringify([r && r.id, r && r.changedAt, [...picked], review, models, state.comparison && state.comparison.id, job && job.kind === 'compare' && [job.status, job.progress, job.error], jobRunning(), msg, state.settings.tools, state.settings.pricing, state.settings.generation, keySig()]);
   if (k === key) return;
   key = k;
-  const parts = [h('h2', { text: 'Model comparison' }),
+  const parts = [
     h('p', { class: 'hint', text: `Runs the same generation with ${COMPARE_MODELS_MIN} or ${COMPARE_MODELS_MAX} models, one after another, then compares them. The tool measures schema validity, values not found in the recording, coverage and vague phrases; an independent judge model scores quality with the same rubric for every suite, without knowing which model wrote it.` })];
   if (!r || !r.events || !r.events.length) {
     parts.push(emptyState('Record a flow first', 'The comparison generates test cases from the current recording.'));

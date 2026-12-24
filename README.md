@@ -124,7 +124,7 @@ No build step is needed. `npm install` is only for the developer tests.
    it; when there is one safe way to read it, a recovered copy is offered beside it, named as one no parser has checked.
 7. **Budget (Settings):** a per-run and a monthly cap in USD, and whether going over asks you or blocks the run. They
    cover every model call.
-8. **Tools:** **Bug report** turns a range of steps, its errors and screenshots, and your description into a report; the
+8. **Tools (at the top of the Settings tab; click one to open it):** **Bug report** turns a range of steps, its errors and screenshots, and your description into a report; the
    steps and evidence come from the recording, the model drafts the title, expected and actual results and severity,
    and you review it before downloading `.md`, `.txt` and the screenshots. **Model comparison** runs the same generation with 2 or 3 models and scores them with
    an independent judge.
@@ -283,12 +283,12 @@ failed network requests are steps of the recording, so Generate sends them with 
 "Errors from the session" section of the preview can remove them). A console message is cut to 300 characters; a
 network error is sent as its method, URL without the query string, and status or error name.
 
-**Draft bug report** (Tools tab) sends the steps you picked, word for word as the step list shows them, the errors and
+**Draft bug report** (Settings > Tools) sends the steps you picked, word for word as the step list shows them, the errors and
 observations in that range, your description of what went wrong (masked), the page context and the user role,
 and the file names of the screenshots you attached, never the images. The model returns only the title, the expected
 and actual results and the severity; the environment, steps and evidence in the report come from the recording.
 
-**Compare models** (Tools tab) sends the Generate request once to each compared model, then each suite (masked, without
+**Compare models** (Settings > Tools) sends the Generate request once to each compared model, then each suite (masked, without
 the name of the model that wrote it) to the judge model with the same request as Review suite.
 
 **Masking before anything leaves the browser:**

@@ -1,5 +1,5 @@
 // TOOL-02 Bug report request: the code-owned facts, masked (SEC-02), the messages and the estimate. Pure: shared by the
-// job and the Tools tab (the estimate before Generate, decision 37).
+// job and the panel's bug report tool (the estimate before Generate, decision 37).
 import { masking } from '../shared/dual.js';
 import { withoutFakePaths } from '../shared/fake-path.js';
 import { recordIdEvidence } from '../shared/record-ids.js';

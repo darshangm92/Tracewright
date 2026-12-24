@@ -224,9 +224,10 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
       if (await fix.getByRole('button', { name: 'Accept' }).isEnabled()) await fix.getByRole('button', { name: 'Accept' }).click();
     }
 
-    // 8. Tools: bug report and model comparison.
-    await tab('Tools').click();
+    // 8. Settings > Tools: bug report and model comparison.
+    await tab('Settings').click();
     const bug = panel.locator('#tool-bug');
+    await bug.locator('> summary').click();
     await bug.getByLabel('What went wrong').fill('Saving without a name shows "We hit a snag" at the top; I expected only the field error.');
     await bug.getByRole('button', { name: 'Draft bug report' }).click();
     await waitForStorage(sw, 'bugReport', (b) => b && b.draft, 30_000);
@@ -234,6 +235,7 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await scrollTo(bug);
     await shot(panel, 'tools-bug');
     const cmp = panel.locator('#tool-compare');
+    await cmp.locator('> summary').click();
     await scrollTo(cmp);
     await cmp.getByLabel(/^openai\/gpt-oss-120b/).check();
     await cmp.getByLabel(/^openai\/gpt-oss-20b/).check();

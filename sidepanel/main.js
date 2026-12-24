@@ -10,10 +10,9 @@ import * as contextTab from './tabs/context.js';
 import * as generateTab from './tabs/generate.js';
 import * as resultsTab from './tabs/results.js';
 import * as automationTab from './tabs/automation.js';
-import * as toolsTab from './tabs/tools.js';
 import * as settingsTab from './tabs/settings.js';
 
-const TABS = [recordTab, contextTab, generateTab, resultsTab, automationTab, toolsTab, settingsTab];
+const TABS = [recordTab, contextTab, generateTab, resultsTab, automationTab, settingsTab]; // T26
 const mounted = new Map();
 let current = 'record';
 
@@ -74,6 +73,7 @@ function goTo(id, anchor) {
 }
 
 function select(id, focus) {
+  if (id === 'tools') id = 'settings'; // T27 the tab a panel from before step 4 was last on
   if (!TABS.some((t) => t.id === id)) id = 'record';
   current = id;
   for (const t of TABS) {
@@ -94,6 +94,7 @@ function select(id, focus) {
     if (on) renderNext(t.id);
   }
   if (focus) tabButton(TABS.find((t) => t.id === id)).focus();
+  tabButton(TABS.find((t) => t.id === id)).scrollIntoView({ block: 'nearest', inline: 'nearest' }); // T28
   savePanel({ tab: id });
 }
 

@@ -33,7 +33,7 @@
   <div class="sec"><div class="num">1</div><h2>How it works at a glance</h2></div>
   <p>The app lives in Chrome's side panel, next to the page you are testing. You work left to right through the
     tabs; a <strong>Next step</strong> bar at the bottom of each tab moves you on. <strong>Settings</strong> is a
-    one-time setup, and <strong>Tools</strong> holds the extras.</p>
+    one-time setup; the extra <strong>Tools</strong> are at the top of it.</p>
   <div class="flow">
     <div class="card"><span class="tag rec">Record</span><h4>Capture the flow</h4><p>Click through the journey. Steps, checks, messages and errors are recorded; secrets are masked.</p></div>
     <div class="arrow">→</div>
@@ -47,7 +47,7 @@
   </div>
   <p class="small"><span class="tag set">Settings</span> add an API key for Groq (free tier), Anthropic (Claude), OpenAI,
     Google Gemini or OpenRouter, or turn on a local Ollama model. Budget caps, masking, your test sites and export
-    profiles live here too. <strong>Tools</strong>: bug report and model comparison. Recording works without any key.</p>
+    profiles live here too. At the top, <strong>Tools</strong>: bug report, model comparison and prompt packs. Recording works without any key.</p>
 
   <h3>Where things live in the project</h3>
   <table class="files compact">
@@ -127,7 +127,7 @@
       <h3 style="margin-top:0">What you see</h3>
       <ol class="steps">
         <li><strong>Header</strong>: the site badge (Test site, Local page, or Not allowed yet) and the key pill. Click the pill to open the API keys.</li>
-        <li><strong>Tabs</strong>: Record, Context, Generate, Results, Automation, Tools, Settings. Each shows where you are: steps recorded, a check on Context once a story is added, cases on Results, a dot on Automation once scripts exist.</li>
+        <li><strong>Tabs</strong>: Record, Context, Generate, Results, Automation, Settings. Each shows where you are: steps recorded, a check on Context once a story is added, cases on Results, a dot on Automation once scripts exist.</li>
         <li><strong>Ready line</strong>: "Ready to record · Test site ·" and the host. The first time you open a site, a card asks you to confirm that it is a test environment and to <strong>allow</strong> it. Each site is allowed on its own; pages on this computer (localhost) need nothing.</li>
         <li><strong>Start recording</strong>, work through the flow, then <strong>Stop recording</strong>. A red REC badge shows on the page while you record.</li>
         <li><strong>Recording options</strong>: mask all typed values, screenshots after each step, capture console and network errors. The chips show the current values.</li>
@@ -222,7 +222,7 @@
         <li><strong>User story and acceptance criteria</strong>: lines starting with "AC", "Given" or a number become criteria (AC-1, AC-2…). Results then shows which cases cover each one.</li>
         <li><strong>User role</strong>: who ran the flow, for example "Sales employee". Used as the user of each case and for Permissions coverage. Name the role, not the person.</li>
         <li><strong>Page snapshot</strong>: the fields with their limits (minimum, maximum, length, choices), the marked values, buttons and links Tracewright read on the last pages.</li>
-        <li><strong>Prompt packs</strong>: focus areas for the flow: Forms and validation; Search, filters and tables; Cart and checkout; Login and sessions; File uploads; Roles and permissions. You can edit them or add your own in Tools.</li>
+        <li><strong>Prompt packs</strong>: focus areas for the flow: Forms and validation; Search, filters and tables; Cart and checkout; Login and sessions; File uploads; Roles and permissions. You can edit them or add your own in <strong>Settings › Tools</strong>.</li>
       </ol>
       <div class="example"><div class="label">Example: story and criteria</div><div class="body" style="font-size:8.8pt">
         As a sales employee, I want to create an order from the New Order form so that the warehouse can plan it.<br>
@@ -459,7 +459,7 @@
 
 <!-- ============================================================ 12 tools -->
 <section class="page">
-  <div class="sec"><div class="num">12</div><h2>The Tools tab</h2></div>
+  <div class="sec"><div class="num">12</div><h2>Settings &rsaquo; Tools</h2></div>
   <div class="cols c2">
     <figure><div class="shot crop" style="height:112mm"><img src="img/tools-bug.png" alt=""></div><figcaption>Bug report from recorded steps</figcaption></figure>
     <figure><div class="shot crop" style="height:112mm"><img src="img/tools-compare.png" alt=""></div><figcaption>Model comparison with an independent judge</figcaption></figure>

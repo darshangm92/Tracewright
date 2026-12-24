@@ -1,4 +1,4 @@
-// Settings tab (section 5.2): API keys per cloud provider (SEC-01, LLM-13), models (LLM-02, LLM-11), GEN-11 budget, advanced limits and pricing
+// Settings tab (section 5.2): the Tools group (T26, T27), then API keys per cloud provider (SEC-01, LLM-13), models (LLM-02, LLM-11), GEN-11 budget, advanced limits and pricing
 // (LLM-03, 05, 06, 08, 09, GEN-06 batch size, GEN-09 review model),
 // test sites (SEC-05, decision 163), masking (SEC-02), unstable patterns (REC-04),
 // page selector config (rule 0.1 #4), developer base URL (LLM-12), clear all data; LLM-10 local model (Ollama,
@@ -15,6 +15,7 @@ import { h, setChildren, field, checkbox, select, message, debounce, confirmDial
 import { state, saveSettings, savePanel, sendMessage, refreshKeyStatus, allowSite, modelIds, keyBlock, savedOptionLabel, unavailableReason, nav } from '../lib/store.js';
 import { PROVIDERS, CLOUD_PROVIDERS, firstModelFor, hostPermissionFor } from '../../shared/providers.js';
 import { checkLocalUrl, ollamaOriginsSetting, isLocalModel, modelLabel, toLocalModelId, DEFAULT_LOCAL_URL } from '../../shared/local-model.js';
+import * as tools from './tools.js';
 
 export const id = 'settings';
 export const label = 'Settings';
@@ -22,6 +23,7 @@ export const label = 'Settings';
 const els = {};
 
 export function mount(container) {
+  els.tools = h('div', { class: 'section', id: 'tools' });
   els.key = h('div', { class: 'section', id: 'api-keys' });
   els.models = h('div', { class: 'section' });
   els.local = h('div', { class: 'section', id: 'local-model' });
@@ -36,7 +38,8 @@ export function mount(container) {
   els.danger = h('div', { class: 'section' });
   els.help = h('div', { class: 'section', id: 'help' });
   els.profiles = h('div', { class: 'section', id: 'export-profiles' });
-  setChildren(container, els.key, els.models, els.local, els.usage, els.budget, els.advanced, els.sites, els.masking, els.unstable, els.sfcfg, els.profiles, els.dev, els.help, els.danger);
+  setChildren(container, els.tools, els.key, els.models, els.local, els.usage, els.budget, els.advanced, els.sites, els.masking, els.unstable, els.sfcfg, els.profiles, els.dev, els.help, els.danger);
+  tools.mount(els.tools);
   renderKey();
   renderModels();
   renderLocal();
@@ -69,6 +72,7 @@ function renderHelp() {
 }
 
 export function update(changed) {
+  tools.update(changed);
   if (changed.has('settings')) renderSites();
   // SEC-01 the key section depends on the key state (saved, encrypted, locked).
   if ((changed.has('keyStatus') || changed.has('settings')) && keyViewSig() !== lastKeyView) renderKey();

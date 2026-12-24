@@ -1,4 +1,4 @@
-// TOOL-02 bug report generator on the Tools tab, with EXP-08 exports. Owner decision 41: the facts come from code; the
+// TOOL-02 bug report generator under Settings > Tools, with EXP-08 exports. Owner decision 41: the facts come from code; the
 // model drafts the title, expected, actual and severity; the tester reviews (and may edit) before any export. Owner
 // decision 39: screenshots are local evidence only; their files download separately under a masking warning.
 import { STORAGE_KEYS } from '../../../shared/constants.js';
@@ -15,8 +15,8 @@ import { refreshShots, shotMeta, shotUrl, shotBlob } from '../../lib/shots.js';
 
 let root = null;
 let key = '';
-/** Panel-only choices: the step range, unticked errors and screenshots (ticked by default), the description. */
-const sel = { from: 1, to: 0, offErrors: new Set(), offShots: new Set(), description: '', recordingId: '' };
+/** Panel-only choices: the step range (`toLast`: it ends at the last step, also while recording goes on), unticked errors and screenshots (ticked by default), the description. */
+const sel = { from: 1, to: 0, toLast: true, offErrors: new Set(), offShots: new Set(), description: '', recordingId: '' };
 let msg = null;
 
 export function mount(container) {
@@ -60,13 +60,15 @@ function render() {
   if (!root) return;
   const r = state.recording;
   const ev = events();
-  if (r && r.id !== sel.recordingId) { sel.recordingId = r.id; sel.from = 1; sel.to = ev.length; sel.offErrors.clear(); sel.offShots.clear(); }
-  if (sel.to > ev.length || sel.to < 1) sel.to = ev.length;
+  if (r && r.id !== sel.recordingId) { sel.recordingId = r.id; sel.from = 1; sel.toLast = true; sel.offErrors.clear(); sel.offShots.clear(); }
+  if (sel.to > ev.length || sel.to < 1) sel.toLast = true;
+  if (sel.toLast) sel.to = ev.length;
+  if (sel.from > ev.length) sel.from = 1;
   const job = state.job;
   const k = JSON.stringify([r && r.id, ev.length, r && r.changedAt, sel.from, sel.to, [...sel.offErrors], [...sel.offShots], state.bugReport && [state.bugReport.id, state.bugReport.reviewed, state.bugReport.edited], job && job.kind === 'bugReport' && [job.status, job.progress, job.error], jobRunning(), msg, state.settings.results, state.settings.model, keySig()]);
   if (k === key) return;
   key = k;
-  const parts = [h('h2', { text: 'Bug report' })];
+  const parts = [];
   if (!ev.length) {
     parts.push(emptyState('Record a flow first', 'Record the steps that lead to the problem, then pick them here.'));
     setChildren(root, parts);
@@ -81,7 +83,7 @@ function render() {
   parts.push(h('p', { class: 'hint', text: 'Pick the steps that reproduce the problem and say what went wrong. Steps, environment and evidence come from the recording; the model drafts the title, expected and actual results, and severity. You review it before exporting.' }),
     h('div', { class: 'grid-2' },
       pick('From step', sel.from, (v) => { sel.from = v; if (sel.to < v) sel.to = v; }),
-      pick('To step', sel.to, (v) => { sel.to = v; if (sel.from > v) sel.from = v; })));
+      pick('To step', sel.to, (v) => { sel.to = v; sel.toLast = v === ev.length; if (sel.from > v) sel.from = v; })));
   const range = ev.slice(sel.from - 1, sel.to);
   const errs = range.filter((e) => e.type === 'consoleError' || e.type === 'netError');
   if (errs.length) {

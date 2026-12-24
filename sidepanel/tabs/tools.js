@@ -1,4 +1,4 @@
-// Tools tab (section 5.2): TOOL-02 bug report and TOOL-03 model comparison (each in
+// The Tools group at the top of the Settings tab (T26, T27; it was a tab of its own): TOOL-02 bug report and TOOL-03 model comparison (each in
 // `sidepanel/tabs/tools/`), and the TOOL-04 prompt pack editor: edit, reset to default, add custom packs, import and
 // export as `.md`. Owner decision 26: the evidence clause is shown read-only under every pack and is never part of the
 // edited text.
@@ -8,23 +8,35 @@ import {
 } from '../../background/prompts/packs/index.js';
 import { exportFilename } from '../../shared/exporters/filenames.js';
 import { h, setChildren, field, message, announce, confirmDialog, downloadText } from '../lib/ui.js';
-import { state, saveSettings } from '../lib/store.js';
+import { state, saveSettings, savePanel } from '../lib/store.js';
 import * as bugTool from './tools/bugreport.js';
 import * as compareTool from './tools/compare.js';
-
-export const id = 'tools';
-export const label = 'Tools';
 
 const els = {};
 let key = '';
 let note = { kind: '', text: '' };
 const openPacks = new Set();
 
+/** T27 One tool: closed until it is opened; the panel remembers which ones are open. */
+function disclosure(toolId, title, what, body) {
+  const d = h('details', { class: 'tool', id: toolId, open: !!(state.panel.openTools || {})[toolId] },
+    h('summary', {}, h('h3', { text: title }), h('span', { class: 'hint', text: what })), body);
+  d.addEventListener('toggle', () => {
+    const open = state.panel.openTools || {};
+    if (!!open[toolId] !== d.open) savePanel({ openTools: { ...open, [toolId]: d.open } });
+  });
+  return d;
+}
+
 export function mount(container) {
-  els.bug = h('div', { class: 'section tool', id: 'tool-bug' });
-  els.compare = h('div', { class: 'section tool', id: 'tool-compare' });
-  els.root = h('div', { id: 'tool-packs' });
-  setChildren(container, els.bug, els.compare, els.root);
+  els.bug = h('div');
+  els.compare = h('div');
+  els.root = h('div');
+  setChildren(container,
+    h('h2', { text: 'Tools' }),
+    disclosure('tool-bug', 'Bug report', 'from recorded steps', els.bug),
+    disclosure('tool-compare', 'Model comparison', 'same request, 2 or 3 models', els.compare),
+    disclosure('tool-packs', 'Prompt packs', 'edit, add, import, export', els.root));
   bugTool.mount(els.bug);
   compareTool.mount(els.compare);
   render();
@@ -56,7 +68,6 @@ function render() {
   const packs = effectivePacks(ps.overrides, ps.custom);
   setChildren(els.root,
     h('div', { class: 'section' },
-      h('h2', { text: 'Prompt packs' }),
       h('p', { class: 'hint', text: `Edit the focus areas of each pack, or add your own. Every pack ends with the evidence clause below; it is added automatically and cannot be removed. A pack holds at most 1,500 characters with the clause (${PACK_BODY_MAX} for your text).` }),
       h('blockquote', { class: 'clause', id: 'evidence-clause' }, PACK_EVIDENCE_CLAUSE),
       note.text ? message(note.kind || 'info', note.text) : null,
@@ -125,7 +136,7 @@ function addSection(ps) {
     setNote('ok', `Added "${pack.name}". Select it on the Context tab.`);
   };
   return h('div', { class: 'section' },
-    h('h2', { text: 'Add a custom pack' }),
+    h('h3', { text: 'Add a custom pack' }),
     field('Pack name', name),
     field('Focus areas', body, 'The evidence clause is added automatically.'),
     h('button', { type: 'button', class: 'btn', text: 'Add pack', on: { click: add } }));

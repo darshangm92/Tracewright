@@ -89,6 +89,10 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 }
 .tab[aria-selected="true"] { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
 .tab:hover { color: var(--text); }
+/* T28: Settings stays in view at the right edge while the flow tabs scroll; a narrow panel sets the tabs closer together. */
+.tabs { scroll-padding: 0 76px 0 8px; }
+.tab { flex: none; }
+#tab-settings { position: sticky; right: -8px; margin-left: auto; background: var(--surface); }
 .tab .count { font-size: 11px; background: var(--surface-2); border-radius: 999px; padding: 0 6px; margin-left: 4px; color: var(--text); }
 
 main { padding: 12px; }
@@ -245,6 +249,11 @@ textarea.reference { font-family: var(--mono); font-size: 12px; min-height: 140p
 .rtm-cell { text-align: center; font-weight: 700; }
 .rtm-missing { color: var(--danger, #b42318); font-weight: 700; }
 .rtm-ok { color: var(--success); }
+/* T27 the Tools group on the Settings tab */
+.tool { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; margin-bottom: 6px; }
+.tool > summary { cursor: pointer; }
+.tool > summary h3 { display: inline; margin: 0 6px 0 0; }
+.tool[open] > summary { margin-bottom: 8px; }
 /* TOOL-04 pack editor */
 .clause { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--primary-soft); background: var(--surface); font-size: 13px; }
 .pack { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; margin-bottom: 6px; }
@@ -316,6 +325,12 @@ html { scroll-padding-bottom: 64px; } /* UX-03: focus is never left under the st
 /* UX-03 tab indicators: the dot and the check carry text in the accessible name, never only colour. */
 .tab .count.count-dot { background: transparent; color: var(--muted); padding: 0 2px; }
 .tab .count.count-done { background: var(--success-soft); color: #054f31; }
+@media (max-width: 519px) {
+  .tabs { gap: 0; padding: 0 4px; scroll-padding: 0 60px 0 4px; }
+  .tab { font-size: 12px; padding: 8px 4px; }
+  .tab .count { font-size: 10px; padding: 0 4px; margin-left: 3px; }
+  #tab-settings { right: -4px; }
+}
 .next-step {
   position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   margin: 12px -12px 0; padding: 10px 12px; background: var(--bg); border-top: 1px solid var(--border);

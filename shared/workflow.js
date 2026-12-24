@@ -6,7 +6,7 @@ import { CLOUD_PROVIDERS, PROVIDERS, providerShort } from './providers.js';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
- * UX-03 / owner decision 61 The small count or state on each flow tab, with its accessible name. Generate, Tools and
+ * UX-03 / owner decision 61 The small count or state on each flow tab, with its accessible name. Generate and
  * Settings show nothing. `text` is what the tab shows ('' shows nothing), `label` the tab's full accessible name.
  * - Record: the number of recorded steps ("Steps (n)").
  * - Context: ✓ when a user story exists, otherwise a dot. A prompt pack alone never marks it complete.
@@ -26,7 +26,6 @@ export function tabIndicators(s) {
     generate: { text: '', label: 'Generate' },
     results: cases ? { text: String(cases), label: `Results, ${plural(cases, 'case', 'cases')}` } : { text: '', label: 'Results, no cases yet' },
     automation: files ? { text: String(files), label: `Automation, ${plural(files, 'script file', 'script files')}` } : { text: '•', label: 'Automation, no scripts yet' },
-    tools: { text: '', label: 'Tools' },
     settings: { text: '', label: 'Settings' },
   };
 }

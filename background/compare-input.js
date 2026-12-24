@@ -1,5 +1,5 @@
 // TOOL-03 Model comparison request: one generation request per compared model and the judge's estimate, summed into
-// one estimate (owner decision 34: the whole comparison is one run). Pure: shared by the job and the Tools tab.
+// one estimate (owner decision 34: the whole comparison is one run). Pure: shared by the job and the panel's comparison tool.
 import { REVIEW_TOKENS_BASE, REVIEW_TOKENS_PER_CASE } from '../shared/constants.js';
 import { buildGenerationRequest } from './generate-input.js';
 import { costUsd, priceFor } from './llm/usage.js';

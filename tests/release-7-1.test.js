@@ -90,7 +90,9 @@ test('UX-03 decision 61 tab indicators and their accessible names', () => {
   assert.deepEqual(empty.context, { text: '•', label: 'Context, no user story yet' });
   assert.deepEqual(empty.results, { text: '', label: 'Results, no cases yet' });
   assert.deepEqual(empty.automation, { text: '•', label: 'Automation, no scripts yet' });
-  for (const t of ['generate', 'tools', 'settings']) assert.equal(empty[t].text, '', t);
+  for (const t of ['generate', 'settings']) assert.equal(empty[t].text, '', t);
+  // T26: the five flow tabs and Settings, nothing else.
+  assert.deepEqual(Object.keys(empty), ['record', 'context', 'generate', 'results', 'automation', 'settings']);
   const rec = { events: new Array(12).fill({}), story: { text: '  ' } };
   const full = tabIndicators({ recording: rec, results: { testCases: new Array(25).fill({}) }, automation: { files: [{}, {}, {}] } });
   assert.deepEqual(full.record, { text: '12', label: 'Record, 12 steps' });
@@ -111,7 +113,7 @@ test('UX-03 Next step: Record after stopping, Context, Results with cases', () =
   assert.deepEqual(nextSteps('context', {}), [{ label: 'Go to Generate', target: 'generate', primary: true }]);
   assert.deepEqual(nextSteps('results', { results: null }), []);
   assert.deepEqual(nextSteps('results', { results: { testCases: [{}] } }), [{ label: 'Generate scripts', target: 'automation', primary: true }]);
-  for (const t of ['generate', 'automation', 'tools', 'settings']) assert.deepEqual(nextSteps(t, { recording: { events: [{}] }, results: { testCases: [{}] } }), [], t);
+  for (const t of ['generate', 'automation', 'settings']) assert.deepEqual(nextSteps(t, { recording: { events: [{}] }, results: { testCases: [{}] } }), [], t);
 });
 
 // ------------------------------------------------------------------ UX-04
