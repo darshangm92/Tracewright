@@ -47,7 +47,7 @@ function knownNames(recording, criteria) {
   const add = (v) => { const n = norm(v); if (n) names.add(n); };
   const target = (t) => {
     if (!t) return;
-    for (const k of ['accessibleName', 'ariaLabel', 'label', 'name', 'placeholder', 'title', 'text']) add(t[k]);
+    for (const k of ['accessibleName', 'ariaLabel', 'label', 'near', 'name', 'placeholder', 'title', 'text']) add(t[k]);
     for (const c of t.candidates || []) { add(c.name); if (['text', 'label', 'placeholder', 'title'].includes(c.strategy)) add(c.value); if (c.scope) add(c.scope.name); }
   };
   for (const e of (recording && recording.events) || []) {
@@ -59,7 +59,9 @@ function knownNames(recording, criteria) {
   }
   // Snapshots hold what else was on the page: fields, buttons, links, tabs, related lists, path stages.
   const leaves = (v) => { if (typeof v === 'string') add(v); else if (Array.isArray(v)) v.forEach(leaves); else if (v && typeof v === 'object') Object.values(v).forEach(leaves); };
-  for (const s of (recording && recording.snapshots) || []) leaves({ ...s, url: '' });
+  // Not their locators, roles and limits (decision T9), only the choices of a list: those are no names on the page.
+  const field = ({ locators, role, limits, ...rest }) => ({ ...rest, options: (limits && limits.options) || [] });
+  for (const s of (recording && recording.snapshots) || []) leaves({ ...s, url: '', fields: (s.fields || []).map(field), shown: (s.shown || []).map((x) => x.text) });
   const texts = (criteria || []).map((c) => norm(c && c.text)).filter(Boolean);
   return { names, messages, inCriteria: (n) => n.length > 2 && texts.some((t) => t.includes(n)) };
 }

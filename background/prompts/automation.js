@@ -4,7 +4,7 @@
 import { FRAMEWORKS, LANGUAGE_INFO, MAX_EVENTS_FOR_GENERATION, REFERENCE_MAX } from '../../shared/constants.js';
 import { locatorHint } from '../../shared/locator-hints.js';
 import { describeEvent, targetLabel, formatSize } from '../../shared/steps.js';
-import { formatContext } from './testcases.js';
+import { formatContext, limitsText } from './testcases.js';
 import { persona } from './persona.js';
 import { hasFakePath } from '../../shared/fake-path.js';
 import { pageClasses, pageFilePath, pageName } from '../../shared/pom.js';
@@ -386,17 +386,45 @@ export function formatCases(cases) {
   }).join('\n\n');
 }
 
-/** SF-05 The fields of the latest page that has any, for labels, name attributes and recorded values. */
-function formatFields(snap) {
-  if (!snap || !snap.fields || !snap.fields.length) return '';
-  return snap.fields.map((f) => `- ${f.label || '?'} | ${f.name || '?'} | ${f.required ? 'required' : 'optional'} | ${f.readOnly ? 'read-only' : 'editable'} | ${f.value ?? ''}`).join('\n');
+/** Decision T9 At most this many fields and shown values of the visited pages go into a script request. */
+const PAGE_LINES_MAX = 80;
+
+/**
+ * Decision T9 One locator of a snapshot entry, for the framework: Selenium has no role locator, and it reaches an element
+ * in a shadow root only through its host, so nothing is offered there.
+ */
+function snapshotLocator(x, framework) {
+  const list = x.locators || [];
+  if (framework === 'selenium') {
+    const l = x.inShadow ? null : list.find((c) => c.css) || list.find((c) => c.strategy === 'xpath');
+    return l ? (l.css ? `css ${l.css}` : `xpath ${l.value}`) : '';
+  }
+  const l = list[0];
+  if (!l) return '';
+  return l.strategy === 'role' ? `role ${l.role}, name ${JSON.stringify(l.name)}` : l.css ? `css ${l.css}` : `xpath ${l.value}`;
+}
+
+/** SF-05 / decision T9 The fields and shown values of the visited pages, newest page first. */
+function formatPages(snaps, framework) {
+  const out = [];
+  let left = PAGE_LINES_MAX;
+  for (const s of snaps || []) {
+    const lines = [
+      ...(s.shown || []).map((x) => `- ${x.name} | ${snapshotLocator(x, framework) || '?'} | shown text | ${x.text}`),
+      ...(s.fields || []).map((f) => `- ${f.label || '?'} | ${snapshotLocator(f, framework) || (f.name ? `name attribute ${f.name}` : '?')} | ${f.required ? 'required' : 'optional'}, ${f.readOnly ? 'read-only' : 'editable'} | ${f.value ?? ''}${limitsText(f) ? ` | ${limitsText(f)}` : ''}`),
+    ].slice(0, left);
+    if (!lines.length) continue;
+    left -= lines.length;
+    out.push(`### Page ${s.page || '?'}`, ...lines);
+  }
+  return out.join('\n');
 }
 
 /**
  * Appendix B.4 Build the automation system and user messages.
  * @param {{
  *   framework:'playwright'|'selenium', language:string, cases:object[], events:object[], loginStepsRemoved?:number,
- *   context:object|null, snapshot?:object|null, reference?:string, loginStrategy:string, siteConfig:any,
+ *   context:object|null, snapshots?:{page:string, fields:object[], shown:object[]}[], reference?:string, loginStrategy:string, siteConfig:any,
  *   loginForm?:{username:any, password:any, submit:any}|null,
  *   structure?:'single'|'pom', dataDriven?:boolean, recordedOn?:string,
  * }} input
@@ -485,6 +513,8 @@ export function buildAutomationPrompt(input) {
     '- After an action that saves or loads: wait until the recorded spinner is gone, then assert the message from the observations.',
     '- Read a checkbox state the way the step\'s "check state" says.',
     '- A structural CSS or XPath locator gets a comment stating why nothing better was unique.',
+    '- For an element that no step used, take its locator from "Fields and shown values of the visited pages" (its locator was unique on that page), and use it only on that page. Its "steps" is [].',
+    '- An element with no locator in the inputs: write the TODO and the gap, and leave it out of "locators". Never list a locator with an empty value.',
     '- Elements inside closed shadow roots cannot be reached: TODO and gap.',
     '- When two candidates both work, pick the one that fails loudly when it matches the wrong element.',
     ...interactionRules(events, framework),
@@ -561,8 +591,8 @@ export function buildAutomationPrompt(input) {
     user.push('No steps recorded.');
   }
   user.push('');
-  const fields = formatFields(input.snapshot);
-  if (fields) user.push('## Page fields (latest page with fields: label | name attribute | required | read-only | value)', fields, '');
+  const fields = formatPages(input.snapshots, framework);
+  if (fields) user.push('## Fields and shown values of the visited pages, newest page first (name | locator | kind | value when recorded | limits)', fields, '');
   const external = externalFiles(events);
   if (external.length) user.push('## External files (not in the recording: only the name and size are known)', ...external, '');
   if (hasReference) {

@@ -4,6 +4,7 @@ import { FRAMEWORKS, AUTOMATION_TOKENS_BASE, AUTOMATION_TOKENS_PER_CASE } from '
 import { masking } from '../shared/dual.js';
 import { withoutFakePaths } from '../shared/fake-path.js';
 import { effectiveSiteConfig } from '../shared/settings.js';
+import { pageKey } from '../shared/verify-check.js';
 import { splitLoginSteps, withoutLoginSnapshots } from '../shared/automation.js';
 import { groundingEvidence } from '../shared/grounding.js';
 import { recordIdEvidence } from '../shared/record-ids.js';
@@ -34,6 +35,16 @@ export function expectedAutomationTokens(caseCount) {
   return AUTOMATION_TOKENS_BASE + AUTOMATION_TOKENS_PER_CASE * caseCount;
 }
 
+/** Decision T9 The latest snapshot of every page that shows fields or marked values, newest page first. */
+export function pageSnapshots(recording, cfg) {
+  const out = new Map();
+  for (const s of [...((recording && recording.snapshots) || [])].reverse()) {
+    const page = pageKey(s.url, cfg);
+    if (!out.has(page) && ((s.fields || []).length || (s.shown || []).length)) out.set(page, { page, fields: s.fields || [], shown: s.shown || [] });
+  }
+  return [...out.values()];
+}
+
 /**
  * AUTO-01..07 / SEC-02 / decision 16 / LLM-08 Build the masked automation messages and the pre-flight estimate.
  * The masker continues the generation run's mapping, so a value keeps its placeholder from the test cases.
@@ -51,10 +62,8 @@ export function buildAutomationRequest(settings, stored, results, caseIds, over 
   const cases = ((results && results.testCases) || []).filter((c) => wanted.has(c.id));
   const reference = String(((settings.automation || {}).references || {})[referenceKey(framework, language)] || '');
   const split = splitLoginSteps((recording && recording.events) || [], cfg.login);
-  const snaps = (recording && recording.snapshots) || [];
   const context = generationContext(recording) || (results && results.context) || null;
-  // The newest page that lists fields: a journey often ends on a page without a form, and the form's fields matter here.
-  const snapshot = [...snaps].reverse().find((x) => x.fields && x.fields.length) || snaps[snaps.length - 1] || null;
+  const snapshots = pageSnapshots(recording, cfg);
   const prompt = buildAutomationPrompt({
     framework,
     language,
@@ -62,7 +71,7 @@ export function buildAutomationRequest(settings, stored, results, caseIds, over 
     events: split.kept,
     loginStepsRemoved: split.removed.length,
     context,
-    snapshot,
+    snapshots,
     reference,
     loginStrategy: (settings.automation || {}).loginStrategy || 'session',
     loginForm: split.form,
@@ -116,7 +125,7 @@ export function buildAutomationRequest(settings, stored, results, caseIds, over 
     dataDriven: prompt.dataDriven,
     groups: prompt.groups,
     // GRD-02 / decision 78 (E): what the grounding check compares the answer with. Local only, never sent.
-    grounding: groundingEvidence({ steps: prompt.stepEvents, snapshot, promptText: `${prompt.system}\n${evidenceText}`, siteConfig: cfg, maskMap: [...masker.mapping(), ...refMaskEntries(refs)], framework, language }),
+    grounding: groundingEvidence({ steps: prompt.stepEvents, snapshots, promptText: `${prompt.system}\n${evidenceText}`, siteConfig: cfg, maskMap: [...masker.mapping(), ...refMaskEntries(refs)], framework, language }),
     // Owner decision 97: the records this recording created, for the hardcoded ID check. Local only, never sent.
     // Decision 98: the libraries of the team's reference script are not foreign. Local only (the prompt has it already).
     reference: prompt.hasReference ? reference : '',

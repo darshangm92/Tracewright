@@ -26,17 +26,18 @@ const DIALOG_SCOPE = /dialog|modal/i;
 
 /**
  * Owner decision 33 Where a locator is expected: the pages (top-frame locators only; a framed locator is checked by
- * its frame path) and whether it is inside a dialog. From the recorded events that used the same locator, or, when
- * none did, from the recording itself when all its top-frame steps happened on one page.
+ * its frame path) and whether it is inside a dialog. From the recorded events that used the same locator and the page
+ * snapshots that list it (decision T9), or, when there are none, from the recording itself when all its top-frame steps happened on one page.
  * @returns {{pages:string[]|null, dialog:boolean|null, source:'locator'|'recording'|'framed'|'unknown'}}
  */
 export function expectedContext(loc, recording, cfg) {
   if (!isTopLocator(loc)) return { pages: null, dialog: null, source: 'framed' };
   const events = ((recording && recording.events) || []).filter((e) => !e.ignored && !(e.framePath && e.framePath.length) && e.url);
   const hits = events.filter((e) => e.target && (e.target.candidates || []).some((c) => candidateMatches(c, loc)));
-  if (hits.length) {
+  const snaps = ((recording && recording.snapshots) || []).filter((s) => [...(s.fields || []), ...(s.shown || [])].some((f) => (f.locators || []).some((c) => candidateMatches(c, loc))));
+  if (hits.length || snaps.length) {
     const scoped = hits.some((e) => (e.target.candidates || []).some((c) => c.scope && DIALOG_SCOPE.test(c.scope.selector || '')));
-    return { pages: [...new Set(hits.map((e) => pageKey(e.url, cfg)))], dialog: scoped ? true : null, source: 'locator' };
+    return { pages: [...new Set([...hits, ...snaps].map((e) => pageKey(e.url, cfg)))], dialog: scoped ? true : null, source: 'locator' };
   }
   const all = [...new Set(events.map((e) => pageKey(e.url, cfg)))];
   if (all.length === 1) return { pages: all, dialog: null, source: 'recording' };
@@ -74,7 +75,7 @@ const STATUS_TEXT = {
   multiple: 'More than one visible match',
   inaccessible: 'Context not accessible',
   noFrame: 'Frame not found or not accessible',
-  wrongPage: 'Wrong page',
+  wrongPage: 'On another page', // decision T13: no fault of the locator
   wrongDialog: 'Not in the dialog',
 };
 
@@ -114,7 +115,7 @@ export function judge(result, expected, tabUrl, cfg) {
   }
   const seenAs = status === 'none' && result.seenAs && result.seenAs.length ? { seenAs: result.seenAs } : {};
   const head = status === 'pass' && uniqueness === 'visibleOnly' ? STATUS_TEXT.passFiltered : STATUS_TEXT[status] || status;
-  return { status, ok, confirmed, text: result.status === status ? `${head}: ${result.text}` : STATUS_TEXT[status], detail, checks, ...counts, ...seenAs };
+  return { status, ok, confirmed, ...(status === 'wrongPage' ? { pages: expected.pages } : {}), text: result.status === status ? `${head}: ${result.text}` : STATUS_TEXT[status], detail, checks, ...counts, ...seenAs };
 }
 
 /** The keys of an object that are set (not undefined or 0). */
@@ -153,6 +154,45 @@ export function seenAsText(res) {
   const names = (res && res.seenAs) || [];
   if (!names.length) return '';
   return `The page shows this label, but a script looks for the exact name, and here that is ${names.map((n) => `"${n}"`).join(' or ')}.`;
+}
+
+/**
+ * Decision T13 The results to show after a check: a locator of another page keeps the result of the page where it was
+ * checked earlier in the same run (`earlier`), because opening the next page of the journey says nothing about it.
+ * @param {Record<string, any>|null} before the results shown so far
+ * @param {Record<string, any>} now the results of this check
+ * @param {boolean} [samePage] the earlier check was on the page that is open now (a check of some locators only)
+ */
+export function carryResults(before, now, samePage = false) {
+  const out = { ...now };
+  for (const [id, old] of Object.entries(before || {})) {
+    if (old.status === 'wrongPage') continue;
+    if (!out[id]) out[id] = samePage ? old : { ...old, earlier: true };
+    else if (out[id].status === 'wrongPage') out[id] = { ...old, earlier: true, pages: out[id].pages };
+  }
+  return out;
+}
+
+/**
+ * Decision T13 The line above the results: the locators of the open page, then those of other pages with the pages still
+ * to open.
+ * @param {Record<string, any>} results carryResults()
+ * @param {string[]} ids the locators the line is about
+ * @param {string} [what] what they are, for a check of some locators only
+ */
+export function verifySummary(results, ids, what = '') {
+  const all = ids.map((id) => results[id]).filter(Boolean);
+  const elsewhere = all.filter((r) => r.earlier || r.status === 'wrongPage');
+  const here = all.filter((r) => !elsewhere.includes(r));
+  const n = (k) => `${k} locator${k === 1 ? '' : 's'}`;
+  const kind = what ? ` ${what}` : '';
+  const head = here.length ? `${here.filter((r) => r.confirmed).length} of ${n(here.length)}${kind} on this page pass${here.length === 1 ? 'es' : ''}.` : `None of the ${n(all.length)}${kind} is on this page.`;
+  if (!elsewhere.length) return head;
+  const passed = elsewhere.filter((r) => r.confirmed).length;
+  const open = elsewhere.filter((r) => !r.earlier);
+  const pages = [...new Set(open.flatMap((r) => (r.pages || []).slice(0, 1)))];
+  const rest = `${elsewhere.length} belong${elsewhere.length === 1 ? 's' : ''} to other pages${passed ? `, ${passed} passed there` : ''}.`;
+  return `${head} ${rest}${pages.length ? ` To check the rest, open and verify: ${pages.slice(0, 4).join(', ')}${pages.length > 4 ? ` and ${pages.length - 4} more` : ''}.` : ''}`;
 }
 
 /**

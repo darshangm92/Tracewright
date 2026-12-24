@@ -5,7 +5,7 @@
 // A locator is
 // - grounded: the same as a recorded candidate of a step (the verifier's comparison, candidateMatches), the form the
 //   locator hint wrote for a step (decision 78 C), a recorded observation's selector, text or dialog title, a
-//   page-snapshot field's label or name, or a selector from site-config.js that the prompt supplied;
+//   page-snapshot field's label or name, a snapshot entry's own locator (decision T9), or a selector from site-config.js that the prompt supplied;
 // - derived: not one of those, but every literal in it (quoted text, attribute values, ids, classes) comes from the
 //   recorded data (decision 78 D); the reason names the parts;
 // - ungrounded: anything else, or an invented frame or shadow host.
@@ -124,7 +124,7 @@ function stepParts(e, framework, language) {
       if (c.css) addCss(c.css, what);
       if (c.scope) { addCss(c.scope.selector, 'scope'); add(c.scope.name, 'scope'); }
     }
-    for (const k of ['accessibleName', 'ariaLabel', 'label', 'name', 'placeholder', 'title', 'text', 'id', 'role']) add(t[k], k === 'accessibleName' || k === 'ariaLabel' ? 'name' : k);
+    for (const k of ['accessibleName', 'ariaLabel', 'label', 'near', 'name', 'placeholder', 'title', 'text', 'id', 'role']) add(t[k], k === 'accessibleName' || k === 'ariaLabel' ? 'name' : k);
     for (const v of Object.values(t.testAttributes || {})) add(v, 'test id');
     for (const s of t.shadowPath || []) { addCss(s.host, 'shadow host'); add(s.tag, 'shadow host'); }
   };
@@ -174,15 +174,19 @@ function promptSelectors(siteConfig, promptText) {
 
 /**
  * GRD-02 / decision 78 (E) The evidence a run is checked against, from the automation request: the prompt's numbered
- * steps (step n is `steps[n - 1]`), the snapshot the prompt listed, the prompt text, the site config and the
+ * steps (step n is `steps[n - 1]`), the page snapshots the prompt listed, the prompt text, the site config and the
  * masking map (the model sees placeholders; the recording holds the values).
- * @param {{steps:object[], snapshot?:object|null, promptText?:string, siteConfig?:any, maskMap?:any[],
+ * @param {{steps:object[], snapshots?:{page?:string, fields?:object[], shown?:object[]}[], promptText?:string, siteConfig?:any, maskMap?:any[],
  *   framework:string, language:string}} input
  */
 export function groundingEvidence(input) {
   const steps = input.steps || [];
   const perStep = steps.map((e) => stepParts(e, input.framework, input.language));
-  const fields = ((input.snapshot && input.snapshot.fields) || []).filter((f) => f && (f.label || f.name));
+  // Decision T9: the fields and the shown values of every page, each with the locators that were unique there.
+  const fields = (input.snapshots || []).flatMap((s) => [
+    ...(s.fields || []).filter((f) => f && (f.label || f.name)).map((f) => ({ ...f, page: s.page })),
+    ...(s.shown || []).map((x) => ({ shown: x.name, text: x.text, locators: x.locators, page: s.page })),
+  ]);
   const sel = promptSelectors(input.siteConfig, input.promptText);
   // Decision 157: only a recorded step makes an origin known; the prompt text also holds the test cases a model wrote.
   const stepUrls = new Set(steps.flatMap((e) => [e.url, e.fromUrl, e.frame && e.frame.url]).filter(Boolean).map(String));
@@ -221,6 +225,8 @@ function exactAt(loc, e, parts) {
   if (e.type === 'observe') {
     if (loc.strategy === 'css' && e.selector && e.selector === loc.value) return 'the recorded observation\'s selector';
     if (loc.strategy === 'text' && e.text && e.text === loc.value) return 'the recorded observation\'s text';
+    // Decision T12: a message that was found by its role is found by it again. A name is checked like any other text.
+    if (loc.strategy === 'role' && !loc.name && (/\[role=["']?([\w-]+)/.exec(e.selector || '') || [])[1] === loc.value) return 'the role of the recorded message';
     if (loc.strategy === 'role' && loc.value === 'dialog' && e.title && e.title === loc.name) return 'the recorded dialog';
   }
   return '';
@@ -229,7 +235,9 @@ function exactAt(loc, e, parts) {
 function exactOther(loc, ev) {
   if (ev.selectors.has(loc.value) && (loc.strategy === 'css' || loc.strategy === 'xpath')) return 'a selector the prompt gave';
   for (const f of ev.fields) {
-    if (f.label && ((['label', 'text', 'placeholder'].includes(loc.strategy) && loc.value === f.label) || (loc.strategy === 'role' && loc.name === f.label))) return `the page field "${f.label}"`;
+    const own = (f.locators || []).some((c) => candidateMatches(c, loc) && (loc.strategy !== 'role' || (c.name || '') === (loc.name || '')));
+    if (own) return `the page snapshot${f.page ? ` of ${f.page}` : ''}: ${f.shown ? `shown value "${f.shown}"` : `field "${f.label || f.name}"`}`;
+    if (f.label && ((['label', 'text', 'placeholder'].includes(loc.strategy) && loc.value === f.label) || (loc.strategy === 'role' && loc.name === f.label && (!f.role || f.role === loc.value)))) return `the page field "${f.label}"`;
     if (f.name && loc.value === f.name) return `the name of page field "${f.label || f.name}"`;
   }
   return '';
@@ -248,6 +256,8 @@ function findPart(text, ev, order, kinds) {
   for (const f of ev.fields) {
     if (f.label === text) return { text, what: 'page field' };
     if (f.name === text) return { text, what: 'field name' };
+    if (f.shown === text || (f.shown && f.text === text && text !== masking.MASKED)) return { text, what: 'shown value' };
+    if ((f.locators || []).some((c) => c.value === text || c.name === text || c.css === text || cssLiterals(c.css).includes(text))) return { text, what: 'page snapshot' };
   }
   for (const s of ev.selectors) if (s === text || cssLiterals(s).includes(text)) return { text, what: 'prompt selector' };
   return null;

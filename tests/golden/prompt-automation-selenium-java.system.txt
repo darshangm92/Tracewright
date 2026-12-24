@@ -64,12 +64,14 @@ WebElement visibleUnique(SearchContext ctx, By by) {
 - Explicit waits only (one WebDriverWait); never implicit waits.
 - Frames: switch in with the "before" line of the step, switch back to the default content after the steps inside the frame, and switch in again after a Save that reloads the frame.
 - Exactly one match in every state the test reaches. When a step's locator is marked not unique or has a GAP, write a TODO and a gap; never narrow it by position.
-- Never use a value that matches these unstable patterns (generated ids): :r[0-9a-z]+:   \u00abr[0-9a-z]+\u00bb   (?:^|-)_r_[0-9a-z]{1,12}_   -\d+$   ^window-\d+   \d{3,}   (?=[0-9a-f]*\d)[0-9a-f]{8,}
+- Never use a value that matches these unstable patterns (generated ids): :r[0-9a-z]+:   \u00abr[0-9a-z]+\u00bb   (?:^|-)_r_[0-9a-z]{1,12}_   -\d+$   ^window-\d+   \d{3,}   (?=[0-9a-f]*\d)[0-9a-f]{8,}   (?:^|[^0-9a-z])[0-7][0-9a-hjkmnp-tv-z]{25}(?:$|[^0-9a-z])
 - Dropdowns: a native select element takes the option by its visible text. A custom combobox: click it by its label, then the role=option with the value. A search field with suggestions: type, then pick the role=option by its name.
 - Dates: fill the input with the recorded value, in the recorded locale format.
 - After an action that saves or loads: wait until the recorded spinner is gone, then assert the message from the observations.
 - Read a checkbox state the way the step's "check state" says.
 - A structural CSS or XPath locator gets a comment stating why nothing better was unique.
+- For an element that no step used, take its locator from "Fields and shown values of the visited pages" (its locator was unique on that page), and use it only on that page. Its "steps" is [].
+- An element with no locator in the inputs: write the TODO and the gap, and leave it out of "locators". Never list a locator with an empty value.
 - Elements inside closed shadow roots cannot be reached: TODO and gap.
 - When two candidates both work, pick the one that fails loudly when it matches the wrong element.
 

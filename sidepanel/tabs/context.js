@@ -1,7 +1,7 @@
 // Context tab (section 5.2): SF-04 detected page context with user corrections, SF-05 snapshot, GEN-10 user story, SF-10
 // user role, SF-09 prompt packs.
 import { generationContext } from '../../background/generate-input.js';
-import { contextRows } from '../../background/prompts/testcases.js';
+import { contextRows, limitsText } from '../../background/prompts/testcases.js';
 import { parseStory, STORY_MAX } from '../../shared/criteria.js';
 import { RUNNING_USER_MAX } from '../../shared/constants.js';
 import { effectivePacks } from '../../background/prompts/packs/index.js';
@@ -126,10 +126,11 @@ function renderSnapshot() {
     s.fields.length ? h('details', {},
       h('summary', { text: 'Fields' }),
       h('table', { class: 'steps-table' },
-        h('thead', {}, h('tr', {}, ['Label', 'Name attribute', 'Req.', 'Value'].map((t) => h('th', { scope: 'col', text: t })))),
+        h('thead', {}, h('tr', {}, ['Label', 'Name attribute', 'Req.', 'Value', 'Limits'].map((t) => h('th', { scope: 'col', text: t })))),
         h('tbody', {}, s.fields.map((f) => h('tr', {},
           h('td', { text: f.label }), h('td', { text: f.name || '-' }), h('td', { text: f.required ? 'Yes' : '' }),
-          h('td', { text: `${f.value || ''}${f.readOnly ? ' (read-only)' : ''}` })))))) : null,
+          h('td', { text: `${f.value || ''}${f.readOnly ? ' (read-only)' : ''}` }), h('td', { text: limitsText(f) })))))) : null,
+    s.shown && s.shown.length ? h('details', {}, h('summary', { text: 'Shown values' }), h('p', { text: s.shown.map((x) => `${x.name}: ${x.text}`).join(', ') })) : null,
     s.buttons.length ? h('details', {}, h('summary', { text: 'Buttons' }), h('p', { text: s.buttons.join(', ') })) : null);
 }
 

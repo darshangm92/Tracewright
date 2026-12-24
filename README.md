@@ -82,7 +82,7 @@ No build step is needed. `npm install` is only for the developer tests.
    anything wrong. Add a user story with acceptance criteria and the role of the user who ran the flow. Pick the prompt
    packs that fit: Forms and validation; Search, filters and tables; Cart and checkout; Login and sessions; File uploads;
    Roles and permissions.
-4. **Generate:** choose the model, the number of cases (5 to 50), coverage types, priorities, language and detail
+4. **Generate:** choose the model, the number of cases (1 to 15), coverage types, priorities, language and detail
    level. The estimate shows the expected tokens and cost before you send anything. Click **Generate test cases**.
    The first time, **Preview what will be sent** opens instead: it shows the exact messages after masking, per
    batch, and lets you leave out the page snapshot or the prompt packs. More cases than the batch size
@@ -99,7 +99,7 @@ No build step is needed. `npm install` is only for the developer tests.
    change: open, rename, delete or compare two runs. The original model output of a run stays available.
 6. **Automation:** choose framework, language, a single file or page objects, and optionally data-driven tests (only
    cases with the same steps share one test and a data file; every value is checked). **Verify locators** checks each
-   locator on the page in this tab, highlights matches, and **Fix with AI** proposes a replacement that you can accept
+   locator on the page in this tab (open the pages of the journey one after the other; earlier results are kept), highlights matches, and **Fix with AI** proposes a replacement that you can accept
    only after it matches exactly one visible element on the right page. As in Playwright, a match counts as visible only
    when its own box has a width and a height, and a role locator never counts an element hidden from the accessibility
    tree. Total and visible matches are shown apart: one visible element among hidden copies reads "only with a
@@ -240,7 +240,8 @@ cases generated so far. **Preview what will be sent** shows each request exactly
   hover, double-click and drag targets, and for uploads the file names and sizes (never
   file contents). Steps you marked "Ignore for generation" are not sent.
 - **Page snapshots (the 3 most recent pages, never a login page):** field labels, `name` attributes, required and read-only
-  flags and current values, up to 60 button names and up to 40 link texts with their paths.
+  flags, current values, the limits the page sets (type, minimum, maximum, step, length, pattern, and up to 15 choices of
+  a list), values the app marks with a test attribute (a total, a price; up to 40), up to 60 button names and up to 40 link texts with their paths.
 - **Prompt packs and team instructions:** the text of the packs you selected (built-in, edited or your own, each
   ending with the fixed evidence clause), and your team instructions if you chose the **Custom** prompt mode.
 - **Generate cases for uncovered criteria** (Results tab) sends the same kind of request, plus the titles of the
@@ -253,8 +254,8 @@ cases generated so far. **Preview what will be sent** shows each request exactly
   login strategy (names of environment variables only, never their values), the locator rules and, for the
   credentials strategy, the recorded locators of the login form.
 - **The selected test cases** as they are stored (already masked), the page context, the recorded steps with a
-  locator for each step, your assert-mode checks and the automatic observations, and the field list of the latest
-  page snapshot. **Recorded login steps are removed**, as for Generate (a login address, or a sign-in form), and so are page snapshots of those pages: the username you typed on a login page is
+  locator for each step, your assert-mode checks and the automatic observations, and the fields and marked
+  values of the visited pages with their locators and limits (newest page first, at most 80 lines). **Recorded login steps are removed**, as for Generate (a login address, or a sign-in form), and so are page snapshots of those pages: the username you typed on a login page is
   not sent.
 - **Your reference script**, if you saved one for that framework and language.
 - **Page objects and data-driven** (when chosen): the page class names and step numbers, and which case IDs share the

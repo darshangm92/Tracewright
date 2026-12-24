@@ -31,7 +31,7 @@ const isAction = (t) => !/^(Navigate to|Spinner shown|Toast|Dialog opened|Field 
 
 /** EVAL-01 An A.1 answer: the requested ids, every case walking the recorded actions, criteria shared round robin. */
 export function mockTestCaseAnswer(user) {
-  const m = /Generate exactly (\d+) test cases \(TC-(\d+) to TC-(\d+)\)/.exec(user);
+  const m = /Generate exactly (\d+) test cases? \(TC-(\d+)(?: to TC-(\d+))?\)/.exec(user);
   const count = m ? Number(m[1]) : 5;
   const first = m ? Number(m[2]) : 1;
   const criteria = [...user.matchAll(/^- (AC-\d+): (.*)$/gm)].map((x) => x[1]);

@@ -1,7 +1,7 @@
 // Generate tab (section 5.2): model, temperature / reasoning effort, GEN-02 options, prompt mode, LLM-08 estimate,
 // GEN-03 preview with section toggles, GEN-06 batches, GEN-11 budget check, GEN-12 live progress.
 import {
-  DEFAULT_MODELS, LANGUAGES, COVERAGE_TYPES, PRIORITIES, DETAIL_LEVELS, MAX_CASES_MIN, MAX_CASES_MAX, CUSTOM_PROMPT_MAX,
+  DEFAULT_MODELS, LANGUAGES, COVERAGE_TYPES, PRIORITIES, DETAIL_LEVELS, MAX_CASES_MIN, MAX_CASES_MAX, clampMaxCases, CUSTOM_PROMPT_MAX,
   ADVANCED_PROMPT_MAX,
 } from '../../shared/constants.js';
 import { buildGenerationRequest } from '../../background/generate-input.js';
@@ -67,8 +67,8 @@ function renderForm() {
   const effort = select(['low', 'medium', 'high'], s.reasoningEffort, (v) => saveSettings({ reasoningEffort: v }));
   const lang = select(LANGUAGES, g.language, (v) => saveGen({ language: v }));
   const maxCases = h('input', {
-    type: 'number', min: String(MAX_CASES_MIN), max: String(MAX_CASES_MAX), step: '1', value: String(g.maxCases),
-    on: { change: (e) => { const v = Math.min(MAX_CASES_MAX, Math.max(MAX_CASES_MIN, Math.round(Number(e.target.value) || 15))); e.target.value = String(v); saveGen({ maxCases: v }); } },
+    type: 'number', min: String(MAX_CASES_MIN), max: String(MAX_CASES_MAX), step: '1', value: String(clampMaxCases(g.maxCases)),
+    on: { change: (e) => { const v = clampMaxCases(e.target.value); e.target.value = String(v); saveGen({ maxCases: v }); } },
   });
 
   const coverage = new Set(g.coverage);

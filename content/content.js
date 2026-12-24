@@ -337,7 +337,7 @@
       badgeHost = document.createElement('tracewright-rec-badge');
       const root = badgeHost.attachShadow({ mode: 'closed' });
       root.innerHTML = `<style>
-        :host { all: initial; position: fixed; top: 8px; right: 8px; z-index: 2147483647; pointer-events: none; }
+        :host { all: initial; position: fixed; bottom: 8px; left: 8px; z-index: 2147483647; pointer-events: none; }
         span { display: inline-flex; align-items: center; gap: 6px; font: 600 12px/1 system-ui, sans-serif; color: #fff;
           background: #b42318; padding: 5px 8px; border-radius: 999px; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
         i { width: 8px; height: 8px; border-radius: 50%; background: #fff; animation: p 1.2s infinite; }
@@ -422,6 +422,7 @@
     if (spinnerTimer) { clearInterval(spinnerTimer); spinnerTimer = null; }
     cancelHover();
     pointerStart = null;
+    pressed = null;
     nativeDrag = null;
     pendingCell = null;
     picker.clicks = 0;
@@ -751,12 +752,15 @@
     return '';
   }
 
+  /** Decision T17 The text of the unlinked label beside a field. */
+  const besideText = (el) => (L.labelBeside(el) || { text: '' }).text;
+
   /** SEC-02 What says whether a control is sensitive: its type, names, labels, autofill token and the text beside it. */
   function evidenceOf(el) {
     return {
       inputType: el.tagName === 'INPUT' ? (el.type || 'text').toLowerCase() : '', name: el.getAttribute('name') || '', id: el.id || '',
       label: L.labelWithoutOwnText(el), ariaLabel: L.cleanText(el.getAttribute('aria-label') || ''),
-      placeholder: L.cleanText(el.getAttribute('placeholder') || ''), autocomplete: el.getAttribute('autocomplete') || '', near: nearText(el),
+      placeholder: L.cleanText(el.getAttribute('placeholder') || ''), autocomplete: el.getAttribute('autocomplete') || '', near: besideText(el) || nearText(el),
     };
   }
 
@@ -1128,8 +1132,8 @@
     return pick ? { role: L.roleOf(pick.b), name: pick.name } : { role: 'combobox', name: '' };
   }
 
-  function emit(type, el, extra) {
-    const described = el ? describeFor(el) : null;
+  function emit(type, el, extra, known) {
+    const described = known || (el ? describeFor(el) : null);
     const desc = described ? described.desc : null;
     const choice = described && described.choice;
     // REC-13: any other step ends a date-picker interaction.
@@ -1212,6 +1216,7 @@
 
   function onClick(raw) {
     if (suppressClick) return; // the click that ends a pointer drag (same task as its pointerup)
+    if (recordPressed()) return;
     cancelHover();
     const el = interactiveAncestor(raw);
     const tag = el.tagName.toLowerCase();
@@ -1326,6 +1331,8 @@
   // ------------------------------------------------------------ REC-13 / REC-14
 
   let suppressClick = false;
+  /** Decision T16: the option under the mouse button, described before the page can react. */
+  let pressed = null;
   /** @type {{el:Element, x:number, y:number, textEntry:boolean}|null} */
   let pointerStart = null;
   /** @type {{el:Element}|null} */
@@ -1601,9 +1608,26 @@
     emit('drag', src, () => ({ dropTarget: describeFor(target).desc, method: 'native' }));
   }
 
+  /**
+   * Decision T16 An option that the page took on mouse down, and removed: no click reaches it (or one reaches what was
+   * behind it), so the choice is recorded here, as it was described when it was pressed. An option that is still there
+   * is left to its own click.
+   * @returns {boolean} whether the choice was recorded
+   */
+  function recordPressed() {
+    const p = pressed;
+    pressed = null;
+    if (!p || (p.el.isConnected && visible(p.el))) return false;
+    emit('click', p.el, () => ({}), p.described);
+    return true;
+  }
+
   /** REC-13 pointer drag: pointerdown, then pointerup on another element more than 30 px away (no text selected). */
   function onPointerDown(e, raw) {
     cancelHover();
+    recordPressed(); // the next press came before the timer of the last one
+    const option = e.button === 0 ? raw.closest('[role=option],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=treeitem]') : null;
+    if (option) pressed = { el: option, described: describeFor(option) };
     nativeDrag = null;
     if (e.button !== 0) { pointerStart = null; return; }
     const el = raw.closest('[draggable="true"],[role=listitem],li,[role=row]') || interactiveAncestor(raw);
@@ -1611,6 +1635,8 @@
   }
 
   function onPointerUp(e) {
+    const p = pressed;
+    if (p) setTimeout(() => { if (pressed === p && state.recording) recordPressed(); }, 50); // after the click, if one comes
     const s = pointerStart;
     pointerStart = null;
     if (!s || nativeDrag || s.textEntry) return;
@@ -1728,16 +1754,116 @@
 
   const FIELD_CONTROLS = 'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=image]),select,textarea,' + PICKLIST;
 
+  /**
+   * Decision T8 What a field allows, from the page's own attributes. A masked field gives none: a limit says nothing about
+   * the value, but its choices would.
+   */
+  function fieldLimits(el, masked) {
+    const out = {};
+    const type = el.tagName === 'INPUT' ? (el.type || 'text').toLowerCase() : '';
+    if (type && !['text', 'checkbox', 'radio'].includes(type)) out.type = type;
+    for (const [key, ...attrs] of [['min', 'min', 'aria-valuemin'], ['max', 'max', 'aria-valuemax'], ['step', 'step'], ['minLength', 'minlength'], ['maxLength', 'maxlength'], ['pattern', 'pattern']]) {
+      const v = attrs.map((a) => el.getAttribute(a)).find((x) => x != null && x.trim() !== '');
+      if (v != null) out[key] = L.cleanText(v, 120);
+    }
+    if (el.tagName === 'SELECT' && !masked) {
+      const all = Array.from(el.options).map((o) => L.cleanText(o.textContent, 60)).filter(Boolean);
+      out.options = all.slice(0, OPTIONS_MAX);
+      if (all.length > OPTIONS_MAX) out.moreOptions = all.length - OPTIONS_MAX;
+    }
+    return Object.keys(out).length ? out : null;
+  }
+
+  /**
+   * Decision T9 The locators of a snapshot element that are unique on the page now: a stable attribute of the app (or a
+   * written id or name) by CSS. Role and name are added by the caller, which counts them over all controls at once.
+   */
+  function attributeLocator(el) {
+    const root = el.getRootNode();
+    const cfg = state.cfg;
+    const tag = el.tagName.toLowerCase();
+    const tries = cfg.testAttributes.map((a) => ['testid', a, el.getAttribute(a), (v) => `[${a}="${L.cssAttr(v)}"]`]);
+    tries.push(['id', 'id', el.id, (v) => `#${L.cssIdent(v)}`], ['name', 'name', el.getAttribute('name'), (v) => `${tag}[name="${L.cssAttr(v)}"]`]);
+    for (const [strategy, attr, v, css] of tries) {
+      if (!v || L.isUnstableValue(v, state.unstable)) continue;
+      const sel = css(v);
+      let n = 0;
+      try { n = Array.from(root.querySelectorAll(sel)).filter(visible).length; } catch { continue; }
+      if (n === 1) return { strategy, value: v, css: sel, ...(strategy === 'testid' ? { attr } : {}) };
+    }
+    return null;
+  }
+
+  /**
+   * Decision T9 Add role and name to the snapshot entries whose role and name no other control of the page shares (`count`,
+   * over every visible control, also those the snapshot leaves out), and the attribute locator. Nothing for an element in a
+   * closed shadow root: a script cannot reach it.
+   */
+  function addLocators(entries, count) {
+    const key = (f) => `${f.role}|${f.accName}`;
+    for (const { f, el } of entries) {
+      const path = L.shadowPath(el, state.unstable);
+      if (!path.some((s) => s.closed)) {
+        const list = [];
+        if (f.role && f.accName && count.get(key(f)) === 1) list.push({ strategy: 'role', role: f.role, value: f.role, name: f.accName, exact: true });
+        const attr = attributeLocator(el);
+        if (attr) list.push(attr);
+        const beside = list.length ? null : L.labelBeside(el); // decision T17
+        if (beside && beside.xpath) list.push({ strategy: 'xpath', value: beside.xpath });
+        if (list.length) f.locators = list;
+        if (path.length) f.inShadow = true;
+      }
+      delete f.accName;
+    }
+  }
+
+  const OPTIONS_MAX = 15;
+  const SHOWN_MAX = 40;
+
+  /**
+   * Decision T9 Texts the app marks with a test attribute and that are no control and hold none: a total, a price, an
+   * invoice number. The innermost marked element only. Masked like a field: by the attribute, the label before it, and the
+   * grid column it stands in.
+   */
+  function shownValues(roots) {
+    const attrs = state.cfg.testAttributes;
+    const sel = attrs.map((a) => `[${a}]`).join(',');
+    const out = [];
+    const seen = new Set();
+    const ACTION = 'a[href],button,[role=button],[role=link],[role=tab],[role=menuitem],label';
+    for (const el of dialogFirst(roots, sel)) {
+      if (out.length >= SHOWN_MAX) break;
+      if (isOwnHost(el) || !visible(el) || el.querySelector(`${sel},${FIELD_CONTROLS},${ACTION}`) || el.matches(`${FIELD_CONTROLS},form`) || el.closest(ACTION)) continue;
+      const attr = attrs.find((a) => el.hasAttribute(a));
+      const id = el.getAttribute(attr);
+      const text = L.cleanText(el.innerText || el.textContent, 120);
+      if (!text || seen.has(id)) continue;
+      seen.add(id);
+      const loc = attributeLocator(el);
+      if (!loc || L.shadowPath(el, state.unstable).some((s) => s.closed)) continue;
+      const sensitive = M.isSensitiveField({ name: id, near: nearText(el) }, state.sensitive) || gridColumnMasked(el);
+      out.push({ name: id, text: sensitive ? M.MASKED : text, locators: [loc] });
+    }
+    return out;
+  }
+
   /** SF-05 The visible form fields, then the labelled read-only values of the page (dt and dd), capped at 120. */
   function recordFields(roots) {
     const fields = [];
     const seen = new Set();
+    const controls = [];
+    const count = new Map();
+    const done = () => { addLocators(controls, count); return fields; };
     for (const input of dialogFirst(roots, FIELD_CONTROLS)) {
-      if (fields.length >= 120) return fields;
       if (isOwnHost(input) || !visible(input)) continue;
       const picklist = input.matches(PICKLIST) ? { ...picklistState(input), ...picklistLabel(input) } : null;
+      // SEC-02 decision 124: a custom select's own text (the chosen value) is never part of a locator.
+      const accName = picklist && L.nameWithoutOwnText(input) !== L.accessibleName(input) ? '' : L.accessibleName(input);
+      const role = L.roleOf(input);
+      count.set(`${role}|${accName}`, (count.get(`${role}|${accName}`) || 0) + 1);
+      if (fields.length >= 120) continue; // counted above, not listed
       const ev = evidenceOf(input);
-      const label = (picklist && picklist.label) || ev.label || ev.ariaLabel || ev.placeholder || ev.near;
+      const label = (picklist && picklist.label) || ev.label || ev.ariaLabel || besideText(input) || ev.placeholder || ev.near;
       if (!label || seen.has(`label:${label}`)) continue;
       seen.add(`label:${label}`);
       let value = picklist ? picklist.value : input.value;
@@ -1746,15 +1872,20 @@
       const readOnly = picklist ? picklist.readOnly : !!(input.readOnly || input.disabled);
       const sensitive = M.isSensitiveField(ev, state.sensitive) || typedMasked(input, readOnly) || gridColumnMasked(input);
       const name = input.getAttribute('name') || '';
-      fields.push({
+      const limits = fieldLimits(input, sensitive);
+      const f = {
         label, name: L.isUnstableValue(name, state.unstable) ? '' : name,
+        role, accName,
         required: picklist ? picklist.required : !!(input.required || input.getAttribute('aria-required') === 'true') || starred(input.labels),
         readOnly, value: sensitive ? M.MASKED : L.cleanText(value, 200),
         ...(input.type === 'password' ? { password: true } : {}), // decision 159: tells a login form from other pages
-      });
+        ...(limits ? { limits } : {}),
+      };
+      fields.push(f);
+      controls.push({ f, el: input });
     }
     for (const dt of dialogFirst(roots, 'dt')) {
-      if (fields.length >= 120) return fields;
+      if (fields.length >= 120) return done();
       const dd = dt.nextElementSibling;
       if (!dd || dd.tagName !== 'DD' || !visible(dd) || dd.querySelector(FIELD_CONTROLS)) continue;
       const label = L.cleanText(dt.innerText || dt.textContent).replace(/\s*:$/, '');
@@ -1763,7 +1894,7 @@
       const sensitive = M.isSensitiveField({ label }, state.sensitive);
       fields.push({ label, name: '', required: false, readOnly: true, value: sensitive ? M.MASKED : L.cleanText(dd.innerText || dd.textContent, 200) });
     }
-    return fields;
+    return done();
   }
 
   function visibleButtons(roots, cap) {
@@ -1842,6 +1973,7 @@
       title: L.cleanText(document.title),
       context,
       fields: recordFields(roots),
+      shown: shownValues(roots),
       buttons: visibleButtons(roots, 60),
       links: visibleLinks(roots, 40),
       frameOrigins: frameOrigins(roots),

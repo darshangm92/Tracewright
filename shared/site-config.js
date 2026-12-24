@@ -11,9 +11,10 @@
   const TW = (root.TW = root.TW || {});
 
   TW.siteConfig = {
-    // Path segments (and id parameters) that name one record: a number, a UUID, a 24-digit hex id (MongoDB ObjectId).
+    // Path segments (and id parameters) that name one record: a number, a UUID, a 24-digit hex id (MongoDB ObjectId), a
+    // ULID (26 characters of Crockford's base 32, github.com/ulid/spec).
     // Regex source strings, case-insensitive, matched on the whole segment.
-    recordIdPatterns: ['^\\d+$', '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', '^[0-9a-f]{24}$'],
+    recordIdPatterns: ['^\\d+$', '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', '^[0-9a-f]{24}$', '^[0-7][0-9a-hjkmnp-tv-z]{25}$'],
     // The last path segment of a page that creates a record (/orders/new).
     newPageSegments: ['new', 'create', 'add'],
 
@@ -26,6 +27,7 @@
       '^window-\\d+',
       '\\d{3,}',                       // any run of 3+ digits
       '(?=[0-9a-f]*\\d)[0-9a-f]{8,}',  // hex hashes of 8+ characters
+      '(?:^|[^0-9a-z])[0-7][0-9a-hjkmnp-tv-z]{25}(?:$|[^0-9a-z])', // a ULID inside a value (decision T10): product-01MAJWE4…
     ],
     // REC-04 attributes ignored entirely (prefix match): Angular's style scoping (platform-browser dom_renderer.ts) and
     // Vue's (data-v-<hash>, written by vue-loader for scoped styles).

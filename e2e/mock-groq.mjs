@@ -247,7 +247,7 @@ export function mockFixLocator(user, mode) {
  * regenerate one case (B.2), else test cases (B.1).
  */
 function answerText(mode, sys, user) {
-  const n = Number((/Return exactly (\d+) test cases/.exec(sys) || [])[1] || 5);
+  const n = Number((/Return exactly (\d+) test cases?/.exec(sys) || [])[1] || 5);
   const email = user.includes('<EMAIL_1>') ? '<EMAIL_1>' : '';
   return /drafting a defect report/.test(sys) ? mockBugReport(user)
     : /planning the test data/.test(sys) ? mockDataSetup()

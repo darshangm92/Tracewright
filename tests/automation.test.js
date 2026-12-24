@@ -51,8 +51,14 @@ function recording() {
       { type: 'click', ignored: true, target: { tag: 'button', accessibleName: 'Ignored', candidates: [] }, framePath: [] },
     ],
     snapshots: [{
+      url: 'https://shop.example.test/orders/new',
       context: { path: '/orders/new', heading: 'New Order', lang: 'en-US' },
-      fields: [{ label: 'Order Name', name: 'Name', required: true, readOnly: false, value: '' }],
+      fields: [{ label: 'Order Name', name: 'Name', role: 'textbox', required: true, readOnly: false, value: '', limits: { maxLength: '80' }, locators: [{ strategy: 'role', role: 'textbox', value: 'textbox', name: 'Order Name', exact: true }, { strategy: 'name', value: 'Name', css: 'input[name="Name"]' }] }],
+    }, {
+      url: 'https://shop.example.test/cart',
+      context: { path: '/cart' },
+      fields: [{ label: 'Quantity', name: '', role: 'spinbutton', required: false, readOnly: false, value: '2', limits: { type: 'number', min: '1', max: '99' }, inShadow: true, locators: [{ strategy: 'role', role: 'spinbutton', value: 'spinbutton', name: 'Quantity', exact: true }, { strategy: 'testid', attr: 'data-test', value: 'qty', css: '[data-test="qty"]' }] }],
+      shown: [{ name: 'cart-total', text: '$117.00', locators: [{ strategy: 'testid', attr: 'data-test', value: 'cart-total', css: '[data-test="cart-total"]' }] }],
     }],
   };
 }

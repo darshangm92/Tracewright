@@ -11,7 +11,7 @@
    * Scoped candidates (inside their nearest meaningful container) score 3 less than the unscoped strategy.
    */
   const SCORES = {
-    role: 95, testid: 90, id: 86, name: 85, attr: 84, label: 75, placeholder: 70, title: 65, text: 60, cssPath: 20,
+    role: 95, testid: 90, id: 86, name: 85, attr: 84, label: 75, placeholder: 70, title: 65, text: 60, beside: 55, cssPath: 20,
   };
   const SCOPE_PENALTY = 3;
   const TEXT_STRATEGIES = new Set(['role', 'label', 'placeholder', 'title', 'text']);
@@ -137,7 +137,8 @@
     const group = (c) => {
       if (ATTRIBUTE_STRATEGIES.has(c.strategy)) return 1;
       if (c.strategy === 'text' || (c.strategy === 'role' && ['button', 'link', 'tab', 'menuitem', 'option'].includes(c.role))) return inShadow ? 3 : 2;
-      if (c.strategy === 'css') return 4;
+      if (c.strategy === 'css') return 5;
+      if (c.strategy === 'xpath') return inShadow ? 6 : 4; // decision T17: an XPath does not reach into a shadow root
       return 3;
     };
     return list.sort((a, b) => {
@@ -458,9 +459,43 @@
    * meaningful container (dialog, toolbar, card, form...) that is itself unique among visible
    * containers, and record the candidate scoped to it if it is unique there.
    */
+  const BESIDE_LEVELS = 5;
+  /**
+   * Decision T17 The nearest `<label>` before a field that no label is linked to (`<label>Username</label>` next to the
+   * field, without `for`). Only a real label element, in one of the 5 nearest ancestors, with no other field between them.
+   * For a form control, or an element the app made focusable (a `<div tabindex="0">` that acts as a drop-down).
+   * @returns {{text:string, xpath:string}|null} the XPath only finds this element (checked on the page)
+   */
+  function labelBeside(el) {
+    const doc = el.ownerDocument;
+    const tag = el.tagName.toLowerCase();
+    if (el.getRootNode() !== doc || !doc.evaluate) return null;
+    const control = ['input', 'select', 'textarea'].includes(tag);
+    if (control ? ['hidden', 'checkbox', 'radio', 'submit', 'button', 'reset', 'image'].includes(el.type) : !el.hasAttribute('tabindex')) return null;
+    if (labelText(el) || el.getAttribute('aria-label')) return null;
+    let node = el.parentElement;
+    for (let i = 0; node && i < BESIDE_LEVELS && node !== doc.body; i++, node = node.parentElement) {
+      const lab = Array.from(node.querySelectorAll('label')).filter((x) => !x.control && !x.contains(el) && isVisible(x) && (x.compareDocumentPosition(el) & 4)).pop();
+      if (!lab) continue;
+      const raw = String(lab.textContent).replace(/[ \t\r\n]+/g, ' ').trim();
+      if (!raw || raw.length > TEXT_MAX || raw.includes('\u00a0') || (raw.includes('"') && raw.includes("'"))) return null;
+      const between = Array.from(node.querySelectorAll('input:not([type=hidden]),select,textarea'))
+        .some((x) => x !== el && !el.contains(x) && (lab.compareDocumentPosition(x) & 4) && (x.compareDocumentPosition(el) & 4));
+      if (between) return null;
+      const q = raw.includes('"') ? `'${raw}'` : `"${raw}"`;
+      const xpath = `//label[normalize-space(.)=${q}]/following::${tag}${control ? '' : `[@tabindex="${cssAttr(el.getAttribute('tabindex'))}"]`}[1]`;
+      try {
+        const res = doc.evaluate(xpath, doc, null, 7, null);
+        if (res.snapshotLength !== 1 || res.snapshotItem(0) !== el) return { text: stripRequired(raw), xpath: '' };
+      } catch { return { text: stripRequired(raw), xpath: '' }; }
+      return { text: stripRequired(raw), xpath };
+    }
+    return null;
+  }
+
   function scopedCandidates(el, cands, ctx, selfVisible) {
     const sels = ctx.cfg.scopeContainers || [];
-    const inner = cands.filter((c) => c.matchCount !== 1 && !c.ancestor && c.strategy !== 'css');
+    const inner = cands.filter((c) => c.matchCount !== 1 && !c.ancestor && c.strategy !== 'css' && c.strategy !== 'xpath');
     if (!inner.length || !sels.length) return [];
     const r = el.getRootNode();
     for (let node = el.parentElement; node; node = node.parentElement) {
@@ -578,6 +613,9 @@
       if (text) c.push({ strategy: 'text', value: text, tag, exact: true, score: SCORES.text, ...pick(countText(r, tag, text)) });
     }
 
+    const beside = labelBeside(el);
+    if (beside && beside.xpath) c.push({ strategy: 'xpath', value: beside.xpath, near: beside.text, score: SCORES.beside, matchCount: 1, totalCount: 1 });
+
     const path = cssPath(el, compiled);
     if (path) c.push({ strategy: 'css', value: path, css: path, score: SCORES.cssPath, fragile: true, ...pick(countCss(r, path)) });
 
@@ -598,12 +636,14 @@
     const id = el.id && !isUnstableValue(el.id, compiled) ? el.id : '';
     const name = el.getAttribute('name') || '';
     const role = roleOf(el);
+    const beside = labelBeside(el);
     return {
       tag,
       role,
       accessibleName: accessibleName(el),
       label: isFormControl(el) ? labelText(el) : '',
       ariaLabel: cleanText(el.getAttribute('aria-label') || ''),
+      ...(beside ? { near: beside.text } : {}),
       placeholder: cleanText(el.getAttribute('placeholder') || ''),
       title: cleanText(el.getAttribute('title') || ''),
       text: cleanText(el.innerText != null ? el.innerText : el.textContent),
@@ -623,7 +663,7 @@
     SCORES, SCOPE_PENALTY, compileUnstable, isUnstableValue, isIgnoredAttribute, cleanText, stripRequired, implicitRole,
     rankCandidates, rankFor, isTextBased, cssAttr, cssIdent,
     // DOM
-    openOrClosed, roleOf, accessibleName, labelText, nameWithoutOwnText, labelWithoutOwnText, isFormControl, isVisible, cssPath, closestDeep, shadowPath,
+    openOrClosed, roleOf, accessibleName, labelText, nameWithoutOwnText, labelWithoutOwnText, isFormControl, isVisible, cssPath, closestDeep, shadowPath, labelBeside,
     containerName, buildCandidates, describe,
   };
 })(globalThis);

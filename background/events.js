@@ -59,11 +59,29 @@ function lastUserIndex(events, from) {
  * - `pickDate` replaces the clicks inside the date picker (`inDatePicker`) recorded just before it in the same frame
  *   (at most `pickerClicks`). If no value change followed, those clicks were already kept (plan assumption 7).
  *   With `foldOpener` (owner decision 28) the click that opened the picker, just before those, is folded too.
+ * - decision T18: `submit` right after the click or Enter key that caused it says nothing new and is left out; a spinner
+ *   that overlaps the one before it is the same wait.
  * Anything else is appended.
  * @param {object[]} events
  * @param {any} e
  */
 export function foldEvent(events, e) {
+  if (e.type === 'submit') {
+    const i = lastUserIndex(events, events.length - 1);
+    const p = i >= 0 ? events[i] : null;
+    const cause = p && (p.type === 'click' || (p.type === 'keydown' && p.key === 'Enter'));
+    if (cause && (p.frame && p.frame.frameId) === (e.frame && e.frame.frameId) && Math.abs((e.ts || 0) - (p.ts || 0)) <= 500) return;
+  }
+  if (e.type === 'observe' && e.kind === 'spinner') {
+    const p = events[events.length - 1];
+    const end = (x) => (x.ts || 0) + (x.durationMs || 0);
+    if (p && p.type === 'observe' && p.kind === 'spinner' && p.url === e.url && p.ts <= end(e) && e.ts <= end(p)) {
+      const from = Math.min(p.ts, e.ts);
+      p.durationMs = Math.max(end(p), end(e)) - from;
+      p.ts = from;
+      return;
+    }
+  }
   if (e.type === 'dblclick') {
     const key = targetKey(e);
     for (let n = 0; n < 2; n++) {

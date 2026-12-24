@@ -90,16 +90,25 @@ export function formatContext(ctx) {
   return contextRows(ctx).map(([k, v]) => `- ${k}: ${v}`).join('\n') || 'No page context captured.';
 }
 
-/** SF-05 snapshot block: fields, buttons, links. */
+/** Decision T8 What a field allows, in words the model can use in a boundary case; '' when the page sets no limit. */
+export function limitsText(f) {
+  const l = (f && f.limits) || {};
+  const range = [l.min != null && `min ${l.min}`, l.max != null && `max ${l.max}`, l.step != null && l.step !== 'any' && `step ${l.step}`, l.minLength != null && `at least ${l.minLength} characters`, l.maxLength != null && `at most ${l.maxLength} characters`, l.pattern != null && `pattern ${l.pattern}`];
+  const list = l.options && l.options.length ? `choices: ${l.options.join(', ')}${l.moreOptions ? ` and ${l.moreOptions} more` : ''}` : '';
+  return [l.type, ...range, list].filter(Boolean).join('; ');
+}
+
+/** SF-05 snapshot block: fields, shown values, buttons, links. */
 export function formatSnapshot(snap) {
   if (!snap) return 'No page snapshot.';
   const out = [];
   if (snap.fields && snap.fields.length) {
-    out.push('Fields (label | name attribute | required | read-only | value):');
+    out.push('Fields (label | name attribute | required | read-only | value | limits set by the page, when it sets any):');
     for (const f of snap.fields) {
-      out.push(`- ${f.label || '?'} | ${f.name || '?'} | ${f.required ? 'required' : 'optional'} | ${f.readOnly ? 'read-only' : 'editable'} | ${f.value ?? ''}`);
+      out.push(`- ${f.label || '?'} | ${f.name || '?'} | ${f.required ? 'required' : 'optional'} | ${f.readOnly ? 'read-only' : 'editable'} | ${f.value ?? ''}${limitsText(f) ? ` | ${limitsText(f)}` : ''}`);
     }
   }
+  if (snap.shown && snap.shown.length) out.push('Shown values: ' + snap.shown.map((x) => `${x.name} = "${x.text}"`).join('; '));
   if (snap.buttons && snap.buttons.length) out.push('Buttons: ' + snap.buttons.join(', '));
   if (snap.links && snap.links.length) out.push('Links: ' + snap.links.map((l) => (l.href ? `${l.text} (${l.href})` : l.text)).join(', '));
   return out.join('\n') || 'No page snapshot.';
@@ -150,13 +159,14 @@ export function buildTestCasePrompt(input) {
     '- Write the happy path first, then the selected coverage types.',
     '- Steps must be executable by a manual tester using the on-screen labels exactly as shown (quote them).',
     '- Only use fields, buttons, pages and values present in the recording or snapshot. Never invent fields, buttons, pages, list options or messages. When a needed value is unknown, say "a valid <field label>".',
+    '- A field\'s limits (type, min, max, length, pattern, choices) are the ones the page sets. Boundary cases use them: the limit itself and one step beyond it. When the inputs show no limit, name the limit as an assumption in "preconditions"; never state one as a fact.',
     '- "module" is the area of the application under test, named as on screen (a menu entry, a page heading).',
     '- Values shown as <EMAIL_1>, <PHONE_2> and similar are masked placeholders. Keep them as they are.',
     '',
     '# Hard requirements',
     // GEN-06 batches: only when the run has more than one.
     ...(batch ? [`- This is batch ${batch.index + 1} of ${batch.total} of one suite. Cover different behavior from the cases listed as already generated.`] : []),
-    `- Return exactly ${count} test cases.`,
+    `- Return exactly ${count} test case${count === 1 ? '' : 's'}.`,
     `- IDs are consecutive: ${firstId} to ${lastId}, in order.`,
     '- Distribution by type:',
     typeLines,
@@ -236,7 +246,7 @@ export function buildTestCasePrompt(input) {
     for (const t of avoid.slice(0, AVOID_TITLES_MAX)) user.push(`- ${t}`);
     user.push('');
   }
-  user.push(`Generate exactly ${count} test cases (${firstId} to ${lastId}) as one JSON object.`);
+  user.push(count === 1 ? `Generate exactly 1 test case (${firstId}) as one JSON object.` : `Generate exactly ${count} test cases (${firstId} to ${lastId}) as one JSON object.`);
 
   return { system, builtInSystem, systemReplaced: !!override, user: user.join('\n'), distribution: dist, excludedEvents: excluded };
 }

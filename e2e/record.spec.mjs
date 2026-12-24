@@ -240,6 +240,14 @@ test('GEN-01 GEN-02 GEN-04 GEN-05 GEN-07 EXP-01 EXP-03 EXP-04 EXP-11 SEC-02 gene
 
   // Generate 6 cases.
   await panel.getByRole('tab', { name: 'Generate' }).click();
+  // Decision T15: 1 to 15; anything outside is moved to the nearest allowed number.
+  const max = panel.getByLabel('Max cases (1 to 15)');
+  for (const [typed, kept] of [['0', '1'], ['50', '15'], ['1', '1']]) {
+    await max.fill(typed);
+    await max.blur();
+    await expect(max).toHaveValue(kept);
+  }
+  await expect.poll(async () => (await storage(sw, 'settings')).generation.maxCases).toBe(1);
   await panel.getByLabel(/Max cases/).fill('6');
   await panel.getByLabel(/Max cases/).blur();
   await expect(panel.getByText(/Input ~/)).toBeVisible(); // LLM-08 estimate
@@ -337,7 +345,7 @@ test('GEN-02 prompt modes (decision 9): Advanced needs confirmation, is prefille
   const ta = panel.getByLabel('System prompt (replaces the built-in prompt)');
   await expect(ta).toBeVisible();
   await expect(panel.getByText(/Advanced mode replaces the system prompt/)).toBeVisible();
-  await expect(ta).toHaveValue(/^# Persona[\s\S]*Return exactly 15 test cases/);
+  await expect(ta).toHaveValue(/^# Persona[\s\S]*Return exactly 5 test cases/);
   await expect(ta).toHaveAttribute('maxlength', '12000');
   const stored = await waitForStorage(sw, 'settings', (s) => s.generation.promptMode === 'advanced');
   expect(stored.generation.systemPromptOverride).toMatch(/^# Persona/);

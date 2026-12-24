@@ -351,12 +351,13 @@ export async function addEvent(event, sender) {
     } else {
       foldEvent(r.events, e);
     }
+    if (e.type === 'observe' && e.kind === 'spinner' && !e.frame.frameId) requestSnapshot(500, true); // decision T19
     enforceCap(r);
     r.changedAt = Date.now();
     await setLocal(KEY, r);
     // REC-09 a screenshot after each user step (the merged change keeps its id, so its screenshot shows the final value).
     const stored = e.type === 'change' && r.events[r.events.length - 1] !== e ? mergeTarget(r.events) : e;
-    if (r.options.screenshots === 'on' && !AUTO_EVENT_TYPES.includes(e.type) && stored) {
+    if (r.options.screenshots === 'on' && !AUTO_EVENT_TYPES.includes(e.type) && stored && r.events.includes(stored)) {
       scheduleCapture({ recordingId: r.id, eventId: stored.id, tabId: sender.tab.id, windowId: sender.tab.windowId });
     }
     return { ok: true };
@@ -504,14 +505,23 @@ export async function hello(sender) {
 }
 
 let snapshotTimer = null;
+/** Decision T19: the waiting snapshot only replaces a stored one that holds less. */
+let snapshotRetake = false;
+/** Decision T19: how often an empty snapshot of an address was taken again. */
+let emptyRetries = { url: '', count: 0 };
+const snapshotSize = (s) => ((s && s.fields) || []).length + ((s && s.shown) || []).length;
 /** Debounced snapshot request (the SW may be stopped; a missed snapshot is retaken on the next navigation). */
-export function requestSnapshot(delayMs) {
+export function requestSnapshot(delayMs, retake = false) {
+  snapshotRetake = retake && (!snapshotTimer || snapshotRetake);
   if (snapshotTimer) clearTimeout(snapshotTimer);
-  snapshotTimer = setTimeout(() => { snapshotTimer = null; takeSnapshot().catch(() => {}); }, delayMs);
+  snapshotTimer = setTimeout(() => { snapshotTimer = null; takeSnapshot(snapshotRetake).catch(() => {}); }, delayMs);
 }
 
-/** SF-04 / SF-05 Ask the top frame for a snapshot and store it (one per URL, newest last). */
-export async function takeSnapshot() {
+/**
+ * SF-04 / SF-05 Ask the top frame for a snapshot and store it (one per URL, newest last).
+ * @param {boolean} [retake] decision T19: keep the stored snapshot of this address unless the new one holds more
+ */
+export async function takeSnapshot(retake = false) {
   const r0 = await getRecording();
   if (!r0 || r0.tabId == null) return { ok: false, error: 'No recording.' };
   const { sites } = await getSettings();
@@ -534,6 +544,12 @@ export async function takeSnapshot() {
       if (site.kind === 'site' && !pageUrl.siteAllowed(site, sites)) addWarning(r, `This page shows a frame from ${site.host}. Steps inside it are not recorded. To record them, add ${site.origin} in Settings, Test sites, and record again.`);
     }
     delete snap.frameOrigins;
+    if (r.active && snapshotSize(snap) === 0) {
+      emptyRetries = emptyRetries.url === snap.url ? { url: snap.url, count: emptyRetries.count + 1 } : { url: snap.url, count: 1 };
+      if (emptyRetries.count <= 3) requestSnapshot(2000, true);
+    }
+    const old = r.snapshots.find((s) => s.url === snap.url);
+    if (retake && old && snapshotSize(old) >= snapshotSize(snap)) return;
     r.snapshots = r.snapshots.filter((s) => s.url !== snap.url);
     r.snapshots.push(snap);
     if (r.snapshots.length > MAX_SNAPSHOTS) r.snapshots.splice(0, r.snapshots.length - MAX_SNAPSHOTS);

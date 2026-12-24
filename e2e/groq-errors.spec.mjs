@@ -64,7 +64,7 @@ test('TEST-04 LLM-05 a 429 with retry-after shows a countdown, retries and succe
   await mockNext(['rateLimit', 'ok'], 2);
   await panel.getByRole('button', { name: 'Generate test cases' }).click();
   await expect(panel.locator('#job-text')).toHaveText(/Groq rate limit reached\. Retrying in [12] s \(attempt 1 of 2\)\.\.\./, { timeout: 10_000 });
-  const results = await waitForStorage(sw, 'results', (r) => r && r.testCases && r.testCases.length === 15, 20_000);
+  const results = await waitForStorage(sw, 'results', (r) => r && r.testCases && r.testCases.length === 5, 20_000);
   expect(results.testCases[0].id).toBe('TC-001');
   expect((await storage(sw, 'job')).status).toBe('done');
   expect(consoleErrors).toEqual([]);
@@ -80,7 +80,7 @@ test('TEST-04 LLM-07 GEN-05 truncated output keeps the complete cases and warns'
   const notes = panel.locator('.msg-warning').filter({ hasText: 'Notes on this run' });
   await expect(notes).toContainText('incomplete JSON');
   await expect(notes).toContainText('The response was cut off at the output limit. Some cases may be missing.');
-  await expect(notes).toContainText('Received 3 of 15 requested cases.');
+  await expect(notes).toContainText('Received 3 of 5 requested cases.');
   expect(consoleErrors).toEqual([]);
 });
 
@@ -88,7 +88,7 @@ test('TEST-04 LLM-07 invalid JSON is repaired with a note; prose-only output fai
   const panel = await setup(context, sw, extensionId, consoleErrors);
   await mockNext(['invalidJson']);
   await panel.getByRole('button', { name: 'Generate test cases' }).click();
-  const results = await waitForStorage(sw, 'results', (r) => r && r.testCases && r.testCases.length === 15, 20_000);
+  const results = await waitForStorage(sw, 'results', (r) => r && r.testCases && r.testCases.length === 5, 20_000);
   expect(results.warnings.join(' ')).toMatch(/JSON repair/);
 
   await panel.getByRole('tab', { name: 'Generate' }).click();

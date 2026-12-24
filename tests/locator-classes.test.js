@@ -102,11 +102,11 @@ test('decision 107: the six classes add up to what the answer lists; the officia
     ],
   });
   const d = locatorDiagnostics(run);
-  assert.deepEqual(d.classes, { grounded: 1, derived: 1, missing: 1, malformed: 3, ungrounded: 1, misuse: 1 });
+  assert.deepEqual(d.classes, { grounded: 1, derived: 1, missing: 2, malformed: 2, ungrounded: 1, misuse: 1 });
   assert.equal(Object.values(d.classes).reduce((a, b) => a + b), 8);
   assert.deepEqual([d.generated, d.malformedPlaceholders], [8, 1]);
   assert.deepEqual(d.concrete, { total: 3, fromRecording: 2, rate: 2 / 3 });
-  assert.deepEqual([run.grounding.total, run.grounding.grounded, run.grounding.derived, run.grounding.ungrounded], [6, 1, 1, 4], 'official: no failed locator is left out');
+  assert.deepEqual([run.grounding.total, run.grounding.grounded, run.grounding.derived, run.grounding.ungrounded], [5, 1, 1, 3], 'official: every locator with a value (decision T11)');
   assert.equal(d.citations.missing, 1, 'citations are counted apart');
   assert.deepEqual(LOCATOR_CLASSES.map(([k]) => k), Object.keys(d.classes));
   assert.equal(locatorDiagnostics({ files: [] }), null);

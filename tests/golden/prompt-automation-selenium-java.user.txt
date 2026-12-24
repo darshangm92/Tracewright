@@ -6,8 +6,7 @@
 - Base URL (APP_URL), default: https://shop.example.test
 
 ## Page context
-- Path: /orders/new
-- Main heading: New Order
+- Path: /cart
 - UI language: en-US
 
 ## Login form (recorded; its steps are not replayed)
@@ -59,8 +58,12 @@ Expected result: The order is saved
 13. Check the URL contains "/orders/"
    assert: urlContains "/orders/" (on the page URL)
 
-## Page fields (latest page with fields: label | name attribute | required | read-only | value)
-- Order Name | Name | required | editable | 
+## Fields and shown values of the visited pages, newest page first (name | locator | kind | value when recorded | limits)
+### Page /cart
+- cart-total | css [data-test="cart-total"] | shown text | $117.00
+- Quantity | ? | optional, editable | 2 | number; min 1; max 99
+### Page /orders/new
+- Order Name | css input[name="Name"] | required, editable |  | at most 80 characters
 
 ## Reference script
 None. Use the default conventions.

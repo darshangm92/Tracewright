@@ -80,7 +80,10 @@ test('AUTO-08 decision 33 Done when: verify finds the broken locator, highlights
 
   await verifyNow();
   await expect(status.getByRole('definition').nth(2)).toHaveText('unverified not checked on the page');
-  await expect(verify.locator('#verify-summary')).toHaveText('0 of 3 locators pass on this page.');
+  await expect(verify.locator('#verify-summary')).toHaveText('None of the 3 locators is on this page. 3 belong to other pages. To check the rest, open and verify: /orders/new.');
+  // Decision T13: another page is not a failure, and nothing can be fixed from here.
+  await expect(row('L3').locator('.verify-unknown')).toHaveText('On another page');
+  await expect(row('L3').getByRole('button', { name: 'Fix L3 with AI' })).toHaveCount(0);
   await expect(row('L3')).toContainText('Recorded on the page /orders/new; the tab shows the page /orders/:id.');
 
   // Back on the recorded page: L1 passes (the hidden mobile Save does not count), L2 has no match, L3 passes.
@@ -89,12 +92,12 @@ test('AUTO-08 decision 33 Done when: verify finds the broken locator, highlights
   await expect.poll(async () => panel.evaluate(() => document.querySelector('#verify-section p.hint').textContent)).toContain('/orders/new');
   // GRD-02 "Verify only these": the verifier runs on L2 alone; focus moves to the result line.
   await grounding.getByRole('button', { name: 'Verify only these on the page (1)' }).click();
-  await expect(verify.locator('#verify-summary')).toHaveText('0 of 1 locator not from the recording pass on this page.');
+  await expect(verify.locator('#verify-summary')).toHaveText('0 of 1 locator not from the recording on this page passes.');
   await expect(verify.locator('#verify-summary')).toBeFocused();
   await expect(row('L2')).toContainText('No match: 0 matches');
   await expect(row('L1')).toContainText('Not checked');
   await verifyNow();
-  await expect(verify.locator('#verify-summary')).toHaveText('2 of 3 locators pass on this page.');
+  await expect(verify.locator('#verify-summary')).toHaveText('2 of 3 locators on this page pass.');
   // Decision 129: the hidden mobile copy of Save is not in the accessibility tree, so a role locator does not count it at
   // all, as getByRole does not (it was "2 matches, 1 visible" before). The recorder's own count keeps it (decision 7).
   await expect(row('L1')).toContainText('Exactly one visible match: 1 visible');
@@ -147,9 +150,15 @@ test('AUTO-08 decision 33 Done when: verify finds the broken locator, highlights
 
   // Verify again: everything passes.
   await verifyNow();
-  await expect(verify.locator('#verify-summary')).toHaveText('3 of 3 locators pass on this page.');
+  await expect(verify.locator('#verify-summary')).toHaveText('3 of 3 locators on this page pass.');
   await expect(status.getByRole('definition').nth(2)).toHaveText('accepted all 3 locators matched one visible element on their recorded page');
   await expect(status).toContainText('Not execution-ready');
+  // Decision T13: on the next page of the journey the results of this one are kept.
+  await page.goto(FIXTURE + '/orders/1042');
+  await expect.poll(async () => panel.evaluate(() => document.querySelector('#verify-section p.hint').textContent)).toContain('/orders/1042');
+  await verifyNow();
+  await expect(verify.locator('#verify-summary')).toHaveText('None of the 3 locators is on this page. 3 belong to other pages, 3 passed there.');
+  await expect(row('L1')).toContainText('Checked earlier, on its own page.');
   expect(consoleErrors).toEqual([]);
 });
 
@@ -173,7 +182,7 @@ test('AUTO-08 decision 33 locators in the cross-origin line editor frame: right 
   await panel.getByRole('tab', { name: 'Automation' }).click();
   const verify = panel.locator('#verify-section');
   await verify.getByRole('button', { name: 'Verify locators' }).click();
-  await expect(verify.locator('#verify-summary')).toHaveText('1 of 4 locators pass on this page.');
+  await expect(verify.locator('#verify-summary')).toHaveText('1 of 4 locators on this page pass.');
   const results = verify.getByRole('region', { name: 'Locator results' });
   const row = (id) => results.getByRole('row').filter({ has: panel.getByRole('rowheader', { name: new RegExp(`^${id}`) }) });
   await expect(row('F1')).toContainText(/Exactly one visible match: (1 visible|\d+ matches, 1 visible)/);

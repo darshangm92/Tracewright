@@ -221,7 +221,7 @@
         <li><strong>Correct the context</strong>: fix the title, heading, breadcrumb, tab or record ID. Corrections are sent instead of the detected values.</li>
         <li><strong>User story and acceptance criteria</strong>: lines starting with "AC", "Given" or a number become criteria (AC-1, AC-2…). Results then shows which cases cover each one.</li>
         <li><strong>User role</strong>: who ran the flow, for example "Sales employee". Used as the user of each case and for Permissions coverage. Name the role, not the person.</li>
-        <li><strong>Page snapshot</strong>: the fields, buttons and links Tracewright read on the last pages.</li>
+        <li><strong>Page snapshot</strong>: the fields with their limits (minimum, maximum, length, choices), the marked values, buttons and links Tracewright read on the last pages.</li>
         <li><strong>Prompt packs</strong>: focus areas for the flow: Forms and validation; Search, filters and tables; Cart and checkout; Login and sessions; File uploads; Roles and permissions. You can edit them or add your own in Tools.</li>
       </ol>
       <div class="example"><div class="label">Example: story and criteria</div><div class="body" style="font-size:8.8pt">
@@ -252,7 +252,7 @@
       <h3 style="margin-top:0">Options</h3>
       <ul class="dots">
         <li><strong>Model</strong>, temperature and, for GPT-OSS models, reasoning effort.</li>
-        <li><strong>Language</strong> of the cases and <strong>Max cases</strong> (5 to 50).</li>
+        <li><strong>Language</strong> of the cases and <strong>Max cases</strong> (1 to 15).</li>
         <li><strong>Coverage types</strong>: Functional, Negative, Boundary, Edge Case, UI, Accessibility, Security, Usability, Permissions, Pricing &amp; Calculation, Data Integrity, Integration.</li>
         <li><strong>Priorities</strong> and <strong>detail level</strong> (concise, standard, detailed).</li>
         <li>The <strong>estimate</strong> shows expected tokens and cost before anything is sent.</li>
@@ -420,7 +420,7 @@
 <section class="page">
   <div class="sec"><div class="num">11</div><h2>Verify locators and Fix with AI</h2></div>
   <div class="cols c2">
-    <figure><div class="shot crop" style="height:116mm"><img src="img/automation-verify.png" alt="" style="margin-top:-8mm"></div><figcaption>Verify locators: 2 of 4 pass; L1 and L4 need a fix</figcaption></figure>
+    <figure><div class="shot crop" style="height:116mm"><img src="img/automation-verify.png" alt="" style="margin-top:-4mm"></div><figcaption>Verify locators: 2 of 4 pass; L1 and L4 need a fix</figcaption></figure>
     <figure><div class="shot crop" style="height:116mm"><img src="img/automation-fix.png" alt="" style="margin-top:-26mm"></div><figcaption>Fix with AI: the proposed locator and code change</figcaption></figure>
   </div>
   <div class="cols c2" style="margin-top:5mm">
@@ -430,6 +430,8 @@
         locator from the script is checked on the live page. A locator passes only with <strong>exactly one visible
         match</strong> in its frame, on the page where it was recorded, and inside a dialog if it was recorded in one. When
         hidden copies also match, the result says that it passes only with a visibility filter.</p>
+      <p>A journey over several pages is checked page by page: the summary counts the locators of the open page and names
+        the pages still to open. Results of pages you verified before are kept.</p>
       <p><strong>Highlight</strong> outlines and numbers the matches on the page (dashed: hidden);
         <strong>Clear highlights</strong> removes them.</p>
       <div class="example"><div class="label">Example</div><div class="body">

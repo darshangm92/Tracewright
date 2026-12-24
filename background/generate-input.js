@@ -1,5 +1,5 @@
 // GEN-01 Assemble the generation input from settings and the recording. Pure: shared by the job and the panel estimate.
-import { MAX_CASES_MIN, MAX_CASES_MAX } from '../shared/constants.js';
+import { CRITERIA_CASES_MAX, clampMaxCases } from '../shared/constants.js';
 import { masking } from '../shared/dual.js';
 import { withoutFakePaths } from '../shared/fake-path.js';
 import { effectiveSiteConfig } from '../shared/settings.js';
@@ -33,7 +33,7 @@ export function generationOptions(settings) {
   const g = settings.generation;
   return {
     language: g.language,
-    maxCases: Math.min(MAX_CASES_MAX, Math.max(MAX_CASES_MIN, Math.round(Number(g.maxCases) || 15))),
+    maxCases: clampMaxCases(g.maxCases),
     coverage: g.coverage && g.coverage.length ? g.coverage : ['Functional'],
     priorities: g.priorities && g.priorities.length ? g.priorities : ['High'],
     detail: g.detail || 'standard',
@@ -62,7 +62,7 @@ export function buildGenerationRequest(settings, stored, extras = {}) {
   const options = generationOptions(settings);
   const focus = extras.focus && extras.focus.criteria && extras.focus.criteria.length ? extras.focus : null;
   // GEN-10 uncovered-criteria run: one case per uncovered criterion (plan assumption 15).
-  if (focus) options.maxCases = Math.min(MAX_CASES_MAX, Math.max(1, focus.criteria.length));
+  if (focus) options.maxCases = Math.min(CRITERIA_CASES_MAX, Math.max(1, focus.criteria.length));
   const story = parseStory(recording && recording.story ? recording.story.text : '');
   const login = splitLoginSteps(recording ? recording.events : [], effectiveSiteConfig(settings).login);
   const sections = { ...((settings.generation && settings.generation.sections) || {}), ...(extras.sections || {}) };

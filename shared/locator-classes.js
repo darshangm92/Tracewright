@@ -121,6 +121,7 @@ export function locatorDiagnostics(run) {
   });
   const problems = ((run.locatorReport && run.locatorReport.problems) || []).filter((p) => !p.recovered);
   for (const p of problems) items.push({ id: p.id || `#${p.index}`, class: 'malformed', ...(p.placeholder ? { placeholder: true } : {}) });
+  for (const id of (run.locatorReport && run.locatorReport.missing) || []) items.push({ id, class: 'missing' }); // decision T11
   const n = (c) => items.filter((i) => i.class === c).length;
   const fromRecording = n('grounded') + n('derived');
   const total = fromRecording + n('ungrounded');

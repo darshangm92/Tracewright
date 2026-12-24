@@ -6,7 +6,7 @@
 // it. Owner decision 37: an unknown price is said before Fix with AI is called.
 import { STORAGE_KEYS } from '../../../shared/constants.js';
 import { applyLocatorFix } from '../../../shared/automation.js';
-import { acceptanceHelp, seenAsText, visibilityNote } from '../../../shared/verify-check.js';
+import { acceptanceHelp, carryResults, seenAsText, verifySummary, visibilityNote } from '../../../shared/verify-check.js';
 import { mergeVerification } from '../../../shared/execution-readiness.js';
 import { masking } from '../../../shared/dual.js';
 import { buildFixRequest } from '../../../background/fix-input.js';
@@ -16,7 +16,7 @@ import { startModelJob } from '../../lib/budget.js';
 import { unpricedNote } from '../../../background/llm/usage.js';
 
 /** Panel-only state: the last verification of this run, and what is in progress. */
-const ui = { runId: null, result: null, busy: '', msg: null, highlighted: '', subset: 0 };
+const ui = { runId: null, result: null, busy: '', msg: null, highlighted: '', subset: [] };
 let lastKey = '';
 
 function locText(l) {
@@ -49,21 +49,23 @@ export function verifySection(container) {
     const fixed = (run.fixes || []).some((f) => f.locatorId === l.id);
     const suggested = !fixed && (run.suggestions || []).some((x) => x.locatorId === l.id);
     const flagged = flaggedIds(run).includes(l.id);
-    const cls = !res ? 'verify-unknown' : res.confirmed ? 'verify-pass' : res.ok ? 'verify-unknown' : 'verify-fail';
+    // Decision T13: a locator of another page is not a failure, and it cannot be fixed from here.
+    const elsewhere = !!res && (res.earlier || res.status === 'wrongPage');
+    const cls = !res || res.status === 'wrongPage' ? 'verify-unknown' : res.confirmed ? 'verify-pass' : res.ok ? 'verify-unknown' : 'verify-fail';
     return h('tr', {},
       h('th', { scope: 'row' }, h('strong', { text: l.id || '?' }), l.intent ? h('div', { class: 'hint', text: l.intent }) : null, fixed ? h('div', { class: 'hint', text: 'Fixed with AI' }) : null, flagged ? h('div', { class: 'hint', text: 'Not from the recording' }) : null, suggested ? h('div', { class: 'hint', text: 'Unresolved; unverified suggestion saved' }) : null),
       h('td', { class: 'mono', text: show(locText(l)) + ((l.framePath || []).length ? ` (frame ${l.framePath.map((f) => f.selector).join(' > ')})` : '') }),
-      h('td', {}, h('span', { class: cls, text: res ? res.text : 'Not checked' }), res && res.detail ? h('div', { class: 'hint', text: res.detail }) : null, seenAsText(res) ? h('div', { class: 'hint', text: seenAsText(res) }) : null, visibilityNote(res) ? h('div', { class: 'hint', text: visibilityNote(res) }) : null),
+      h('td', {}, h('span', { class: cls, text: res ? res.text : 'Not checked' }), res && res.earlier ? h('div', { class: 'hint', text: 'Checked earlier, on its own page.' }) : null, res && res.detail ? h('div', { class: 'hint', text: res.detail }) : null, seenAsText(res) ? h('div', { class: 'hint', text: seenAsText(res) }) : null, visibilityNote(res) ? h('div', { class: 'hint', text: visibilityNote(res) }) : null),
       h('td', {}, h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn btn-small', text: 'Highlight', 'aria-label': `Highlight ${l.id}`, disabled: !canRun, on: { click: () => highlight(l) } }),
-        res && !res.confirmed ? h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Fix with AI', 'aria-label': `Fix ${l.id} with AI`, disabled: !canRun || !!keyBlock([state.settings.model]), on: { click: () => fix(l, res) } }) : null)));
+        res && !res.confirmed && !elsewhere ? h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Fix with AI', 'aria-label': `Fix ${l.id} with AI`, disabled: !canRun || !!keyBlock([state.settings.model]), on: { click: () => fix(l, res) } }) : null)));
   });
   const failed = job && job.kind === 'fixLocator' && job.status === 'failed' ? message('error', job.error || 'Fix with AI failed.') : null;
   const running = job && job.kind === 'fixLocator' && jobRunning() ? h('p', { class: 'hint', role: 'status', text: job.progress }) : null;
   const priceNote = unpricedNote(state.settings.model, state.settings.pricing);
   setChildren(container,
     h('h2', { text: 'Verify locators' }),
-    h('p', { class: 'hint', text: `Checks the page open in this tab${state.tab.url ? ` (${state.tab.url})` : ''}. A locator passes with exactly one visible match in its frame, on the page where it was recorded.` }),
+    h('p', { class: 'hint', text: `Checks the page open in this tab${state.tab.url ? ` (${state.tab.url})` : ''}. A locator passes with exactly one visible match in its frame, on the page where it was recorded. For a journey over several pages, open each page and verify again: earlier results are kept.` }),
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'btn btn-primary', text: ui.busy === 'verify' ? 'Verifying…' : 'Verify locators', disabled: !canRun, on: { click: () => verify() } }),
       h('button', { type: 'button', class: 'btn', text: 'Clear highlights', disabled: state.tab.id == null, on: { click: clear } })),
@@ -90,9 +92,7 @@ export function flaggedIds(run) {
 }
 
 function summaryText(r, run) {
-  const pass = Object.values(r.results).filter((x) => x.confirmed).length;
-  if (!ui.subset) return `${pass} of ${run.locators.length} locators pass on this page.`;
-  return `${pass} of ${ui.subset} locator${ui.subset === 1 ? '' : 's'} not from the recording ${pass === 1 && ui.subset === 1 ? 'passes' : 'pass'} on this page.`;
+  return ui.subset.length ? verifySummary(r.results, ui.subset, 'not from the recording') : verifySummary(r.results, run.locators.map((l) => l.id));
 }
 
 /** AUTO-08 Run the verifier on every locator, or (GRD-02) on just the given ones. */
@@ -105,12 +105,12 @@ async function verify(subset) {
   const res = await sendMessage({ type: 'verify:run', tabId: state.tab.id, locators: list });
   ui.busy = '';
   if (res.ok) {
-    ui.result = res;
-    ui.subset = subset ? list.length : 0;
+    ui.result = { ...res, results: carryResults(ui.result && ui.result.results, res.results, !!ui.result && ui.result.url === res.url) };
+    ui.subset = subset ? list.map((l) => l.id) : [];
     // Decision 98: kept with the run, so the validation status and the exports know what was checked on the page.
     const cur = state.automation;
     if (cur && cur.id === run.id) await setLocal(STORAGE_KEYS.automation, { ...cur, verification: mergeVerification(cur.verification, res) });
-    announce(summaryText(res, run));
+    announce(summaryText(ui.result, run));
   } else setMsg('error', res.error || 'The page could not be checked.');
   refresh();
 }

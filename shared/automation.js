@@ -133,6 +133,10 @@ export function withoutLoginSnapshots(recording, loginCfg) {
   return kept.length === snaps.length ? recording : { ...recording, snapshots: kept };
 }
 
+/** Decision T14 The names of a link or button that opens a login page. */
+const SIGN_IN = /^(?:sign|log)[\s-]?in$|^(?:sign|log)[\s-]?in (?:to|or|\/)\b|^login$/i;
+const PASSIVE = new Set(['observe', 'consoleError', 'netError']);
+
 /**
  * AUTO-05 Split recorded events into the ones to automate and the login steps the login strategy replaces.
  * Values typed during login (a username) are returned so the code checks can flag them if they leak into code; `form`
@@ -151,6 +155,14 @@ export function splitLoginSteps(events, loginCfg) {
     const page = pageOf(e.url);
     (isLogin[i] || (e.type === 'navigate' && loginPages.has(page) && !usedPages.has(page)) ? removed : kept).push(e);
   });
+  // Decision T14: the "Sign in" click that led to a removed login page has no place in a case that starts signed in.
+  for (let k = kept.length - 1; k >= 0; k--) {
+    const e = kept[k];
+    if (e.type !== 'click' || !SIGN_IN.test(String((e.target && (e.target.accessibleName || e.target.text)) || '').trim())) continue;
+    const next = all.slice(all.indexOf(e) + 1).find((x) => !PASSIVE.has(x.type));
+    if (next && removed.includes(next)) removed.push(...kept.splice(k, 1));
+  }
+  removed.sort((a, b) => all.indexOf(a) - all.indexOf(b));
   const typed = removed
     .filter((e) => (e.type === 'change' || e.type === 'select') && !e.masked && e.value && String(e.value).length >= 3)
     .map((e) => String(e.value));
@@ -355,6 +367,14 @@ export function normalizeLocator(loc) {
   return out;
 }
 
+/** Decision T11 Does a gap already name this missing locator: by its id, or by most of the words of its intent? */
+function gapNames(gap, l) {
+  const g = ` ${norm(gap)} `;
+  if (l.id && g.includes(` ${norm(l.id)} `)) return true;
+  const words = [...new Set(norm(l.intent).split(' ').filter((w) => w.length > 2 && !['the', 'and', 'for', 'locator'].includes(w)))];
+  return words.length > 0 && words.filter((w) => g.includes(` ${w}`)).length >= Math.max(1, Math.ceil(words.length * 0.6));
+}
+
 /**
  * Decision 91 The scripts that depend on a rejected locator. `certain`: the entry names the file in `usedIn`, or its
  * value (its name, for a role) is in the code. When an entry says neither, as an empty string does, nothing shows
@@ -483,6 +503,14 @@ export function processAutomation(parsed, opts) {
   }
   const locatorReport = { generated: rawLocators.length, accepted: locators.length, malformed: malformed.length, recovered: malformed.length - dropped.length, dropped: dropped.length, problems: malformed };
   let gaps = strList(parsed.gaps);
+  // Decision T11: an entry without a value is a note that the locator is missing. It is one gap, not an ungrounded locator.
+  const missingLocators = locators.filter((l) => !l.value.trim());
+  if (missingLocators.length) {
+    locators = locators.filter((l) => l.value.trim());
+    locatorReport.accepted = locators.length;
+    locatorReport.missing = missingLocators.map((l) => l.id || '');
+    gaps = [...gaps, ...missingLocators.filter((l) => !gaps.some((g) => gapNames(g, l))).map((l) => `No locator for ${l.intent || l.id || 'an element'}${l.intent && l.id ? ` (${l.id})` : ''}: the recording does not hold one.`)];
+  }
   const assumptions = strList(parsed.assumptions);
   let deviations = strList(parsed.deviations);
   if (!opts.hasReference && deviations.length) {
@@ -602,6 +630,7 @@ export function mergeRuns(prev, next) {
       malformed: prev.locatorReport.malformed + next.locatorReport.malformed,
       recovered: (prev.locatorReport.recovered || 0) + (next.locatorReport.recovered || 0),
       dropped: prev.locatorReport.dropped + next.locatorReport.dropped,
+      ...(prev.locatorReport.missing || next.locatorReport.missing ? { missing: [...(prev.locatorReport.missing || []), ...(next.locatorReport.missing || [])] } : {}),
       problems: [...prev.locatorReport.problems, ...next.locatorReport.problems],
     } : next.locatorReport || prev.locatorReport || null,
     maskMap: next.maskMap && next.maskMap.length >= (prev.maskMap || []).length ? next.maskMap : prev.maskMap,

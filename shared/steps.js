@@ -6,9 +6,12 @@ const q = (s) => `"${String(s).replace(/"/g, '\\"')}"`;
 /** Short on-screen name for a recorded target. */
 export function targetLabel(t) {
   if (!t) return '';
-  const name = t.label || t.accessibleName || t.ariaLabel || t.placeholder || t.title || t.text || t.name || t.id;
+  // Decision T17: the label beside a field names it; beside another element (a custom drop-down) it says where that is.
+  const field = ['input', 'select', 'textarea'].includes(t.tag);
+  const name = t.label || (field && t.near) || t.accessibleName || t.ariaLabel || t.placeholder || t.title || t.text || t.name || t.id;
   const kind = t.role || t.tag || 'element';
-  return name ? `${kind} ${q(name)}` : kind;
+  const at = t.near && !field ? ` at ${q(t.near)}` : '';
+  return (name ? `${kind} ${q(name)}` : kind) + at;
 }
 
 /**
@@ -35,6 +38,7 @@ function baseLocatorText(c) {
     case 'placeholder': return `placeholder=${q(c.value)}`;
     case 'title': return `title=${q(c.value)}`;
     case 'text': return `text=${q(c.value)}`;
+    case 'xpath': return `xpath=${c.value}`;
     case 'css': return `css=${c.value}${c.fragile ? ' (fragile)' : ''}`;
     default: return `${c.strategy}=${q(c.value)}`;
   }

@@ -34,9 +34,12 @@ function sampleRecording() {
       url: 'https://shop.example.test/orders/1042',
       context: { path: '/orders/1042', pageTitle: 'Acme - 200 Widgets | Shop', heading: 'Acme - 200 Widgets', breadcrumb: ['Orders', 'Acme - 200 Widgets'], activeTab: 'Details', recordId: '1042', lang: 'en-US', actions: ['Edit', 'Clone'], sections: ['Contacts', 'Quotes'] },
       fields: [
-        { label: 'Order Name', name: 'name', required: true, readOnly: false, value: 'Acme - 200 Widgets' },
+        { label: 'Order Name', name: 'name', required: true, readOnly: false, value: 'Acme - 200 Widgets', limits: { minLength: '3', maxLength: '80', pattern: '[A-Za-z0-9 -]+' } },
+        { label: 'Quantity', name: 'qty', required: true, readOnly: false, value: '2', limits: { type: 'number', min: '1', max: '99', step: '1' } },
+        { label: 'Channel', name: 'channel', required: false, readOnly: false, value: 'Web', limits: { options: ['Web', 'Phone'], moreOptions: 4 } },
         { label: 'Probability (%)', name: 'probability', required: false, readOnly: true, value: '20' },
       ],
+      shown: [{ name: 'order-total', text: '$117.00', locators: [] }],
       buttons: ['Edit', 'Clone', 'Delete'],
       links: [{ text: 'Acme Corp', href: '/customers/2077' }],
     }],
@@ -105,7 +108,7 @@ test('SEC-02 / GEN-01 generation request masks emails before sending, keeps reco
   assert.match(req.user, /<EMAIL_1>/);
   assert.match(req.user, /1042/);
   assert.equal(req.maskedValues, 1);
-  assert.equal(req.options.maxCases, 15);
+  assert.equal(req.options.maxCases, 5);
   assert.ok(req.estimate.inputTokens > 0);
 });
 
@@ -234,7 +237,7 @@ test('GEN-01 LLM-08 generation request sends the advanced override and estimates
   assert.equal(req.systemReplaced, true);
   assert.equal(req.builtInSystem, normal.builtInSystem);
   // GEN-06: with 15 cases in batches of 10 the prefill is the whole run's prompt, not batch 1's.
-  assert.match(req.builtInSystem, /Return exactly 15 test cases/);
+  assert.match(req.builtInSystem, /Return exactly 5 test cases/);
   assert.ok(req.estimate.inputTokens < normal.estimate.inputTokens);
 });
 
@@ -251,7 +254,7 @@ test('SEC-02 an Advanced system prompt is masked before sending, with the same p
 test('GEN-02 the built-in prompt can be built without a recording, for the Advanced prefill (decision 9)', () => {
   const req = buildGenerationRequest(defaultSettings(), null);
   assert.match(req.builtInSystem, /^# Persona/);
-  assert.match(req.builtInSystem, /Return exactly 15 test cases/);
+  assert.match(req.builtInSystem, /Return exactly 5 test cases/);
 });
 
 function depthRecording() {

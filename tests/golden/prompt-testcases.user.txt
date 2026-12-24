@@ -21,9 +21,12 @@
 9. Click button "Save" [locator: data-testid="save-order"]
 
 ## Page snapshot 1 of 1 (/orders/1042)
-Fields (label | name attribute | required | read-only | value):
-- Order Name | name | required | editable | Acme - 200 Widgets
+Fields (label | name attribute | required | read-only | value | limits set by the page, when it sets any):
+- Order Name | name | required | editable | Acme - 200 Widgets | at least 3 characters; at most 80 characters; pattern [A-Za-z0-9 -]+
+- Quantity | qty | required | editable | 2 | number; min 1; max 99; step 1
+- Channel | channel | optional | editable | Web | choices: Web, Phone and 4 more
 - Probability (%) | probability | optional | read-only | 20
+Shown values: order-total = "$117.00"
 Buttons: Edit, Clone, Delete
 Links: Acme Corp (/customers/2077)
 

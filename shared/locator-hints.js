@@ -190,6 +190,8 @@ function seleniumBy(c, target, inShadow, dq) {
     }
     case 'css':
       return { kind: 'css', value: c.value };
+    case 'xpath': // decision T17
+      return inShadow ? null : { kind: 'xpath', value: c.value };
     default:
       return null; // label: the visible label text includes the required marker, so it is not a reliable XPath handle
   }

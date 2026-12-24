@@ -15,6 +15,7 @@ Derive manual test cases from the recorded user journey, the page snapshot, the 
 - Write the happy path first, then the selected coverage types.
 - Steps must be executable by a manual tester using the on-screen labels exactly as shown (quote them).
 - Only use fields, buttons, pages and values present in the recording or snapshot. Never invent fields, buttons, pages, list options or messages. When a needed value is unknown, say "a valid <field label>".
+- A field's limits (type, min, max, length, pattern, choices) are the ones the page sets. Boundary cases use them: the limit itself and one step beyond it. When the inputs show no limit, name the limit as an assumption in "preconditions"; never state one as a fact.
 - "module" is the area of the application under test, named as on screen (a menu entry, a page heading).
 - Values shown as <EMAIL_1>, <PHONE_2> and similar are masked placeholders. Keep them as they are.
 

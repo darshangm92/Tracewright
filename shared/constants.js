@@ -51,9 +51,17 @@ export const COVERAGE_TYPES = [
 export const DEFAULT_COVERAGE = ['Functional', 'Negative', 'Boundary'];
 export const PRIORITIES = ['High', 'Medium', 'Low'];
 export const DETAIL_LEVELS = ['concise', 'standard', 'detailed'];
-export const MAX_CASES_MIN = 5;
-export const MAX_CASES_MAX = 50;
-export const MAX_CASES_DEFAULT = 15;
+export const MAX_CASES_MIN = 1; // decision T15 (5 to 50 before)
+export const MAX_CASES_MAX = 15;
+export const MAX_CASES_DEFAULT = 5;
+/** GEN-10 One case for each uncovered criterion: that run follows the story, not Max cases. */
+export const CRITERIA_CASES_MAX = 50;
+
+/** GEN-02 / decision T15 Max cases within its bounds; anything that is not a number gives the default. */
+export function clampMaxCases(v) {
+  const n = String(v ?? '').trim() === '' ? NaN : Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(MAX_CASES_MAX, Math.max(MAX_CASES_MIN, n)) : MAX_CASES_DEFAULT;
+}
 export const CUSTOM_PROMPT_MAX = 6000;
 /** Owner decision 9: Advanced mode replaces the whole system prompt. */
 export const ADVANCED_PROMPT_MAX = 12000;

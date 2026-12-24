@@ -93,9 +93,9 @@ test('decision 106: every other fault still rejects the locator', () => {
     assert.deepEqual(r.locators.map((l) => l.id), ['OK'], what);
     assert.ok(r.locatorReport.problems[0].errors.length, `${what}: the fault is named`);
   }
-  // The schema itself is unchanged: an empty value without a null name is accepted as before, and never grounded.
+  // The schema itself is unchanged: an empty value without a null name is no format error. Decision T11: it is a gap.
   const empty = run([{ id: 'E', strategy: 'xpath', value: '', steps: [3] }], { grounding: uploadEvidence() });
-  assert.deepEqual([counts(empty), empty.grounding.items[0].verdict], [[1, 1, 0, 0, 0], 'ungrounded']);
+  assert.deepEqual([counts(empty), empty.grounding.items, empty.gaps.length], [[1, 0, 0, 0, 0], [], 1]);
 });
 
 test('decision 106: several faults in one locator are all reported; removing the null name does not hide the rest', () => {

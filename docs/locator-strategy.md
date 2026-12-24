@@ -57,7 +57,8 @@ What changes:
 1. A stable attribute or id, by CSS.
 2. Exact text with XPath `normalize-space(.)='Save'`, outside shadow roots only. Never `contains()`: it matches "Save and new" as well.
 3. `role`, `title` and `aria-label` attributes in CSS, for example `div[role='dialog']`.
-4. Structural CSS, plus the chain of shadow hosts.
+4. The label beside a field, by XPath, when the label is not linked to it.
+5. Structural CSS, plus the chain of shadow hosts.
 
 A role without one of these attributes (a plain `<button>`) cannot be searched by role in Selenium. `getAccessibleName()` and `getAriaRole()` cannot find an element, but they can confirm one.
 
@@ -87,7 +88,10 @@ More than one match stops the wait at once, on purpose: the locator is wrong, an
 
 - **Unstable values are dropped** before anything is ranked.
 - **Counts:** each candidate is counted on the page. `matchCount` counts visible matches and `totalCount` all of them. When hidden copies exist, the step list shows "(visible only)".
-- **Order:** uniqueness first, then role and name (95), test attribute (90), stable id (86), `name` (85), `data-field` (84), label (75), placeholder (70), title (65), text (60), structural CSS (20).
+- **Order:** uniqueness first, then role and name (95), test attribute (90), stable id (86), `name` (85), `data-field` (84), label (75), placeholder (70), title (65), text (60), the label beside a field (55), structural CSS (20).
+- **The label beside a field:** some apps show a `<label>` that is not linked to its field. The field then has no name. The recorder takes the nearest such label before the field and records `//label[normalize-space(.)="Username"]/following::input[1]`, but only when this finds exactly that field on the page. Ask the app's developers to link the label (`for` and `id`): a role and name locator is better, and screen reader users need it too.
+- **Record IDs in attributes** (UUIDs, ULIDs, long numbers) make the attribute unstable: `data-test="product-01J..."` names one record and not one control.
+- **Page snapshots** list the fields of each page with the locators that were unique there, and the values the app marks with a test attribute (a total, a price). Scripts can use them for elements that no step touched.
 - **Scoping:** a candidate that is not unique on the page is counted again inside its nearest unique container and scores 3 less.
 - **Shadow DOM:** the chain of shadow hosts is recorded with one CSS selector per hop.
 - **Masked values** never become part of a locator.
