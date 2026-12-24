@@ -1,18 +1,18 @@
 // Settings tab (section 5.2): API keys per cloud provider (SEC-01, LLM-13), models (LLM-02, LLM-11), GEN-11 budget, advanced limits and pricing
 // (LLM-03, 05, 06, 08, 09, GEN-06 batch size, GEN-09 review model),
-// production allowlist (SF-02), other sites (SEC-05), masking (SEC-02), unstable patterns (REC-04),
-// Salesforce selector config (rule 0.1 #4), developer base URL (LLM-12), clear all data; LLM-10 local model (Ollama,
+// test sites (SEC-05, decision 163), masking (SEC-02), unstable patterns (REC-04),
+// page selector config (rule 0.1 #4), developer base URL (LLM-12), clear all data; LLM-10 local model (Ollama,
 // owner decisions 49 and 50).
 import { TIMEOUT_MIN_S, TIMEOUT_MAX_S, BATCH_SIZE_MIN, BATCH_SIZE_MAX, DEFAULT_MODEL, STORAGE_KEYS } from '../../shared/constants.js';
 import { clampBatchSize } from '../../shared/batching.js';
 import { defaultSettings, editedLimitTables } from '../../shared/settings.js';
-import { sfConfig, sfUrl, masking } from '../../shared/dual.js';
+import { siteConfig, pageUrl, masking } from '../../shared/dual.js';
 import { formatUsd, monthKey } from '../../background/llm/usage.js';
 import { shotUsageText } from '../../shared/screenshots.js';
 import { allShotMeta } from '../lib/shots.js';
 import { PRESETS, SOURCES, LAYOUTS, PROFILES_MAX, PROFILE_COLUMNS_MAX, allProfiles, duplicateProfile, validateProfile } from '../../shared/exporters/tm-profiles.js';
 import { h, setChildren, field, checkbox, select, message, debounce, confirmDialog, announce, toast } from '../lib/ui.js';
-import { state, saveSettings, savePanel, sendMessage, refreshKeyStatus, modelIds, keyBlock, savedOptionLabel, unavailableReason, nav } from '../lib/store.js';
+import { state, saveSettings, savePanel, sendMessage, refreshKeyStatus, allowSite, modelIds, keyBlock, savedOptionLabel, unavailableReason, nav } from '../lib/store.js';
 import { PROVIDERS, CLOUD_PROVIDERS, PROVIDER_DEFAULT_MODELS, hostPermissionFor } from '../../shared/providers.js';
 import { checkLocalUrl, ollamaOriginsSetting, isLocalModel, modelLabel, toLocalModelId, DEFAULT_LOCAL_URL } from '../../shared/local-model.js';
 
@@ -28,8 +28,7 @@ export function mount(container) {
   els.usage = h('div', { class: 'section' });
   els.budget = h('div', { class: 'section' });
   els.advanced = h('div', { class: 'section' });
-  els.allowlist = h('div', { class: 'section' });
-  els.sites = h('div', { class: 'section' });
+  els.sites = h('div', { class: 'section', id: 'test-sites' });
   els.masking = h('div', { class: 'section' });
   els.unstable = h('div', { class: 'section' });
   els.sfcfg = h('div', { class: 'section' });
@@ -37,18 +36,17 @@ export function mount(container) {
   els.danger = h('div', { class: 'section' });
   els.help = h('div', { class: 'section', id: 'help' });
   els.profiles = h('div', { class: 'section', id: 'export-profiles' });
-  setChildren(container, els.key, els.models, els.local, els.usage, els.budget, els.advanced, els.allowlist, els.sites, els.masking, els.unstable, els.sfcfg, els.profiles, els.dev, els.help, els.danger);
+  setChildren(container, els.key, els.models, els.local, els.usage, els.budget, els.advanced, els.sites, els.masking, els.unstable, els.sfcfg, els.profiles, els.dev, els.help, els.danger);
   renderKey();
   renderModels();
   renderLocal();
   renderUsage();
   renderBudget();
   renderAdvanced();
-  renderAllowlist();
   renderSites();
   renderMasking();
   renderUnstable();
-  renderSfConfig();
+  renderSiteConfig();
   renderDev();
   renderProfiles();
   renderHelp();
@@ -66,11 +64,12 @@ function renderHelp() {
   };
   setChildren(els.help,
     h('h2', { text: 'Help' }),
-    h('p', { class: 'hint', text: 'The getting-started checklist on the Record tab: open an org, record a flow, choose how to generate, generate test cases. Steps you completed stay ticked.' }),
+    h('p', { class: 'hint', text: 'The getting-started checklist on the Record tab: open the app you want to test, record a flow, choose how to generate, generate test cases. Steps you completed stay ticked.' }),
     h('button', { type: 'button', class: 'btn', text: 'Show getting started', on: { click: show } }));
 }
 
 export function update(changed) {
+  if (changed.has('settings')) renderSites();
   // SEC-01 the key section depends on the key state (saved, encrypted, locked).
   if ((changed.has('keyStatus') || changed.has('settings')) && keyViewSig() !== lastKeyView) renderKey();
   // Decision 65.1 rule 6: the development override changes whether Chrome will ask; only that sentence is redrawn.
@@ -506,57 +505,48 @@ function renderAdvanced() {
         }))));
 }
 
-// ------------------------------------------------------------ SF-02 production allowlist
+// ------------------------------------------------------------ SEC-05 test sites (decision 163)
 
-let allowMsg = '';
-function renderAllowlist() {
-  const list = state.settings.productionAllowlist || [];
-  const host = h('input', { type: 'text', placeholder: 'mycompany.my.salesforce.com', spellcheck: 'false' });
-  const confirmHost = h('input', { type: 'text', spellcheck: 'false' });
+let siteMsg = { kind: '', text: '' };
+let siteDraft = '';
+let sitesKey = '';
+/** SEC-05 The allowed sites, and a form to allow one that is not open (a new tab's site, a frame's site). */
+function renderSites() {
+  const list = state.settings.sites || [];
+  const k = JSON.stringify([list, siteMsg]);
+  if (k === sitesKey) return;
+  sitesKey = k;
+  const address = h('input', { type: 'url', id: 'site-address', placeholder: 'https://test.example.com', spellcheck: 'false', value: siteDraft, on: { input: (e) => { siteDraft = e.target.value; } } });
+  const sure = h('input', { type: 'checkbox', id: 'site-sure' });
   const add = async () => {
-    const a = host.value.trim().toLowerCase();
-    const b = confirmHost.value.trim().toLowerCase();
-    if (!a || a !== b) { allowMsg = 'Type the same host name in both fields to confirm.'; renderAllowlist(); return; }
-    const org = sfUrl.detectOrg(`https://${a}/`);
-    if (!org.isSalesforce || org.orgType !== 'Production') { allowMsg = `${a} is not a Production Salesforce host. Only Production hosts need the allowlist.`; renderAllowlist(); return; }
-    if (!list.includes(a)) await saveSettings({ productionAllowlist: [...list, a] });
-    allowMsg = `${a} allowed. Pages on this host show a warning bar while you work.`;
-    renderAllowlist();
-  };
-  setChildren(els.allowlist,
-    h('details', { open: list.length > 0 || !!allowMsg },
-      h('summary', {}, h('h2', { text: 'Production allowlist', style: 'display:inline' })),
-      h('div', { style: 'margin-top:8px' },
-        h('p', { class: 'hint', text: 'Recording is blocked on Production orgs. Add a host only if you must record there.' }),
-        list.length ? h('ul', {}, list.map((x) => h('li', {}, h('code', { text: x }), ' ',
-          h('button', { type: 'button', class: 'btn btn-small', text: 'Remove', 'aria-label': `Remove ${x}`, on: { click: async () => { await saveSettings({ productionAllowlist: list.filter((y) => y !== x) }); allowMsg = `${x} removed.`; renderAllowlist(); } } }))))
-          : h('p', { class: 'hint', text: 'No hosts allowed.' }),
-        field('Host', host),
-        field('Type the host again to confirm', confirmHost),
-        h('button', { type: 'button', class: 'btn btn-danger', text: 'Allow this production host', on: { click: add } }),
-        allowMsg ? h('p', { class: 'hint', role: 'status', text: allowMsg, style: 'margin-top:6px' }) : null)));
-}
-
-// ------------------------------------------------------------ SEC-05 optional <all_urls>
-
-async function renderSites() {
-  const granted = await chrome.permissions.contains({ origins: ['<all_urls>'] });
-  const grant = async () => {
-    const ok = await chrome.permissions.request({ origins: ['<all_urls>'] });
-    if (ok) await sendMessage({ type: 'perm:sync' });
+    const site = pageUrl.detectSite(address.value.trim());
+    if (site.kind === 'none') siteMsg = { kind: 'error', text: 'Enter a web address that starts with https:// or http://.' };
+    else if (site.kind === 'local') siteMsg = { kind: 'info', text: 'Pages on this computer are recorded without being added here.' };
+    else if (!sure.checked) siteMsg = { kind: 'error', text: `Confirm that ${site.host} is a test environment first.` };
+    else {
+      const res = await allowSite(site.origin);
+      siteMsg = res.ok ? { kind: 'ok', text: `${site.host} can be recorded now.` } : { kind: 'error', text: res.error };
+      if (res.ok) siteDraft = '';
+    }
+    announce(siteMsg.text);
     renderSites();
   };
-  const revoke = async () => {
-    await chrome.permissions.remove({ origins: ['<all_urls>'] });
-    await sendMessage({ type: 'perm:sync' });
+  const remove = async (origin) => {
+    const res = await sendMessage({ type: 'site:remove', origin });
+    siteMsg = res.ok ? { kind: 'ok', text: `${origin} removed. Recordings made there are kept.` } : { kind: 'error', text: res.error };
+    announce(siteMsg.text);
     renderSites();
   };
   setChildren(els.sites,
-    h('h2', { text: 'Record on any site' }),
-    h('p', { class: 'hint', text: 'Salesforce hosts and local test pages work by default. Grant access to all sites only to record non-Salesforce apps.' }),
-    granted
-      ? h('div', { class: 'row' }, h('span', { text: 'Access to all sites is granted.' }), h('button', { type: 'button', class: 'btn btn-small', text: 'Revoke', on: { click: revoke } }))
-      : h('button', { type: 'button', class: 'btn', text: 'Allow recording on any site', on: { click: grant } }));
+    h('h2', { text: 'Test sites' }),
+    h('p', { class: 'hint', text: 'Tracewright records only these sites and pages on this computer (localhost). Each site is allowed once, by its exact address. To record the open page, use the Record tab; add a site here when a new tab or a frame of your app uses another address.' }),
+    list.length ? h('ul', { 'aria-label': 'Test sites' }, list.map((s) => h('li', {}, h('code', { text: s.origin }), ' ',
+      h('button', { type: 'button', class: 'btn btn-small', text: 'Remove', 'aria-label': `Remove ${s.origin}`, on: { click: () => remove(s.origin) } }))))
+      : h('p', { class: 'hint', text: 'No test sites yet.' }),
+    field('Site address', address),
+    h('label', { class: 'check' }, sure, ' This is a test environment, not a live system'),
+    h('button', { type: 'button', class: 'btn', id: 'site-add', text: 'Allow this site', on: { click: add } }),
+    siteMsg.text ? message(siteMsg.kind, siteMsg.text) : null);
 }
 
 // ------------------------------------------------------------ SEC-02 masking
@@ -575,7 +565,7 @@ function renderMasking() {
     },
   });
   const enabled = new Set(m.detectors);
-  const names = { SESSION: 'Salesforce session ids', SID: 'sid= URL parameters', EMAIL: 'Emails', IBAN: 'IBANs', CARD: 'Payment cards (Luhn)', SSN: 'SSN-like numbers', PHONE: 'Phone numbers' };
+  const names = { SESSION: 'Salesforce session IDs', SID: 'sid= URL parameters', TOKEN: 'Access tokens (JWT, Bearer)', EMAIL: 'Emails', IBAN: 'IBANs', CARD: 'Payment cards (Luhn)', SSN: 'SSN-like numbers', PHONE: 'Phone numbers' };
   setChildren(els.masking,
     h('details', {},
       h('summary', {}, h('h2', { text: 'Masking', style: 'display:inline' })),
@@ -587,7 +577,7 @@ function renderMasking() {
             if (on) enabled.add(d); else enabled.delete(d);
             saveSettings({ masking: { detectors: masking.ALL_DETECTORS.filter((x) => enabled.has(x)) } });
           }))),
-        h('p', { class: 'hint', text: 'Detected values are replaced with placeholders such as <EMAIL_1>. Record ids are never masked.' }),
+        h('p', { class: 'hint', text: 'Detected values are replaced with placeholders such as <EMAIL_1>. Record IDs are never masked.' }),
         h('button', { type: 'button', class: 'btn btn-small', text: 'Reset masking', on: { click: async () => { await saveSettings({ masking: defaultSettings().masking }); renderMasking(); } } }))));
 }
 
@@ -613,33 +603,33 @@ function renderUnstable() {
       h('div', { style: 'margin-top:8px' },
         field('One regular expression per line', ta, 'Locator candidates whose id, name or test attribute matches are dropped.'),
         err,
-        h('button', { type: 'button', class: 'btn btn-small', text: 'Reset to defaults', on: { click: async () => { await saveSettings({ unstablePatterns: sfConfig.unstablePatterns.slice() }); renderUnstable(); } } }))));
+        h('button', { type: 'button', class: 'btn btn-small', text: 'Reset to defaults', on: { click: async () => { await saveSettings({ unstablePatterns: siteConfig.unstablePatterns.slice() }); renderUnstable(); } } }))));
 }
 
-// ------------------------------------------------------------ Salesforce selector config (rule 0.1 #4)
+// ------------------------------------------------------------ Page selector config (rule 0.1 #4)
 
-function renderSfConfig() {
+function renderSiteConfig() {
   const err = h('div', { 'aria-live': 'polite' });
-  const ta = h('textarea', { class: 'mono', rows: '8', spellcheck: 'false', value: JSON.stringify(state.settings.sfConfigOverrides || {}, null, 2) });
+  const ta = h('textarea', { class: 'mono', rows: '8', spellcheck: 'false', value: JSON.stringify(state.settings.siteConfigOverrides || {}, null, 2) });
   const apply = async () => {
     let parsed;
     try { parsed = JSON.parse(ta.value || '{}'); } catch (e) { setChildren(err, message('error', 'Not valid JSON: ' + e.message)); return; }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { setChildren(err, message('error', 'Enter a JSON object, for example {"observe": {"toast": [".my-toast"]}}.')); return; }
-    await saveSettings({ sfConfigOverrides: parsed });
+    await saveSettings({ siteConfigOverrides: parsed });
     setChildren(err, message('ok', 'Selector overrides applied. Pages being recorded pick them up now.'));
   };
   setChildren(els.sfcfg,
     h('details', {},
-      h('summary', {}, h('h2', { text: 'Salesforce selector config', style: 'display:inline' })),
+      h('summary', {}, h('h2', { text: 'Page selector config', style: 'display:inline' })),
       h('div', { style: 'margin-top:8px' },
         h('p', { class: 'hint', text: 'Override any default selector or URL pattern with JSON. Objects merge; arrays replace.' }),
         field('Overrides (JSON)', ta),
         err,
         h('div', { class: 'row' },
           h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Apply', on: { click: apply } }),
-          h('button', { type: 'button', class: 'btn btn-small', text: 'Clear overrides', on: { click: async () => { await saveSettings({ sfConfigOverrides: {} }); renderSfConfig(); } } })),
+          h('button', { type: 'button', class: 'btn btn-small', text: 'Clear overrides', on: { click: async () => { await saveSettings({ siteConfigOverrides: {} }); renderSiteConfig(); } } })),
         h('details', { style: 'margin-top:8px' }, h('summary', { text: 'Show defaults' }),
-          h('pre', { class: 'mono', style: 'white-space:pre-wrap;font-size:11px', text: JSON.stringify(sfConfig, null, 2) })))));
+          h('pre', { class: 'mono', style: 'white-space:pre-wrap;font-size:11px', text: JSON.stringify(siteConfig, null, 2) })))));
 }
 
 // ------------------------------------------------------------ LLM-12 developer options (hidden)
@@ -744,7 +734,7 @@ function profileEditor(user) {
 
 function renderDanger() {
   const clear = async () => {
-    const ok = await confirmDialog('Clear all data?', 'This deletes every API key (encrypted or not), the recording, the recordings library, screenshots, results, run history, usage totals and every setting. It cannot be undone.', 'Clear all data', true);
+    const ok = await confirmDialog('Clear all data?', 'This deletes every API key (encrypted or not), the list of test sites and the access to them, the recording, the recordings library, screenshots, results, run history, usage totals and every setting. It cannot be undone.', 'Clear all data', true);
     if (!ok) return;
     const res = await sendMessage({ type: 'data:clearAll' });
     toast(res.ok ? 'All data cleared.' : res.error || 'Clearing failed.');

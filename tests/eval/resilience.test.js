@@ -185,7 +185,7 @@ test('EVAL-01 decision 81 through the extension client and an HTTP 429: long Ret
 // ------------------------------------------------------------------ (2) locator measurement integrity
 
 const AUTO_OPTS = { framework: 'selenium', language: 'Java', caseIds: ['TC-001'] };
-const FILE = { path: 'src/test/java/OpportunityTests.java', role: 'spec', content: 'class OpportunityTests { @Test void tc001() {} }\n' };
+const FILE = { path: 'src/test/java/OrderTests.java', role: 'spec', content: 'class OrderTests { @Test void tc001() {} }\n' };
 
 test('EVAL-01 / GRD-02 decision 81 malformed locators are reported with their schema errors, never silently dropped', () => {
   const run = processAutomation({

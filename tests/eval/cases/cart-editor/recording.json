@@ -1,0 +1,520 @@
+{
+  "format": "tracewright-recording",
+  "version": 1,
+  "exportedAt": "2026-12-15T00:00:00.000Z",
+  "valuesMasked": false,
+  "recording": {
+    "id": "ab3cada6-ad55-4ff9-b3a7-8658f7183e24",
+    "name": "Quantity change and calculate in the cart editor",
+    "tags": [
+      "eval"
+    ],
+    "site": {
+      "host": "localhost",
+      "origin": "http://localhost:4310",
+      "kind": "local"
+    },
+    "lang": "en-US",
+    "startedAt": 1798072939252,
+    "stoppedAt": 1798072940124,
+    "events": [
+      {
+        "frame": {
+          "frameId": 0,
+          "isTop": true
+        },
+        "framePath": [],
+        "fromUrl": "",
+        "id": "4401e3a4-93c1-4260-a0e0-e17d626f0252",
+        "target": null,
+        "ts": 1798072939252,
+        "type": "navigate",
+        "url": "http://localhost:4310/cart-nested"
+      },
+      {
+        "column": "QUANTITY",
+        "columnField": "quantity",
+        "frame": {
+          "frameId": 4,
+          "isTop": false,
+          "url": "http://127.0.0.1:4311/cart-nested?frame=1"
+        },
+        "framePath": [
+          {
+            "candidates": [
+              {
+                "css": "iframe[name=\"cart-frame\"]",
+                "matchCount": 1,
+                "score": 85,
+                "strategy": "name",
+                "totalCount": 1,
+                "value": "cart-frame"
+              },
+              {
+                "css": "[title=\"Cart editor\"]",
+                "exact": true,
+                "matchCount": 1,
+                "score": 65,
+                "strategy": "title",
+                "totalCount": 1,
+                "value": "Cart editor"
+              },
+              {
+                "css": "#app > iframe",
+                "fragile": true,
+                "matchCount": 1,
+                "score": 20,
+                "strategy": "css",
+                "totalCount": 1,
+                "value": "#app > iframe"
+              }
+            ],
+            "name": "cart-frame",
+            "selector": "iframe[name=\"cart-frame\"]",
+            "shadowPath": [],
+            "src": "/cart-nested",
+            "title": "Cart editor"
+          }
+        ],
+        "gridName": "Cart lines",
+        "id": "34289ef9-27ee-4d43-b648-4e1d8b704c9a",
+        "lang": "en",
+        "masked": false,
+        "newValue": "7",
+        "oldValue": "5",
+        "rowKey": "WID-200",
+        "rowKeyColumn": "PRODUCT CODE",
+        "rowKeyFrom": "column",
+        "rowLabel": "Widget Premium",
+        "target": {
+          "accessibleName": "Quantity",
+          "ariaLabel": "Quantity",
+          "candidates": [
+            {
+              "exact": true,
+              "matchCount": 1,
+              "name": "Quantity",
+              "role": "spinbutton",
+              "score": 95,
+              "strategy": "role",
+              "totalCount": 1,
+              "value": "spinbutton"
+            },
+            {
+              "ancestor": true,
+              "attr": "data-field",
+              "css": "[data-field=\"quantity\"]",
+              "inner": "spinbutton",
+              "matchCount": 1,
+              "score": 83,
+              "strategy": "attr",
+              "totalCount": 1,
+              "value": "quantity"
+            },
+            {
+              "css": "div > input",
+              "fragile": true,
+              "matchCount": 1,
+              "score": 20,
+              "strategy": "css",
+              "totalCount": 1,
+              "value": "div > input"
+            }
+          ],
+          "checkState": "",
+          "customAncestors": [
+            "cart-table-row",
+            "cart-table",
+            "cart-fixture-app"
+          ],
+          "id": "",
+          "inputType": "number",
+          "label": "",
+          "name": "",
+          "placeholder": "",
+          "role": "spinbutton",
+          "shadowPath": [
+            {
+              "closed": false,
+              "host": "html > body > cart-fixture-app",
+              "matchCount": 1,
+              "tag": "cart-fixture-app",
+              "totalCount": 1
+            },
+            {
+              "closed": false,
+              "host": "cart-table",
+              "matchCount": 1,
+              "tag": "cart-table",
+              "totalCount": 1
+            },
+            {
+              "closed": false,
+              "host": "cart-table-row",
+              "matchCount": 3,
+              "tag": "cart-table-row",
+              "totalCount": 3
+            }
+          ],
+          "tag": "input",
+          "testAttributes": {},
+          "text": "",
+          "title": "",
+          "visible": true
+        },
+        "ts": 1798072939446,
+        "type": "gridEdit",
+        "url": "http://127.0.0.1:4311/cart-nested?frame=1"
+      },
+      {
+        "frame": {
+          "frameId": 4,
+          "isTop": false,
+          "url": "http://127.0.0.1:4311/cart-nested?frame=1"
+        },
+        "framePath": [
+          {
+            "candidates": [
+              {
+                "css": "iframe[name=\"cart-frame\"]",
+                "matchCount": 1,
+                "score": 85,
+                "strategy": "name",
+                "totalCount": 1,
+                "value": "cart-frame"
+              },
+              {
+                "css": "[title=\"Cart editor\"]",
+                "exact": true,
+                "matchCount": 1,
+                "score": 65,
+                "strategy": "title",
+                "totalCount": 1,
+                "value": "Cart editor"
+              },
+              {
+                "css": "#app > iframe",
+                "fragile": true,
+                "matchCount": 1,
+                "score": 20,
+                "strategy": "css",
+                "totalCount": 1,
+                "value": "#app > iframe"
+              }
+            ],
+            "name": "cart-frame",
+            "selector": "iframe[name=\"cart-frame\"]",
+            "shadowPath": [],
+            "src": "/cart-nested",
+            "title": "Cart editor"
+          }
+        ],
+        "id": "a5f5f047-3048-4229-b40f-954cef3473bc",
+        "lang": "en",
+        "target": {
+          "accessibleName": "Calculate",
+          "ariaLabel": "",
+          "candidates": [
+            {
+              "exact": true,
+              "matchCount": 1,
+              "name": "Calculate",
+              "role": "button",
+              "score": 95,
+              "strategy": "role",
+              "totalCount": 1,
+              "value": "button"
+            },
+            {
+              "css": "#mainButton",
+              "matchCount": 1,
+              "score": 86,
+              "strategy": "id",
+              "totalCount": 1,
+              "value": "mainButton"
+            },
+            {
+              "exact": true,
+              "matchCount": 1,
+              "score": 60,
+              "strategy": "text",
+              "tag": "c-button",
+              "totalCount": 1,
+              "value": "Calculate"
+            },
+            {
+              "css": "#mainButton",
+              "fragile": true,
+              "matchCount": 1,
+              "score": 20,
+              "strategy": "css",
+              "totalCount": 1,
+              "value": "#mainButton"
+            }
+          ],
+          "checkState": "",
+          "customAncestors": [
+            "c-button",
+            "cart-custom-action",
+            "cart-fixture-app"
+          ],
+          "id": "mainButton",
+          "inputType": "",
+          "label": "",
+          "name": "",
+          "placeholder": "",
+          "role": "button",
+          "shadowPath": [
+            {
+              "closed": false,
+              "host": "html > body > cart-fixture-app",
+              "matchCount": 1,
+              "tag": "cart-fixture-app",
+              "totalCount": 1
+            },
+            {
+              "closed": false,
+              "host": "div > cart-custom-action:nth-of-type(6)",
+              "matchCount": 1,
+              "tag": "cart-custom-action",
+              "totalCount": 1
+            }
+          ],
+          "tag": "c-button",
+          "testAttributes": {},
+          "text": "Calculate",
+          "title": "",
+          "visible": true
+        },
+        "ts": 1798072939544,
+        "type": "click",
+        "url": "http://127.0.0.1:4311/cart-nested?frame=1"
+      },
+      {
+        "auto": true,
+        "durationMs": 406,
+        "frame": {
+          "frameId": 4,
+          "isTop": false,
+          "url": "http://127.0.0.1:4311/cart-nested?frame=1"
+        },
+        "framePath": [
+          {
+            "candidates": [
+              {
+                "css": "iframe[name=\"cart-frame\"]",
+                "matchCount": 1,
+                "score": 85,
+                "strategy": "name",
+                "totalCount": 1,
+                "value": "cart-frame"
+              },
+              {
+                "css": "[title=\"Cart editor\"]",
+                "exact": true,
+                "matchCount": 1,
+                "score": 65,
+                "strategy": "title",
+                "totalCount": 1,
+                "value": "Cart editor"
+              },
+              {
+                "css": "#app > iframe",
+                "fragile": true,
+                "matchCount": 1,
+                "score": 20,
+                "strategy": "css",
+                "totalCount": 1,
+                "value": "#app > iframe"
+              }
+            ],
+            "name": "cart-frame",
+            "selector": "iframe[name=\"cart-frame\"]",
+            "shadowPath": [],
+            "src": "/cart-nested",
+            "title": "Cart editor"
+          }
+        ],
+        "id": "d8aa2bf8-03b5-4fa5-9d96-9080f88b3fe7",
+        "kind": "spinner",
+        "lang": "en",
+        "selector": "[class*=\"spinner\" i]",
+        "target": null,
+        "ts": 1798072939546,
+        "type": "observe",
+        "url": "http://127.0.0.1:4311/cart-nested?frame=1"
+      },
+      {
+        "frame": {
+          "frameId": 4,
+          "isTop": false,
+          "url": "http://127.0.0.1:4311/cart-nested?frame=1"
+        },
+        "framePath": [
+          {
+            "candidates": [
+              {
+                "css": "iframe[name=\"cart-frame\"]",
+                "matchCount": 1,
+                "score": 85,
+                "strategy": "name",
+                "totalCount": 1,
+                "value": "cart-frame"
+              },
+              {
+                "css": "[title=\"Cart editor\"]",
+                "exact": true,
+                "matchCount": 1,
+                "score": 65,
+                "strategy": "title",
+                "totalCount": 1,
+                "value": "Cart editor"
+              },
+              {
+                "css": "#app > iframe",
+                "fragile": true,
+                "matchCount": 1,
+                "score": 20,
+                "strategy": "css",
+                "totalCount": 1,
+                "value": "#app > iframe"
+              }
+            ],
+            "name": "cart-frame",
+            "selector": "iframe[name=\"cart-frame\"]",
+            "shadowPath": [],
+            "src": "/cart-nested",
+            "title": "Cart editor"
+          }
+        ],
+        "id": "0b68de34-1073-4cf0-a2ce-8b9c411f55d3",
+        "lang": "en",
+        "target": {
+          "accessibleName": "Quick Save",
+          "ariaLabel": "",
+          "candidates": [
+            {
+              "exact": true,
+              "matchCount": 1,
+              "name": "Quick Save",
+              "role": "button",
+              "score": 95,
+              "strategy": "role",
+              "totalCount": 1,
+              "value": "button"
+            },
+            {
+              "css": "#mainButton",
+              "matchCount": 1,
+              "score": 86,
+              "strategy": "id",
+              "totalCount": 1,
+              "value": "mainButton"
+            },
+            {
+              "exact": true,
+              "matchCount": 1,
+              "score": 60,
+              "strategy": "text",
+              "tag": "c-button",
+              "totalCount": 1,
+              "value": "Quick Save"
+            },
+            {
+              "css": "#mainButton",
+              "fragile": true,
+              "matchCount": 1,
+              "score": 20,
+              "strategy": "css",
+              "totalCount": 1,
+              "value": "#mainButton"
+            }
+          ],
+          "checkState": "",
+          "customAncestors": [
+            "c-button",
+            "cart-custom-action",
+            "cart-fixture-app"
+          ],
+          "id": "mainButton",
+          "inputType": "",
+          "label": "",
+          "name": "",
+          "placeholder": "",
+          "role": "button",
+          "shadowPath": [
+            {
+              "closed": false,
+              "host": "html > body > cart-fixture-app",
+              "matchCount": 1,
+              "tag": "cart-fixture-app",
+              "totalCount": 1
+            },
+            {
+              "closed": false,
+              "host": "div > cart-custom-action:nth-of-type(5)",
+              "matchCount": 1,
+              "tag": "cart-custom-action",
+              "totalCount": 1
+            }
+          ],
+          "tag": "c-button",
+          "testAttributes": {},
+          "text": "Quick Save",
+          "title": "",
+          "visible": true
+        },
+        "ts": 1798072940006,
+        "type": "click",
+        "url": "http://127.0.0.1:4311/cart-nested?frame=1"
+      }
+    ],
+    "snapshots": [
+      {
+        "buttons": [],
+        "context": {
+          "actions": [],
+          "activeTab": "",
+          "breadcrumb": [],
+          "heading": "Cart C-00042",
+          "lang": "en-US",
+          "path": "/cart-nested",
+          "recordId": "",
+          "sections": []
+        },
+        "durationMs": 1,
+        "fields": [],
+        "links": [
+          {
+            "href": "/orders",
+            "text": "Orders"
+          },
+          {
+            "href": "/orders/new",
+            "text": "New Order"
+          },
+          {
+            "href": "/cart",
+            "text": "Cart editor"
+          },
+          {
+            "href": "/errors",
+            "text": "Errors page"
+          }
+        ],
+        "takenAt": 1798072940118,
+        "title": "Order desk",
+        "url": "http://localhost:4310/cart-nested"
+      }
+    ],
+    "warnings": [],
+    "dropped": 0,
+    "contextOverride": null,
+    "story": {
+      "text": ""
+    },
+    "runningUser": {
+      "role": ""
+    }
+  }
+}

@@ -2,6 +2,7 @@
 // are fixed). Owner decision 39: screenshots appear as neutral references; the model never sees an image. Pure.
 import { evidenceLine } from '../../shared/bug-report.js';
 import { persona } from './persona.js';
+import { formatContext } from './testcases.js';
 
 /** Decision 78 (H): 2 since the shared persona (PRM-01). */
 export const BUG_PROMPT_VERSION = 2;
@@ -13,7 +14,7 @@ const SYSTEM = [
   '- Expected result: what should have happened, as stated or clearly implied by the tester\'s description. If it is not stated or clearly implied, set expected.needsConfirmation to true and write what the tester must confirm, starting with "Needs confirmation:".',
   '- Actual result: what happened, from the description and the evidence. If neither shows it, set actual.needsConfirmation to true in the same way.',
   '- You cannot see screenshots; only their file names are listed. Never describe what a screenshot shows. Never claim that an error, observation or screenshot proves more than its text says.',
-  '- Title: at most 120 characters, specific: what fails, where (object or page), and under which condition. No severity words, no ticket prefixes.',
+  '- Title: at most 120 characters, specific: what fails, where (page or area), and under which condition. No severity words, no ticket prefixes.',
   '- Severity: Critical (data loss or corruption, a security exposure, or a core flow blocked with no workaround); Major (a core function fails or gives wrong results, and a workaround exists); Minor (a non-core function or a cosmetic problem with an impact on use); Trivial (cosmetic, no impact on use). Give a one-sentence reason based on the facts.',
   'Output: exactly one JSON object, no prose and no code fences:',
   '{"title": "string", "expected": {"text": "string", "needsConfirmation": false}, "actual": {"text": "string", "needsConfirmation": false}, "severity": {"value": "Critical | Major | Minor | Trivial", "reason": "string"}}',
@@ -28,11 +29,9 @@ export function buildBugReportPrompt(input) {
   const f = input.facts;
   const ctx = input.context || {};
   const user = [
-    '## Salesforce context',
-    `- Org type: ${f.environment.orgType || 'unknown'}`,
-    ctx.objectApiName ? `- Object: ${ctx.objectApiName}` : null,
-    ctx.pageType ? `- Page type: ${ctx.pageType}` : null,
-    `- User context: ${f.environment.userContext}`,
+    '## Page context',
+    formatContext({ path: ctx.path, heading: ctx.heading }),
+    `- User role: ${f.environment.userContext}`,
     '',
     '## What went wrong (the tester\'s words)',
     input.description || '(no description)',
@@ -47,6 +46,6 @@ export function buildBugReportPrompt(input) {
     ...f.gaps.map((g) => `- ${g}`),
     '',
     'Write the title, expected result, actual result and severity as the JSON object described.',
-  ].filter((l) => l !== null).join('\n');
+  ].join('\n');
   return { system: SYSTEM, user, version: BUG_PROMPT_VERSION };
 }

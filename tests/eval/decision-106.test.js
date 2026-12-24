@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { processAutomation, normalizeLocator } from '../../shared/automation.js';
 import { validate, AUTOMATION_LOCATOR_SCHEMA } from '../../shared/schema.js';
-import { sfConfig } from '../../shared/dual.js';
+import { siteConfig } from '../../shared/dual.js';
 import { defaultSettings } from '../../shared/settings.js';
 import { buildAutomationRequest } from '../../background/automate-input.js';
 import { loadCases } from '../../tools/eval/run.mjs';
@@ -12,7 +12,7 @@ import { rawAnswer, artifactCounts } from '../../tools/eval/integrity.js';
 
 const FILE = { path: 'tests/InteractionsTests.cs', role: 'spec', content: 'public class InteractionsTests { public void tc_001() { By.XPath("//a"); } }\n' };
 const CHANGE_OWNER = { id: 'L2', intent: 'Change Owner menu item', strategy: 'xpath', value: "//button[normalize-space(.)='Change Owner']", name: null, framePath: [], shadowPath: [], usedIn: ['tests/InteractionsTests.cs'], steps: [3] };
-const OPPORTUNITIES = { id: 'L5', intent: 'Opportunities link', strategy: 'xpath', value: "//a[normalize-space(.)='Opportunities']", name: null, framePath: [], shadowPath: [], usedIn: ['tests/InteractionsTests.cs'], steps: [] };
+const OPPORTUNITIES = { id: 'L5', intent: 'Orders link', strategy: 'xpath', value: "//a[normalize-space(.)='Orders']", name: null, framePath: [], shadowPath: [], usedIn: ['tests/InteractionsTests.cs'], steps: [] };
 
 /** The evidence of the upload benchmark recording, as the extension builds it for a request. */
 function uploadEvidence() {
@@ -44,7 +44,7 @@ test('decision 106: both D100 upload XPath locators are kept; only the null name
 
 test('decision 106: recovery says nothing about grounding or the citation; both are judged on the recording', () => {
   const evidence = uploadEvidence();
-  const r = run([CHANGE_OWNER, { ...CHANGE_OWNER, id: 'L9', steps: [2] }, { ...CHANGE_OWNER, id: 'L10', value: "//button[normalize-space(.)='Not Recorded']" }], { grounding: evidence, sfConfig });
+  const r = run([CHANGE_OWNER, { ...CHANGE_OWNER, id: 'L9', steps: [2] }, { ...CHANGE_OWNER, id: 'L10', value: "//button[normalize-space(.)='Not Recorded']" }], { grounding: evidence, siteConfig });
   const [own, wrongStep, invented] = r.grounding.items;
   assert.deepEqual([own.verdict, own.matchedSteps.includes(3), own.citation], ['grounded', true, 'ok']);
   assert.deepEqual([wrongStep.verdict, wrongStep.citation], ['grounded', 'incorrect']);
@@ -57,7 +57,7 @@ test('decision 106: valid CSS and XPath locators are untouched, an empty optiona
     { id: 'A', strategy: 'css', value: '#att' },
     { id: 'B', strategy: 'xpath', value: '//a' },
     { id: 'C', strategy: 'css', value: '#att', name: '' },
-    { id: 'D', strategy: 'xpath', value: '//a', name: 'Opportunities' },
+    { id: 'D', strategy: 'xpath', value: '//a', name: 'Orders' },
   ]) {
     assert.equal(normalizeLocator(ok), ok, 'the same object');
     assert.deepEqual(counts(run([ok])), [1, 1, 0, 0, 0]);

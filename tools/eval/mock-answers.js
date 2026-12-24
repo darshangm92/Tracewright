@@ -38,7 +38,7 @@ export function mockTestCaseAnswer(user) {
   const steps = recordedStepTexts(user);
   const actions = steps.filter((s) => isAction(s.text));
   const outcome = steps.filter((s) => /^(Toast|Field error|Page error)/.test(s.text)).map((s) => s.text);
-  const object = (/^- Object: (\S+)/m.exec(user) || [])[1] || '';
+  const heading = (/^- Main heading: (.+)/m.exec(user) || [])[1] || '';
   const testCases = [];
   for (let k = 0; k < count; k++) {
     const id = `TC-${String(first + k).padStart(3, '0')}`;
@@ -46,9 +46,8 @@ export function mockTestCaseAnswer(user) {
     if (!caseSteps.length) caseSteps.push({ step: 1, action: 'Open the recorded page', expected: 'The page opens' });
     testCases.push({
       id,
-      title: `${k === 0 ? 'Complete' : `Repeat (variant ${k + 1})`} the recorded flow${object ? ` on ${object}` : ''}`,
-      module: object || 'Recorded flow',
-      sfObject: object,
+      title: `${k === 0 ? 'Complete' : `Repeat (variant ${k + 1})`} the recorded flow${heading ? ` on ${heading}` : ''}`,
+      module: heading || 'Recorded flow',
       type: 'Functional',
       priority: 'High',
       tags: ['eval'],
@@ -128,6 +127,7 @@ function dialect(framework, language) {
       act: (loc, action, v) => `${aw}${loc}.${call(action)}(${v == null ? '' : q(v)})${end}`,
       expect: (loc, what, v) => `${expectCall(loc, what, v == null ? null : q(v))}${end}`,
       css: (sel) => `${pageRef}.${cs ? 'Locator' : 'locator'}(${q(sel)})`,
+      byText: (t) => ({ strategy: 'text', value: t, code: cs ? `Page.GetByText(${q(t)}, new() { Exact = true })` : py ? `page.get_by_text(${q(t)}, exact=True)` : language === 'Java' ? `page.getByText(${q(t)}, new Page.GetByTextOptions().setExact(true))` : `page.getByText(${q(t)}, { exact: true })` }),
       hidden: (sel) => `${expectCall(`${pageRef}.${cs ? 'Locator' : 'locator'}(${q(sel)})`, 'toBeHidden', null)}${end}`,
       goto: (expr) => `${aw}${pageRef}.${call('goto')}(${expr})${end}`,
     };
@@ -152,6 +152,10 @@ function dialect(framework, language) {
         : language === 'JavaScript' ? `await driver.wait(async () => (await driver.findElements(${by(sel)})).length === 0)${end}`
           : `wait.until(ExpectedConditions.invisibilityOfElementLocated(${by(sel)}))${end}`),
     css: (sel) => `${helper}(driver, ${by(sel)})`,
+    byText: (t) => {
+      const value = `//*[normalize-space(.)='${t}'][not(*)]`;
+      return { strategy: 'xpath', value, code: `${helper}(driver, ${py ? `(By.XPATH, ${q(value)})` : cs ? `By.XPath(${q(value)})` : `By.xpath(${q(value)})`})` };
+    },
     goto: (expr) => `${language === 'JavaScript' ? 'await ' : ''}driver${cs ? '.Navigate().GoToUrl' : '.get'}(${expr})${end}`,
   };
 }
@@ -169,8 +173,9 @@ function observation(step) {
   const line = (step.lines.find((l) => l.key === 'wait/assert') || {}).value || '';
   let m;
   if ((m = /spinner \(([^)]+)\) is hidden/.exec(line))) return { selector: m[1], what: 'toBeHidden' };
-  if ((m = /wait for the toast \(([^)]+)\) and assert its message equals "((?:\\.|[^"\\])*)"/.exec(line))) return { selector: m[1], what: 'toHaveText', value: unescape(m[2]) };
+  if ((m = /wait for the message \(([^)]+)\) and assert its text equals "((?:\\.|[^"\\])*)"/.exec(line))) return { selector: m[1], what: 'toHaveText', value: unescape(m[2]) };
   if ((m = /field error of "[^"]*" \((.+?)\) shows "((?:\\.|[^"\\])*)"/.exec(line))) return { selector: m[1], what: 'toHaveText', value: unescape(m[2]) };
+  if ((m = /field error (?:of "[^"]*" )?is visible, found by its exact text "((?:\\.|[^"\\])*)"/.exec(line))) return { text: unescape(m[1]), what: 'toBeVisible' };
   if ((m = /page-level error \(([^)]+)\) shows "((?:\\.|[^"\\])*)"/.exec(line))) return { selector: m[1], what: 'toHaveText', value: unescape(m[2]) };
   if ((m = /wait for the dialog "((?:\\.|[^"\\])*)" \(.*; (.+)\)\.$/.exec(line))) return { selector: m[2], what: 'toBeVisible' };
   return null;
@@ -199,7 +204,6 @@ export function mockAutomationAnswer(user) {
     if (!l.steps.includes(n)) l.steps.push(n);
   };
   const body = [];
-  body.push(d.goto(ENV_READ[language]('SF_FRONTDOOR_URL')));
   let navigated = false;
   for (const s of steps) {
     const get = (k) => s.lines.filter((l) => l.key === k).map((l) => l.value);
@@ -213,12 +217,18 @@ export function mockAutomationAnswer(user) {
       const url = get('url')[0] || '';
       let path = '';
       try { path = new URL(url).pathname + new URL(url).search; } catch { /* not a URL */ }
-      if (!navigated && path) body.push(d.goto(`${ENV_READ[language]('SF_INSTANCE_URL')} + ${d.q(path)}`));
-      else if (path) body.push(`${c} The previous step navigates to ${path.replace(/\/[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?(?=\/|$)/g, '/{id}')}.`);
+      if (!navigated && path) body.push(d.goto(`${ENV_READ[language]('APP_URL')} + ${d.q(path)}`));
+      else if (path) body.push(`${c} The previous step navigates to ${path.replace(/\/\d{4,}(?=\/|$)/g, '/{id}')}.`);
       navigated = true;
       continue;
     }
     const obs = observation(s);
+    if (obs && obs.text) {
+      const { code, ...loc } = d.byText(obs.text);
+      register({ ...loc, framePath: [] }, s.text, s.n);
+      body.push(d.expect(code, obs.what));
+      continue;
+    }
     if (obs) {
       register({ strategy: 'css', value: obs.selector, framePath: [] }, s.text, s.n);
       body.push(obs.what === 'toBeHidden' ? d.hidden(obs.selector) : d.expect(d.css(obs.selector), obs.what, obs.value));
@@ -266,7 +276,7 @@ export function mockAutomationAnswer(user) {
     files: [{ path: `tests/eval.${ext}`, role: 'spec', content: `${header}\n${tests.join('\n')}${footer}` }],
     locators,
     gaps,
-    assumptions: ['SF_FRONTDOOR_URL and SF_INSTANCE_URL are set in the environment.'],
+    assumptions: ['APP_URL is set in the environment.'],
     deviations: [],
   };
 }

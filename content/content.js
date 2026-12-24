@@ -1,7 +1,6 @@
 // Content script (classic, every frame): REC-01..04 event capture, REC-02 frames and shadow roots, REC-05 assert mode,
-// REC-06 auto observations, REC-13 interactions, REC-14 grid edits, SF-06 CPQ named steps and line editor snapshot,
-// SF-07 Revenue Cloud line editor, REC badge (section 5.3), SF-04 context and SF-05 record snapshot. Never receives the
-// Groq key.
+// REC-06 auto observations, REC-13 interactions, REC-14 grid edits, REC badge (section 5.3), SF-04 page context and SF-05
+// form snapshot. Never receives an API key.
 (function () {
   'use strict';
   if (globalThis.__twContentLoaded) return;
@@ -19,8 +18,8 @@
 
   const state = {
     recording: false,
-    cfg: TW.sfConfig,
-    unstable: L.compileUnstable(TW.sfConfig.unstablePatterns),
+    cfg: TW.siteConfig,
+    unstable: L.compileUnstable(TW.siteConfig.unstablePatterns),
     sensitive: M.DEFAULT_SENSITIVE_FIELD_PATTERN,
     maskAllTyped: false,
     assertMode: false,
@@ -40,9 +39,9 @@
 
   function applyState(msg) {
     if (!msg || typeof msg !== 'object' || !('recording' in msg)) return;
-    if (msg.sfConfig) {
-      state.cfg = msg.sfConfig;
-      state.unstable = L.compileUnstable(msg.sfConfig.unstablePatterns);
+    if (msg.siteConfig) {
+      state.cfg = msg.siteConfig;
+      state.unstable = L.compileUnstable(msg.siteConfig.unstablePatterns);
     }
     if (msg.sensitiveFieldPattern) state.sensitive = msg.sensitiveFieldPattern;
     state.maskAllTyped = !!msg.maskAllTyped;
@@ -177,14 +176,14 @@
 
   // REC-09 Where masked fields are on screen, read by the worker (scripting.executeScript) just before and just after a
   // capture, so they are blacked out in the stored image. A field is masked when it is sensitive (SEC-02: type, name, id,
-  // label, aria-label, placeholder or the field's API name) or "Mask all typed values" is on. Plan assumption 3: a child
+  // label, aria-label, placeholder or the text beside it) or "Mask all typed values" is on. Plan assumption 3: a child
   // frame holding a masked field is blacked out whole, using frameRect(). Owner decision 130: picklist buttons and lookups
   // (role combobox) follow the masking of decisions 124 and 125; an open list is blacked out when its combobox is masked,
-  // when it is sensitive itself (its name or API name), or when all typed values are masked; multi-select lists and rich
+  // when it is sensitive itself (its name), or when all typed values are masked; multi-select lists and rich
   // text are covered the same way. Owner decision 140: in a grid column sensitive by its header or field, every cell and what
   // it draws, and an edit-trigger editor outside its row. Nothing is written to the page. Too many fields to check is
   // reported, not guessed.
-  const EDITABLE = 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="image"]),textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role=combobox]';
+  const EDITABLE = 'input:not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="image"]),textarea,select,[contenteditable=""],[contenteditable="true"],[contenteditable="plaintext-only"],[role=combobox],button[aria-haspopup=listbox]';
   const RECT_FIELDS_MAX = 1500;
   // Decision 140: grid cells looked at, only in grids with a sensitive column.
   const RECT_CELLS_MAX = 3000;
@@ -193,11 +192,7 @@
   function editableMasked(el) {
     if (state.maskAllTyped) return true;
     if (el.matches(COMBOBOX)) return comboboxMasked(el);
-    return M.isSensitiveField({
-      inputType: (el.getAttribute('type') || '').toLowerCase(), name: el.getAttribute('name') || '', id: el.id || '',
-      label: L.labelText(el) || '', ariaLabel: el.getAttribute('aria-label') || '', placeholder: el.getAttribute('placeholder') || '',
-      apiName: apiNameOf(el),
-    }, state.sensitive);
+    return M.isSensitiveField(evidenceOf(el), state.sensitive);
   }
 
   /** The text of the elements an `aria-labelledby` names, in the element's own root. */
@@ -209,7 +204,7 @@
 
   /**
    * SEC-02 decisions 130 and 131 A list's own evidence: all typed values are masked, or the list or the group around it is
-   * sensitive by its name or the field's API name (a multi-select's two lists, a list that no combobox owns).
+   * sensitive by its name (a multi-select's two lists, a list that no combobox owns).
    */
   function listOwnMasked(list) {
     return state.maskAllTyped || listSensitive(list);
@@ -219,7 +214,7 @@
   function listSensitive(list) {
     const group = list.parentElement && list.parentElement.closest('[role=group],fieldset');
     const groupName = group ? [group.getAttribute('aria-label') || '', labelledByText(group), L.cleanText((group.querySelector('legend') || {}).textContent || '')].join(' ') : '';
-    return M.isSensitiveField({ id: list.id || '', ariaLabel: list.getAttribute('aria-label') || '', label: `${labelledByText(list)} ${groupName}`.trim(), apiName: apiNameOf(list) }, state.sensitive);
+    return M.isSensitiveField({ id: list.id || '', ariaLabel: list.getAttribute('aria-label') || '', label: `${labelledByText(list)} ${groupName}`.trim() }, state.sensitive);
   }
 
   /**
@@ -413,7 +408,7 @@
   function startObserving() {
     resetValues(true); // decision 134: nothing from an earlier recording on this page
     listen(document);
-    const go = () => { attachRoot(document, false); if (inCpqFrame()) scheduleLines(); };
+    const go = () => attachRoot(document, false);
     if (document.documentElement) go();
     else document.addEventListener('DOMContentLoaded', go, { once: true });
   }
@@ -454,7 +449,7 @@
     emit('observe', null, () => ({ ...o, auto: true, ...(ts ? { ts } : {}) }));
   }
 
-  /** REC-06 Classify an added node against `sfConfig.observe` and record what it starts. */
+  /** REC-06 Classify an added node against `siteConfig.observe` and record what it starts. */
   function observeNode(node) {
     if (!state.recording) return;
     for (const hit of O.classify(node, state.cfg)) {
@@ -465,7 +460,7 @@
     }
   }
 
-  /** Lightning fills toasts and dialogs after inserting them: read now, retry for up to about 1 s. */
+  /** A framework can fill toasts and dialogs after inserting them: read now, retry for up to about 1 s. */
   function readLater(kind, el, selector, attempt) {
     if (!state.recording || !el.isConnected) return;
     const o = L.isVisible(el) ? O.readObservation(kind, el, state.cfg) : null;
@@ -494,7 +489,6 @@
       if (el.isConnected && L.isVisible(el)) continue;
       spinners.delete(el);
       emitObservation({ kind: 'spinner', durationMs: Date.now() - s.start, selector: s.selector }, s.start);
-      if (inCpqFrame()) scheduleLines(); // SF-06: Calculate and Save end with a spinner
     }
     if (!spinners.size && spinnerTimer) { clearInterval(spinnerTimer); spinnerTimer = null; }
   }
@@ -722,10 +716,9 @@
     return L.describe(el, { cfg: state.cfg, unstable: state.unstable });
   }
 
-  /** SEC-02 Is a control sensitive by its own type, name, id, label, aria-label or placeholder, or its field's API name? */
+  /** SEC-02 Is a control sensitive by its own type, name, id, label, aria-label, placeholder, autofill token or the text beside it? */
   function fieldSensitive(el, desc) {
-    // Decision 124: the field's API name counts too, as it does in the page snapshot.
-    const info = { inputType: desc.inputType, name: el.getAttribute('name') || '', id: el.id || '', label: desc.label, ariaLabel: desc.ariaLabel, placeholder: desc.placeholder, apiName: apiNameOf(el) };
+    const info = { ...evidenceOf(el), inputType: desc.inputType, placeholder: desc.placeholder };
     return M.isSensitiveField(info, state.sensitive);
   }
 
@@ -740,29 +733,46 @@
     return { value: v.length > VALUE_MAX ? v.slice(0, VALUE_MAX) : v, masked: false };
   }
 
-  /** SF-05 / SEC-02 The API name of the field an element belongs to (`sfdc:RecordField.<Object>.<Field>`), or ''. */
-  function apiNameOf(el) {
-    const cfg = state.cfg;
-    const w = L.closestDeep(el, `[${cfg.selectionNameAttr}]`);
-    const tsn = (w && w.getAttribute(cfg.selectionNameAttr)) || '';
-    if (!tsn.startsWith(cfg.recordFieldPrefix)) return '';
-    const rest = tsn.slice(cfg.recordFieldPrefix.length);
-    const dot = rest.indexOf('.');
-    return dot > 0 ? rest.slice(dot + 1) : rest;
+  /**
+   * SEC-02 The words right before a control that has no label of its own ("Card number" in the cell or element before it):
+   * many pages never tie them to the control. Up to 3 levels up, stopping at another control. Not in a grid: there the
+   * cell before is another value, and the column header is the evidence (decision 131).
+   */
+  function nearText(el) {
+    if (L.labelWithoutOwnText(el) || el.getAttribute('aria-label') || I.gridOf(el, state.cfg)) return '';
+    const controls = 'input:not([type=hidden]),select,textarea,button,[role=combobox]';
+    for (let n = el, i = 0; n && i < 3; n = n.parentElement, i++) {
+      for (let p = n.previousSibling; p; p = p.previousSibling) {
+        if (p.nodeType === 1 && (p.matches(controls) || p.querySelector(controls))) return '';
+        const t = p.nodeType === 1 || p.nodeType === 3 ? L.cleanText(p.textContent, 80) : '';
+        if (t) return L.stripRequired(t).replace(/\s*:$/, '');
+      }
+    }
+    return '';
+  }
+
+  /** SEC-02 What says whether a control is sensitive: its type, names, labels, autofill token and the text beside it. */
+  function evidenceOf(el) {
+    return {
+      inputType: el.tagName === 'INPUT' ? (el.type || 'text').toLowerCase() : '', name: el.getAttribute('name') || '', id: el.id || '',
+      label: L.labelWithoutOwnText(el), ariaLabel: L.cleanText(el.getAttribute('aria-label') || ''),
+      placeholder: L.cleanText(el.getAttribute('placeholder') || ''), autocomplete: el.getAttribute('autocomplete') || '', near: nearText(el),
+    };
   }
 
   // ------------------------------------------------------------ SEC-02 decisions 124 and 125: picklist and lookup choices
-  // A Lightning picklist (a button of role combobox) and a lookup (an input of role combobox) are recorded as clicks on
+  // A custom select (a button of role combobox, or one that opens a listbox) and an autocomplete (an input of role
+  // combobox) are recorded as clicks on
   // the combobox and on an option of its list. When the field is sensitive, or "Mask all typed values" is on, the chosen
   // value must be in no event: not in the option's name, text or locators, and not in the combobox's own text.
 
-  const COMBOBOX = '[role=combobox]';
+  const COMBOBOX = '[role=combobox],button[aria-haspopup=listbox]';
 
   /**
    * SEC-02 decision 124 The controls an option's choice belongs to: those whose aria-controls or aria-owns name the option
    * or its list, and a combobox around it (the ARIA 1.0 pattern, where a plain textbox inside it carries aria-controls);
    * else the combobox in the nearest field wrapper (`field.wrappers`). Several in that wrapper: the expanded one, else all
-   * of them. Each control is asked whether it is sensitive; one is enough.
+   * of them. No such wrapper (a list drawn at the end of the page): every combobox of the page that is open now. Each control is asked whether it is sensitive; one is enough.
    */
   function comboboxesOf(option) {
     const ids = [];
@@ -787,7 +797,9 @@
       const open = boxes.filter((b) => b.getAttribute('aria-expanded') === 'true');
       return open.length === 1 ? open : boxes;
     }
-    return [];
+    const open = [];
+    for (const r of attachedRoots.size ? attachedRoots : [document]) open.push(...Array.from(r.querySelectorAll(COMBOBOX)).filter((b) => b.getAttribute('aria-expanded') === 'true'));
+    return open;
   }
 
   /** SEC-02 decision 124 What a combobox shows as its value: a button's own text, an input's value, `data-value`. */
@@ -802,14 +814,9 @@
     return state.maskAllTyped || comboboxSensitive(box);
   }
 
-  /** SEC-02 decision 131 A combobox's sensitivity evidence alone (label, name, id, aria-label, placeholder, API name). */
+  /** SEC-02 decision 131 A combobox's sensitivity evidence alone (`evidenceOf`). */
   function comboboxSensitive(box) {
-    const tag = box.tagName.toLowerCase();
-    return M.isSensitiveField({
-      inputType: tag === 'input' ? (box.type || 'text').toLowerCase() : '', name: box.getAttribute('name') || '', id: box.id || '',
-      label: L.labelWithoutOwnText(box), ariaLabel: L.cleanText(box.getAttribute('aria-label') || ''),
-      placeholder: L.cleanText(box.getAttribute('placeholder') || ''), apiName: apiNameOf(box),
-    }, state.sensitive);
+    return M.isSensitiveField(evidenceOf(box), state.sensitive);
   }
 
   /** A value as a whole: not part of a longer word. */
@@ -862,7 +869,7 @@
       // The cell's value as REC-14 reads it (`cellValueOf`): its controls' values, and its text without its labels, buttons
       // (the edit trigger) and assistive text, which name the column rather than hold its value.
       const clone = cell.cloneNode(true);
-      for (const n of clone.querySelectorAll('label,button,.slds-assistive-text')) n.remove();
+      for (const n of clone.querySelectorAll('label,button,.sr-only,.visually-hidden')) n.remove();
       add(clone.textContent);
       controls(cell);
     }
@@ -917,7 +924,7 @@
   }
 
   /** Controls whose value is part of their container's rendered text (an input's value is not). */
-  const VALUE_IN_TEXT = '[role=combobox]:not(input),select,textarea,[role=listbox],[contenteditable=""],[contenteditable="true"],[role=textbox]:not(input)';
+  const VALUE_IN_TEXT = '[role=combobox]:not(input),button[aria-haspopup=listbox],select,textarea,[role=listbox],[contenteditable=""],[contenteditable="true"],[role=textbox]:not(input)';
   /** How many such controls one event target is inspected for; beyond it the inspection is incomplete. */
   const INSIDE_MAX = 1000;
 
@@ -1056,7 +1063,7 @@
         const structural = (c) => c.strategy === 'css' && !c.scope && /^[A-Za-z0-9_\-\s>+~*:()]+$/.test(String(c.css || c.value || ''));
         return {
           ...desc, accessibleName: blank(desc.accessibleName), label: blank(desc.label), ariaLabel: blank(desc.ariaLabel), placeholder: blank(desc.placeholder),
-          title: blank(desc.title), text: blank(desc.text), name: '', id: '', selectionName: '', testAttributes: {},
+          title: blank(desc.title), text: blank(desc.text), name: '', id: '', testAttributes: {},
           candidates: (desc.candidates || []).filter(structural), masked: true,
         };
       }
@@ -1139,7 +1146,6 @@
       lang: document.documentElement ? document.documentElement.lang || '' : '',
       frame: { isTop, url: location.href },
       target: desc,
-      ...cpqScreenTag(),
       ...extra(desc),
       // SEC-02 decision 124: a masked choice says which field it was made in; its value is nowhere in the event.
       ...(choice && choice.kind === 'option' ? { masked: true, optionOf: optionOf(choice) } : {}),
@@ -1166,7 +1172,7 @@
   }
 
   /**
-   * Components (Lightning date pickers, lookups, comboboxes) commit values from script and dispatch a synthetic
+   * Components (date pickers, autocompletes, custom selects) commit values from script and dispatch a synthetic
    * "change". Accept those only right after a real user gesture (transient activation); everything else must be trusted.
    */
   function acceptable(e) {
@@ -1233,19 +1239,19 @@
       const ctl = /** @type {HTMLLabelElement} */ (el).control;
       if (ctl) return; // the click is replayed on the control
     }
-    // REC-14 inside a grid: the click that opens a cell editor is not a step; buttons and links keep the row context.
+    // REC-14 inside a grid: buttons and links keep the row context. A click on an "Edit" button is a step like any other,
+    // and it may open that cell's editor: the next change outside a row of this grid is then the cell's edit.
     const gi = gridInfo(el);
     if (gi && gi.row && !gi.isHeaderRow) {
       if (I.isEditTrigger(el, state.cfg)) {
         retie(gi); // decision 141 (F3): an editor reused for a column that is not sensitive is untied
         pendingCell = { info: gi, oldValue: cellValueOf(gi.cell, el), at: Date.now(), editor: null };
-        return;
       }
-      if (!isGridAction(el, tag, role)) return;
-      emit('click', el, () => ({ ...rowContext(gi), ...cpqAction(el) }));
+      if (!isGridAction(el, tag, role) && !rowOpens(raw, gi.row)) return;
+      emit('click', el, () => rowContext(gi));
       return;
     }
-    emit('click', el, () => cpqAction(el));
+    emit('click', el, () => ({}));
   }
 
   function onChange(el) {
@@ -1280,7 +1286,6 @@
           const newValue = el.checked ? 'checked' : 'unchecked';
           return { ...rowContext(gi), column: gi.column, columnField: gi.columnField, oldValue: masked ? M.MASKED : oldValue, newValue: masked ? M.MASKED : newValue, ...(masked ? { masked: true } : {}) };
         });
-        if (inCpqFrame()) scheduleLines();
         return;
       }
       emit('check', el, () => ({ checked: !!el.checked, ...(gi && gi.row && !gi.isHeaderRow ? rowContext(gi) : {}) }));
@@ -1318,7 +1323,7 @@
     emit('keydown', el, () => ({ key: e.key }));
   }
 
-  // ------------------------------------------------------------ REC-13 / REC-14 / SF-06
+  // ------------------------------------------------------------ REC-13 / REC-14
 
   let suppressClick = false;
   /** @type {{el:Element, x:number, y:number, textEntry:boolean}|null} */
@@ -1331,7 +1336,7 @@
   /** @type {{type:string, el:Element|null, at:number}|null} */
   let lastUserStep = null;
   /**
-   * REC-14 a cell editor opened by an edit trigger (datatable pencil): the next change in that grid is its edit. Decision
+   * REC-14 a cell editor opened by an edit trigger: the next change in that grid is its edit. Decision
    * 140: `editor` is the text entry focused first after the trigger, outside its row.
    */
   let pendingCell = null;
@@ -1369,9 +1374,8 @@
   }
 
   /**
-   * SEC-02 decisions 131 and 140 Is a grid column sensitive by its header or its field (`field` API name)? A value in such
-   * a column is masked whatever the control that holds it carries: the CPQ editor input of decision 138 has no attribute
-   * of its own.
+   * SEC-02 decisions 131 and 140 Is a grid column sensitive by its header or its field (`data-field`)? A value in such
+   * a column is masked whatever the control that holds it carries: a cell editor often has no attribute of its own.
    */
   function columnSensitive(header, field) {
     return M.isSensitiveField({ label: header || '', name: field || '' }, state.sensitive);
@@ -1439,13 +1443,21 @@
     return tag === 'button' || tag === 'a' || ['button', 'link', 'menuitem', 'tab', 'option'].includes(role);
   }
 
+  /**
+   * REC-14 A click on a plain cell mostly opens its editor and is not a step (the edit is). It is one when the page shows
+   * that the row or cell itself reacts to a click: the row can take the focus, or the pointer is a hand.
+   */
+  function rowOpens(raw, row) {
+    return (row.hasAttribute('tabindex') && row.tabIndex >= 0) || getComputedStyle(raw).cursor === 'pointer';
+  }
+
   /** REC-14 a cell's value without the edit trigger's own text. */
   function cellValueOf(cell, trigger) {
     if (!cell) return '';
     const ctl = cell.querySelector && cell.querySelector('input,select,textarea');
     if (ctl) return I.controlValue(ctl);
     const clone = cell.cloneNode(true);
-    for (const n of clone.querySelectorAll('button,.slds-assistive-text')) n.remove();
+    for (const n of clone.querySelectorAll('button,.sr-only,.visually-hidden')) n.remove();
     return I.clean(clone.textContent);
   }
 
@@ -1495,7 +1507,6 @@
         masked,
       };
     });
-    if (inCpqFrame()) scheduleLines();
     return true;
   }
 
@@ -1616,46 +1627,6 @@
     emit('drag', s.el, () => ({ dropTarget: describeFor(target).desc, method: 'pointer' }));
   }
 
-  /** SF-06 Is this frame the CPQ Quote Line Editor? */
-  function inCpqFrame() {
-    return I.isCpqFrame(location, state.cfg);
-  }
-
-  function cpqScreenTag() {
-    if (!state.recording || !inCpqFrame()) return {};
-    const screen = I.cpqScreen([...attachedRoots], state.cfg, L.isVisible);
-    return screen ? { cpqScreen: screen } : {};
-  }
-
-  /**
-   * SF-06 A click on a configured line editor action is recorded as that named step. `el` comes from
-   * composedPath()[0] (realTarget). An action selector matches the control or an element around it, across open
-   * shadow roots: on the real editor the control is paper-button#mainButton inside the shadow root of
-   * sb-custom-action[name="<label>"], and line actions are buttons inside sf-line-actions' shadow root (2026-12-12).
-   */
-  function cpqAction(el) {
-    if (!inCpqFrame()) return {};
-    const screen = I.cpqScreen([...attachedRoots], state.cfg, L.isVisible);
-    const name = I.matchCpqAction(L.accessibleName(el), (s) => I.insideMatch(el, s), screen, state.cfg.cpq);
-    if (name) scheduleLines();
-    return name ? { cpqAction: name } : {};
-  }
-
-  /** SF-06 Line editor snapshot from this frame, debounced, sent to the worker. */
-  let linesTimer = null;
-  function scheduleLines() {
-    clearTimeout(linesTimer);
-    linesTimer = setTimeout(() => {
-      if (!state.recording) return;
-      try {
-        const grid = I.lineEditorGrid([...attachedRoots], state.cfg, L.isVisible);
-        if (!grid) return;
-        const snap = I.lineSnapshot(grid, state.cfg, L.isVisible, { masked: cellMasked, maskAllTyped: state.maskAllTyped });
-        if (snap && snap.lines.length) send({ type: 'cs:lines', snapshot: { ...snap, product: 'cpq', url: location.href } });
-      } catch { /* never break the page (NFR-04) */ }
-    }, 800);
-  }
-
   // ------------------------------------------------------------ SF-04 / SF-05 snapshot (top frame)
 
   function visible(el) {
@@ -1696,15 +1667,15 @@
     return out;
   }
 
-  // SF-05 / owner decision 120: a picklist is a button of role combobox, not a <select> (Stage, read on a Developer Edition org
-  // on 2026-12-17). Its value is the button's own text, never its label, its option list or an error text beside it.
-  const PICKLIST = 'button[role=combobox]';
+  // SF-05 / owner decision 120: a custom select is a button (or a div) of role combobox, not a <select>. Its value is its
+  // own text, never its label, its option list or an error text beside it. A combobox that wraps an input is not one.
+  const PICKLIST = '[role=combobox]:not(input):not(select):not(:has(input)),button[aria-haspopup=listbox]';
 
   function picklistState(button) {
     return { value: L.cleanText(button.innerText || button.textContent, 200), readOnly: button.disabled || button.getAttribute('aria-disabled') === 'true' };
   }
 
-  /** SF-05 decision 120 Label and required marker of a picklist outside a field wrapper. */
+  /** SF-05 decision 120 Label and required marker of a custom select. */
   function picklistLabel(button) {
     const ids = (button.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean);
     const root = /** @type {Document|ShadowRoot} */ (button.getRootNode());
@@ -1712,26 +1683,12 @@
     // A label that holds the button, or names it as a part, would end with the chosen value: that is not label text
     // (SEC-02). Decision 124: the button's text is left out before the label is cut, so no part of the value remains.
     const label = L.labelWithoutOwnText(button);
-    return { label, required: button.getAttribute('aria-required') === 'true' || parts.some((n) => matchesAny(n, state.cfg.field.required)) };
+    return { label, required: button.getAttribute('aria-required') === 'true' || starred(parts) || parts.some((n) => matchesAny(n, state.cfg.field.required)) };
   }
 
-  /** SF-05 The value of one field wrapper, and the control it was read from: `input`, or `picklist` (decision 120). */
-  function fieldValue(container) {
-    const input = container.querySelector('input:not([type=hidden]),select,textarea');
-    if (input) {
-      if (input.tagName === 'SELECT') {
-        return { value: Array.from(input.selectedOptions || []).map((o) => L.cleanText(o.textContent)).join(', '), input };
-      }
-      if (input.type === 'checkbox' || input.type === 'radio') return { value: input.checked ? 'checked' : 'unchecked', input };
-      return { value: input.value, input };
-    }
-    const picklist = Array.from(container.querySelectorAll(PICKLIST)).find(visible);
-    if (picklist) return { value: picklistState(picklist).value, input: null, picklist };
-    for (const sel of state.cfg.field.value) {
-      const v = container.querySelector(sel);
-      if (v) return { value: L.cleanText(v.innerText || v.textContent, 200), input: null };
-    }
-    return { value: '', input: null };
+  /** SF-05 Is a label's text marked with a star at its start or end, the usual sign of a required field? */
+  function starred(labels) {
+    return Array.from(labels || []).some((n) => /^\*|\*$/.test(L.cleanText(n.textContent)));
   }
 
   function matchesAny(container, selectors) {
@@ -1739,15 +1696,15 @@
   }
 
   /**
-   * SF-05 decision 124 The field wrappers of the page, those inside a visible dialog first (the last dialog first), then
-   * the rest in page order. An Edit dialog over a record page holds the values being edited; the page behind still shows
-   * the old ones, and it comes first in the page (org check A, decision 127).
+   * SF-05 decision 124 The elements of the page that match, those inside a visible dialog first (the last dialog first),
+   * then the rest in page order. A dialog over a page holds the values being edited; the page behind still shows the old
+   * ones, and it comes first in the page.
    */
-  function wrappersDialogFirst(roots) {
+  function dialogFirst(roots, selector) {
     const cfg = state.cfg;
     const all = [];
     for (const r of roots) {
-      try { all.push(...r.querySelectorAll(`[${cfg.selectionNameAttr}^="${L.cssAttr(cfg.recordFieldPrefix)}"]`)); } catch { /* skip this root */ }
+      try { all.push(...r.querySelectorAll(selector)); } catch { /* skip this root */ }
     }
     const modal = ((cfg.observe && cfg.observe.modal) || []).join(',');
     if (!modal) return all;
@@ -1769,91 +1726,42 @@
     return !(control.tagName === 'INPUT' && ['checkbox', 'radio'].includes((control.type || '').toLowerCase()));
   }
 
-  /** SF-05 / decision 131 The drawn editable parts of a field wrapper: inputs, selects, text areas, picklists, rich text, lists. */
-  const PARTS = 'input:not([type=hidden]):not([type=button]):not([type=submit]),select,textarea,[role=combobox],[role=textbox],[role=listbox],[contenteditable=""],[contenteditable="true"]';
-  function editableParts(c) {
-    let list = [];
-    try { list = Array.from(c.querySelectorAll(PARTS)); } catch { list = []; }
-    return list.filter((p) => visible(p));
-  }
+  const FIELD_CONTROLS = 'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=image]),select,textarea,' + PICKLIST;
 
-  /** SEC-02 decision 131 Is one part of a field sensitive by its own evidence (a compound field's "Card Number" part)? */
-  function partSensitive(p) {
-    if (p.matches(COMBOBOX)) return comboboxSensitive(p);
-    if (p.matches('[role=listbox]')) return listSensitive(p);
-    return M.isSensitiveField({
-      inputType: (p.getAttribute('type') || '').toLowerCase(), name: p.getAttribute('name') || '', id: p.id || '', label: L.labelText(p) || '',
-      ariaLabel: p.getAttribute('aria-label') || '', placeholder: p.getAttribute('placeholder') || '',
-    }, state.sensitive);
-  }
-
-  /** SF-05 visible record fields, capped at 120. */
+  /** SF-05 The visible form fields, then the labelled read-only values of the page (dt and dd), capped at 120. */
   function recordFields(roots) {
-    const cfg = state.cfg;
-    const attr = cfg.selectionNameAttr;
     const fields = [];
     const seen = new Set();
-    const covered = new Set();
-    const wrapped = new Map(); // field wrapper name -> the label it is listed with
-    for (const c of wrappersDialogFirst(roots)) {
+    for (const input of dialogFirst(roots, FIELD_CONTROLS)) {
       if (fields.length >= 120) return fields;
-      if (!visible(c)) continue;
-      const tsn = c.getAttribute(attr);
-      if (seen.has(tsn)) {
-        // Decision 124: the same field again (the page behind a dialog, or an earlier dialog): its controls are not
-        // listed a second time by the fallback below.
-        for (const x of c.querySelectorAll('input,select,textarea,' + PICKLIST)) covered.add(x);
-        continue;
-      }
-      seen.add(tsn);
-      const rest = tsn.slice(cfg.recordFieldPrefix.length);
-      const dot = rest.indexOf('.');
-      const object = dot > 0 ? rest.slice(0, dot) : '';
-      const apiName = dot > 0 ? rest.slice(dot + 1) : rest;
-      let label = '';
-      for (const sel of cfg.field.label) {
-        const l = c.querySelector(sel);
-        if (l) { label = L.cleanText(l.innerText || l.textContent).replace(/^\*\s*/, ''); break; }
-      }
-      const { value, input, picklist } = fieldValue(c);
-      if (input || picklist) covered.add(input || picklist);
-      wrapped.set(tsn, label);
-      // Decision 131: the editable parts of the field (a compound field's inputs, rich text, a multi-select's lists).
-      const parts = editableParts(c);
-      const readOnly = input ? !!(input.readOnly || input.disabled) : picklist ? picklistState(picklist).readOnly : parts.length ? false : !matchesAny(c, cfg.field.editButton);
-      const required = matchesAny(c, cfg.field.required);
-      // Decision 141 (F2): a wrapper in a grid column sensitive by header or field (or a masked edit-trigger editor) is
-      // masked by the column, as the fallback below masks it; the field-level rules are unchanged.
-      const sensitive = M.isSensitiveField({ inputType: input ? input.type : '', name: apiName, label }, state.sensitive) || parts.some(partSensitive)
-        || typedMasked(input || picklist || parts[0], readOnly) || [c, input, picklist, ...parts].some((x) => x && gridColumnMasked(x));
-      fields.push({ label, apiName, object, required, readOnly, value: sensitive ? M.MASKED : L.cleanText(value, 200) });
+      if (isOwnHost(input) || !visible(input)) continue;
+      const picklist = input.matches(PICKLIST) ? { ...picklistState(input), ...picklistLabel(input) } : null;
+      const ev = evidenceOf(input);
+      const label = (picklist && picklist.label) || ev.label || ev.ariaLabel || ev.placeholder || ev.near;
+      if (!label || seen.has(`label:${label}`)) continue;
+      seen.add(`label:${label}`);
+      let value = picklist ? picklist.value : input.value;
+      if (input.tagName === 'SELECT') value = Array.from(input.selectedOptions || []).map((o) => L.cleanText(o.textContent)).join(', ');
+      if (input.type === 'checkbox' || input.type === 'radio') value = input.checked ? 'checked' : 'unchecked';
+      const readOnly = picklist ? picklist.readOnly : !!(input.readOnly || input.disabled);
+      const sensitive = M.isSensitiveField(ev, state.sensitive) || typedMasked(input, readOnly) || gridColumnMasked(input);
+      const name = input.getAttribute('name') || '';
+      fields.push({
+        label, name: L.isUnstableValue(name, state.unstable) ? '' : name,
+        required: picklist ? picklist.required : !!(input.required || input.getAttribute('aria-required') === 'true') || starred(input.labels),
+        readOnly, value: sensitive ? M.MASKED : L.cleanText(value, 200),
+        ...(input.type === 'password' ? { password: true } : {}), // decision 159: tells a login form from other pages
+      });
     }
-    // Fallback: labelled form controls outside data-target-selection-name containers (forms, modals), picklists included.
-    for (const r of roots) {
-      let list;
-      try { list = r.querySelectorAll('input:not([type=hidden]):not([type=button]):not([type=submit]),select,textarea,' + PICKLIST); } catch { continue; }
-      for (const input of list) {
-        if (fields.length >= 120) return fields;
-        if (covered.has(input) || !visible(input)) continue;
-        const picklist = input.matches(PICKLIST) ? { ...picklistState(input), ...picklistLabel(input) } : null;
-        const label = picklist ? picklist.label : L.labelText(input);
-        if (!label) continue;
-        // Decision 120: a picklist inside a wrapper that is already listed under this label is the same field.
-        const box = picklist && input.closest(`[${attr}]`);
-        if (box && wrapped.get(box.getAttribute(attr)) === label) continue;
-        const key = 'label:' + label;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        let value = picklist ? picklist.value : input.value;
-        if (input.tagName === 'SELECT') value = Array.from(input.selectedOptions || []).map((o) => L.cleanText(o.textContent)).join(', ');
-        if (input.type === 'checkbox' || input.type === 'radio') value = input.checked ? 'checked' : 'unchecked';
-        const sensitive = M.isSensitiveField({ inputType: input.type, name: input.name, id: input.id, label }, state.sensitive)
-          || typedMasked(input, picklist ? picklist.readOnly : !!(input.readOnly || input.disabled)) || gridColumnMasked(input);
-        fields.push({
-          label, apiName: '', object: '', required: picklist ? picklist.required : !!(input.required || input.getAttribute('aria-required') === 'true'),
-          readOnly: picklist ? picklist.readOnly : !!(input.readOnly || input.disabled), value: sensitive ? M.MASKED : L.cleanText(value, 200),
-        });
-      }
+    for (const dt of dialogFirst(roots, 'dt')) {
+      if (fields.length >= 120) return fields;
+      const dd = dt.nextElementSibling;
+      if (!dd || dd.tagName !== 'DD' || !visible(dd) || dd.querySelector(FIELD_CONTROLS)) continue;
+      const label = L.cleanText(dt.innerText || dt.textContent).replace(/\s*:$/, '');
+      if (!label || seen.has(`label:${label}`)) continue;
+      seen.add(`label:${label}`);
+      const sensitive = M.isSensitiveField({ label }, state.sensitive);
+      fields.push({ label, name: '', required: false, readOnly: true, value: sensitive ? M.MASKED : L.cleanText(dd.innerText || dd.textContent, 200) });
     }
     return fields;
   }
@@ -1872,6 +1780,19 @@
       }
     }
     return out;
+  }
+
+  /** SEC-05 The origins of visible frames that belong to another origin: the worker says which are not recorded. */
+  function frameOrigins(roots) {
+    const out = new Set();
+    for (const r of roots) {
+      for (const f of r.querySelectorAll('iframe[src]')) {
+        let u;
+        try { u = new URL(f.src, location.href); } catch { continue; }
+        if (/^https?:$/.test(u.protocol) && u.origin !== location.origin && visible(f)) out.add(u.origin);
+      }
+    }
+    return [...out].slice(0, 10);
   }
 
   function visibleLinks(roots, cap) {
@@ -1904,36 +1825,26 @@
     sweepTies(); // decision 141 (F3)
     const roots = collectRoots(document);
     const cfg = state.cfg;
-    const urlCtx = TW.sfUrl.parseSfUrl(location.href, cfg);
+    const u = TW.pageUrl.parsePageUrl(location.href, cfg);
     const c = cfg.context;
     const context = {
-      ...urlCtx,
-      recordName: firstText(roots, c.recordName),
-      appName: firstText(roots, c.appName),
+      path: u.path,
+      recordId: u.recordId,
+      heading: firstText(roots, c.heading),
+      breadcrumb: allTexts(roots, c.breadcrumb, 8),
       activeTab: firstText(roots, c.activeTab),
-      pathCurrent: firstText(roots, c.pathCurrent),
-      pathStages: allTexts(roots, c.pathStages, 15),
       lang: document.documentElement.lang || '',
-      quickActions: allTexts(roots, c.quickActions, 20),
-      relatedLists: allTexts(roots, c.relatedLists, 30),
+      actions: allTexts(roots, c.actions, 20),
+      sections: allTexts(roots, c.sections, 20),
     };
-    // SF-07 Revenue Cloud: a line editor grid on a Quote, Order, Contract or Asset page (owner decision 20: verify).
-    let lineEditor = null;
-    if ((cfg.revenueCloud.objects || []).includes(context.objectApiName)) {
-      const grid = I.revenueCloudGrid(roots, cfg, L.isVisible);
-      if (grid) {
-        context.product = 'revenue-cloud';
-        try { lineEditor = I.lineSnapshot(grid, cfg, L.isVisible, { masked: cellMasked, maskAllTyped: state.maskAllTyped }); } catch { lineEditor = null; }
-      }
-    }
     return {
       url: location.href,
       title: L.cleanText(document.title),
       context,
-      lineEditor,
       fields: recordFields(roots),
       buttons: visibleButtons(roots, 60),
       links: visibleLinks(roots, 40),
+      frameOrigins: frameOrigins(roots),
       durationMs: Math.round(performance.now() - t0),
     };
   }

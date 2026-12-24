@@ -10,7 +10,7 @@ export const RUBRIC = [
   'atomicity: one objective per case.',
   'executability: a tester can run it without guessing data or navigation.',
   'expectedResult: observable and specific (message text, field value, record state).',
-  'grounding: uses only what the recording, snapshot or metadata show.',
+  'grounding: uses only what the recording and snapshot show.',
 ];
 
 /** The cases in a compact, numbered form the judge can quote from. */
@@ -57,7 +57,7 @@ export function buildReviewPrompt(input) {
   ].join('\n');
 
   const user = [];
-  user.push('## Salesforce context', formatContext(input.context || null), '');
+  user.push('## Page context', formatContext(input.context || null), '');
   const criteria = input.criteria || [];
   if (criteria.length) {
     user.push('## Acceptance criteria');
@@ -68,8 +68,8 @@ export function buildReviewPrompt(input) {
   user.push(`## Recorded steps (${events.length})`, events.length ? formatSteps(events) : 'Not available: judge grounding against the page fields and the cases themselves.', '');
   const fields = input.snapshotFields || [];
   if (fields.length) {
-    user.push('## Page fields (label | API name | required | value)');
-    for (const f of fields) user.push(`- ${f.label || '?'} | ${f.apiName || '?'} | ${f.required ? 'required' : 'optional'} | ${f.value ?? ''}`);
+    user.push('## Page fields (label | name attribute | required | value)');
+    for (const f of fields) user.push(`- ${f.label || '?'} | ${f.name || '?'} | ${f.required ? 'required' : 'optional'} | ${f.value ?? ''}`);
     user.push('');
   }
   const req = input.requiredFields || [];
@@ -77,7 +77,7 @@ export function buildReviewPrompt(input) {
   // GRD-03 Only when there are hints, so every other review message stays the same.
   const hints = input.hints || [];
   if (hints.length) {
-    user.push('## Names not seen in the recording or metadata', 'Found by comparing texts. They are hints, not errors: judge each one under grounding.');
+    user.push('## Names not seen in the recording', 'Found by comparing texts. They are hints, not errors: judge each one under grounding.');
     for (const x of hints) user.push(`- ${x.id}: ${x.names.map((n) => `"${n}"`).join(', ')}`);
     user.push('');
   }

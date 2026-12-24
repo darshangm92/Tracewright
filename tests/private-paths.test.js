@@ -1,8 +1,8 @@
 // Owner decision 150: no tracked text file names a private working document. The repository is public; SPEC.md,
 // PROGRESS.md, CLAUDE.md, AGENTS.md, the phase plans and reports, the real-org reports, the strategy file, the session
-// prompts and docs/screenshots/ are git-ignored and stay local. Provenance is written in plain text instead ("the
-// owner's private report of <date>"). Exceptions: .gitignore (it lists them), this file (it holds the patterns) and
-// test-pages/line-editor-sb.html (a frozen fixture whose hash is in the decision 110 baseline).
+// prompts, the split plan and docs/screenshots/ are git-ignored and stay local. Provenance is written in plain text instead ("the
+// owner's private report of <date>"). Exceptions: .gitignore (it lists them) and this file (it holds
+// the patterns).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -29,14 +29,14 @@ const PRIVATE = [
   /\bdocs\/screenshots\//,
 ];
 
-const ALLOWED = new Set(['.gitignore', 'tests/private-paths.test.js', 'test-pages/line-editor-sb.html']);
+const ALLOWED = new Set(['.gitignore', 'tests/private-paths.test.js']);
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'eval-results', 'test-results', 'playwright-report', '.claude']);
 
 /** Files that are private by .gitignore ("Working documents"); only used when git is not available. */
 function privateFile(rel) {
   if (['CLAUDE.md', 'AGENTS.md', 'PROGRESS.md', 'SPEC.md'].includes(rel)) return true;
   if (rel.startsWith('docs/screenshots/')) return true;
-  return rel.startsWith('docs/') && rel.endsWith('.md') && !['docs/locator-strategy.md', 'docs/sandbox-validation.md'].includes(rel);
+  return rel.startsWith('docs/') && rel.endsWith('.md') && !['docs/locator-strategy.md'].includes(rel);
 }
 
 function walk(dir, out) {
@@ -69,7 +69,7 @@ function readText(rel) {
 test('decision 150: no tracked text file names a private working document', () => {
   const { how, files } = repositoryFiles();
   assert.ok(files.length > 100, `${how}: found only ${files.length} files`);
-  assert.ok(files.includes('README.md') && files.includes('shared/sf-config.js'), how);
+  assert.ok(files.includes('README.md') && files.includes('shared/site-config.js'), how);
   const hits = [];
   for (const rel of files) {
     if (ALLOWED.has(rel)) continue;
@@ -91,14 +91,7 @@ test('decision 150: the guard patterns catch each private name and leave plain-t
     assert.ok(caught(s), s);
   }
   for (const s of ['the owner\'s private report of 2026-12-12 (Developer Edition org with CPQ)', 'SPEC section 16',
-    'owner decision 150', 'docs/locator-strategy.md', 'docs/sandbox-validation.md', 'Phase 5 report, section 7']) {
+    'owner decision 150', 'docs/locator-strategy.md', 'Phase 5 report, section 7']) {
     assert.ok(!caught(s), s);
   }
-});
-
-test('decision 150: the frozen fixture is the one exception, and the Zephyr check file is git-ignored', () => {
-  const fixture = readText('test-pages/line-editor-sb.html');
-  assert.ok(fixture && /docs\/real-org-/.test(fixture), 'the exception still names the report (frozen, hashed)');
-  const ignore = fs.readFileSync(path.join(ROOT, '.gitignore'), 'utf8').split(/\r?\n/);
-  assert.ok(ignore.includes('docs/tracewright-zephyr-scale-import-check.csv'));
 });

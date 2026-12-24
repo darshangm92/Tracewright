@@ -16,6 +16,7 @@ import { exportFilename } from '../../shared/exporters/filenames.js';
 import { testCasesToGherkin, gherkinToText } from '../../shared/exporters/gherkin.js';
 import { rtmToCsv, rtmToMarkdown } from '../../shared/exporters/rtm.js';
 import { traceability, parseStory } from '../../shared/criteria.js';
+import { pageName } from '../../shared/pom.js';
 import { groundCases, caseHintText } from '../../shared/case-grounding.js';
 import { formatUsd, unpricedNote } from '../../background/llm/usage.js';
 import { buildGenerationRequest, uncoveredFocus } from '../../background/generate-input.js';
@@ -35,7 +36,7 @@ export const label = 'Results';
 
 const els = {};
 const expanded = new Set();
-let filters = { search: '', priority: '', type: '', module: '', sfObject: '', criterion: '', tag: '' };
+let filters = { search: '', priority: '', type: '', module: '', criterion: '', tag: '' };
 /** GEN-08 "What to change" drafts by case id (kept across re-renders). */
 const notes = new Map();
 let renderedFor = '';
@@ -60,8 +61,8 @@ export function update(changed) {
     const running = jobRunning() || !!keyBlock([runModel()]);
     if (running !== lastBlocked) { lastBlocked = running; renderList(); }
   }
-  // GRD-03 Another recording or new metadata changes what the cases can be compared with.
-  if ((changed.has('recording') || changed.has('metadata')) && results() && els.list && hintKey() !== hintsFor) renderList();
+  // GRD-03 Another recording changes what the cases can be compared with.
+  if (changed.has('recording') && results() && els.list && hintKey() !== hintsFor) renderList();
 }
 let lastBlocked = null;
 
@@ -298,7 +299,7 @@ async function retryBatch(r, b) {
   for (const k of ['language', 'coverage', 'priorities', 'detail']) if (r.options && r.options[k] != null) pick[k] = r.options[k];
   const s = { ...state.settings, model: r.model, generation: { ...state.settings.generation, ...pick } };
   let est;
-  try { est = buildGenerationRequest(s, state.recording, { metadata: state.metadata, maskSeed: r.maskMap, batchSpec: { ...b, total: r.batches.length } }).batchEstimate; } catch (e) { announce(String(e && e.message)); return; }
+  try { est = buildGenerationRequest(s, state.recording, { maskSeed: r.maskMap, batchSpec: { ...b, total: r.batches.length } }).batchEstimate; } catch (e) { announce(String(e && e.message)); return; }
   const res = await startModelJob('generate', { mode: 'retryBatch', batchIndex: b.index }, est, `Retry batch ${b.index + 1} (${b.count} cases) with ${r.model}`);
   announce(res.ok ? `Retrying batch ${b.index + 1}.` : res.error || 'The retry could not start.');
 }
@@ -345,7 +346,7 @@ function renderRtm() {
           // Owner decision 34: the uncovered-criteria run is budget-checked like any other model call.
           const focus = uncoveredFocus(results(), state.recording);
           if (!focus) { announce('Every acceptance criterion is already covered.'); return; }
-          const req = buildGenerationRequest(state.settings, state.recording, { metadata: state.metadata, focus, maskSeed: results().maskMap });
+          const req = buildGenerationRequest(state.settings, state.recording, { focus, maskSeed: results().maskMap });
           const res = await startModelJob('generate', { mode: 'uncovered' }, req.estimate, `Generate ${focus.criteria.length} case(s) for uncovered criteria with ${state.settings.model}`);
           announce(res.ok ? 'Generating cases for the uncovered criteria.' : res.error || 'The job could not start.');
         } },
@@ -361,7 +362,7 @@ function exportSuite(x) {
   const r = results();
   const ctx = r.context || {};
   return {
-    title: `Test cases${ctx.objectApiName ? ': ' + ctx.objectApiName : ''}${ctx.pageType ? ' (' + ctx.pageType + ')' : ''}`,
+    title: `Test cases${ctx.heading || ctx.pageTitle ? `: ${ctx.heading || ctx.pageTitle}` : ''}`,
     summary: x.summary,
     context: ctx,
     testCases: x.cases,
@@ -373,8 +374,7 @@ function exportSuite(x) {
 }
 
 function objectOrPage() {
-  const ctx = (results() && results().context) || {};
-  return ctx.objectApiName || ctx.pageType || 'page';
+  return pageName(results() && results().context) || 'page';
 }
 
 function renderExports() {
@@ -456,7 +456,7 @@ function setFilter(k, v) {
 let toolbarKey = '';
 function renderToolbar() {
   const r = results();
-  const key = JSON.stringify([r.id, r.testCases.length, !!state.resultsUndo, distinct('module'), distinct('sfObject'), distinct('tag'), criteria().map((c) => c.id)]);
+  const key = JSON.stringify([r.id, r.testCases.length, !!state.resultsUndo, distinct('module'), distinct('tag'), criteria().map((c) => c.id)]);
   if (key === toolbarKey && els.toolbar.childNodes.length) return;
   toolbarKey = key;
   const opt = (all, lab) => [{ value: '', label: lab }, ...all.map((v) => ({ value: v, label: v }))];
@@ -470,7 +470,6 @@ function renderToolbar() {
       select(opt(PRIORITIES, 'All priorities'), filters.priority, (v) => setFilter('priority', v), { 'aria-label': 'Filter by priority' }),
       select(opt(COVERAGE_TYPES.filter((t) => r.testCases.some((c) => c.type === t)), 'All types'), filters.type, (v) => setFilter('type', v), { 'aria-label': 'Filter by type' }),
       select(opt(distinct('module'), 'All modules'), filters.module, (v) => setFilter('module', v), { 'aria-label': 'Filter by module' }),
-      select(opt(distinct('sfObject'), 'All objects'), filters.sfObject, (v) => setFilter('sfObject', v), { 'aria-label': 'Filter by Salesforce object' }),
       // GEN-07 filter by acceptance criterion (the run's criteria).
       criteria().length ? select([{ value: '', label: 'All criteria' }, ...criteria().map((c) => ({ value: c.id, label: c.id }))], filters.criterion, (v) => setFilter('criterion', v), { 'aria-label': 'Filter by acceptance criterion' }) : null,
       distinct('tag').length ? select(opt(distinct('tag'), 'All tags'), filters.tag, (v) => setFilter('tag', v), { 'aria-label': 'Filter by tag' }) : null),
@@ -516,12 +515,12 @@ function selHintText(sel) {
  */
 let nameHints = new Map();
 let hintsFor = '';
-const hintKey = () => JSON.stringify([state.recording && state.recording.id, state.metadata.length, results() && results().recordingId]);
+const hintKey = () => JSON.stringify([state.recording && state.recording.id, results() && results().recordingId]);
 function readHints() {
   const rec = state.recording;
   const r = results();
   hintsFor = hintKey();
-  nameHints = new Map(rec && rec.id && rec.id === r.recordingId ? groundCases(r.testCases, rec, state.metadata, criteria()).map((x) => [x.id, unmask(caseHintText(x))]) : []);
+  nameHints = new Map(rec && rec.id && rec.id === r.recordingId ? groundCases(r.testCases, rec, criteria()).map((x) => [x.id, unmask(caseHintText(x))]) : []);
 }
 
 function card(c, sel) {
@@ -575,7 +574,6 @@ function caseBody(c, bodyId, stored) {
   return h('div', { class: 'case-body', id: bodyId },
     h('dl', { class: 'kv', style: 'margin-top:8px' },
       c.module ? [h('dt', { text: 'Module' }), h('dd', { text: c.module })] : null,
-      c.sfObject ? [h('dt', { text: 'Object' }), h('dd', { text: c.sfObject })] : null,
       c.tags && c.tags.length ? [h('dt', { text: 'Tags' }), h('dd', { text: c.tags.join(', ') })] : null,
       c.userContext ? [h('dt', { text: 'User' }), h('dd', { text: c.userContext })] : null),
     list('Preconditions', c.preconditions),
@@ -609,7 +607,7 @@ function regenerateForm(c) {
     const note = (notes.get(c.id) || '').trim();
     if (!note) { announce('Say what to change first.'); ta.focus(); return; }
     let req;
-    try { req = buildRegenerateRequest(state.settings, results(), state.recording, c.id, note, { metadata: state.metadata }); } catch (e) { announce(String(e && e.message)); return; }
+    try { req = buildRegenerateRequest(state.settings, results(), state.recording, c.id, note); } catch (e) { announce(String(e && e.message)); return; }
     const res = await startModelJob('regenerate', { caseId: c.id, note }, req.estimate, `Regenerate ${c.id} with ${req.model}`);
     if (res.ok) notes.delete(c.id);
     announce(res.ok ? `Regenerating ${c.id}.` : res.error || 'Regeneration could not start.');
@@ -648,7 +646,6 @@ function addManual() {
     type: select(COVERAGE_TYPES, 'Functional', () => {}),
     priority: select(PRIORITIES, 'Medium', () => {}),
     module: h('input', { type: 'text' }),
-    sfObject: h('input', { type: 'text' }),
     preconditions: h('textarea', { rows: '2' }),
     steps: h('textarea', { rows: '4', class: 'mono', required: true }),
     expected: h('input', { type: 'text', required: true }),
@@ -658,7 +655,7 @@ function addManual() {
     h('h2', { id: titleId, text: 'Add a manual test case' }),
     field('Title', f.title),
     h('div', { class: 'grid-2' }, field('Type', f.type), field('Priority', f.priority)),
-    h('div', { class: 'grid-2' }, field('Module', f.module), field('Salesforce object', f.sfObject)),
+    field('Module', f.module),
     field('Preconditions', f.preconditions, 'One per line.'),
     field('Steps', f.steps, 'One step per line: action | expected result'),
     field('Expected result', f.expected),
@@ -674,7 +671,6 @@ function addManual() {
       type: f.type.value,
       priority: f.priority.value,
       module: f.module.value,
-      sfObject: f.sfObject.value,
       tags: [],
       acceptanceCriteria: [],
       preconditions: lines(f.preconditions.value),

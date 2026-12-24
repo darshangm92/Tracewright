@@ -132,7 +132,7 @@ const ADVANCED_WARNING = 'Advanced mode replaces the system prompt. The built-in
 
 /** Owner decision 9: the built-in system prompt for the current settings and recording. */
 function currentBuiltInSystem() {
-  return buildGenerationRequest(state.settings, state.recording, { metadata: state.metadata }).builtInSystem;
+  return buildGenerationRequest(state.settings, state.recording).builtInSystem;
 }
 
 /** Owner decision 9 / GEN-02 Switch prompt mode; Advanced needs an explicit confirmation. */
@@ -196,7 +196,7 @@ function renderDynamic() {
   const s = state.settings;
   if (r && r.events.length) {
     let req;
-    try { req = buildGenerationRequest(s, r, { metadata: state.metadata }); } catch (e) { req = null; }
+    try { req = buildGenerationRequest(s, r); } catch (e) { req = null; }
     if (req) {
       const est = req.estimate;
       const costText = estimateCostText(est);
@@ -208,7 +208,7 @@ function renderDynamic() {
           h('span', {}, 'Input ', h('strong', { text: `~${est.inputTokens.toLocaleString()}` }), ' tokens'),
           h('span', {}, 'Output ', h('strong', { text: `~${est.outputTokens.toLocaleString()}` }), ' tokens'),
           h('span', {}, 'Cost ', h('strong', { text: costText }))),
-        h('p', { class: 'hint', text: `${req.options.maxCases} cases: ${Object.entries(req.distribution.byType).map(([t, n]) => `${n} ${t}`).join(', ')}. ${req.maskedValues ? `${req.maskedValues} value(s) masked before sending.` : ''}${req.systemReplaced ? ' System prompt replaced (Advanced mode).' : ''}${req.loginStepsRemoved ? ` ${req.loginStepsRemoved} recorded login step(s) will not be sent; every case starts authenticated.` : ''}${req.criteria.length ? ` ${req.criteria.length} acceptance criteria.` : ''}${req.metadata.length ? ` Field metadata: ${req.metadata.map((m) => `${m.object} ${m.sent} of ${m.total} fields`).join(', ')}.` : ''}` }),
+        h('p', { class: 'hint', text: `${req.options.maxCases} cases: ${Object.entries(req.distribution.byType).map(([t, n]) => `${n} ${t}`).join(', ')}. ${req.maskedValues ? `${req.maskedValues} value(s) masked before sending.` : ''}${req.systemReplaced ? ' System prompt replaced (Advanced mode).' : ''}${req.loginStepsRemoved ? ` ${req.loginStepsRemoved} recorded login step(s) will not be sent; every case starts authenticated.` : ''}${req.criteria.length ? ` ${req.criteria.length} acceptance criteria.` : ''}` }),
         est.tpmWarning ? message('warning', `This request (~${(est.inputTokens + est.outputTokens).toLocaleString()} tokens) is above your tokens-per-minute limit for this model (${est.tpmLimit.toLocaleString()}). Lower Max cases or pick another model.`) : null,
         req.excludedEvents ? message('warning', `${req.excludedEvents} steps are over the 300-step limit and will not be sent.`) : null);
     }
@@ -247,7 +247,7 @@ async function generate() {
 async function send() {
   lastError = '';
   let req;
-  try { req = buildGenerationRequest(state.settings, state.recording, { metadata: state.metadata }); } catch (e) { lastError = String(e && e.message); renderDynamic(); return; }
+  try { req = buildGenerationRequest(state.settings, state.recording); } catch (e) { lastError = String(e && e.message); renderDynamic(); return; }
   const n = req.options.maxCases;
   const res = await startModelJob('generate', {}, req.estimate, `Generate ${n} test case${n === 1 ? '' : 's'}${req.batches.length > 1 ? ` in ${req.batches.length} batches` : ''} with ${state.settings.model}`);
   if (!res.ok) lastError = res.error || 'Generation could not start.';
@@ -257,8 +257,7 @@ async function send() {
 }
 
 const SECTION_LABELS = [
-  ['snapshot', 'Page snapshot and line editor'],
-  ['metadata', 'Field metadata'],
+  ['snapshot', 'Page snapshot'],
   ['packs', 'Prompt packs'],
   // REC-10; owner decision 39: screenshots are never sent, so there is no screenshots toggle.
   ['errors', 'Errors from the session'],
@@ -285,7 +284,7 @@ function openPreview(thenSend) {
 
   const draw = () => {
     let req;
-    try { req = buildGenerationRequest(state.settings, state.recording, { metadata: state.metadata, batchIndex: batch }); } catch (e) {
+    try { req = buildGenerationRequest(state.settings, state.recording, { batchIndex: batch }); } catch (e) {
       setChildren(body, message('error', `The prompt could not be built: ${e && e.message}`));
       return;
     }
@@ -308,7 +307,7 @@ function openPreview(thenSend) {
         h('pre', { class: 'code preview-text', tabindex: '0', role: 'region', 'aria-labelledby': id, text }));
     };
     setChildren(body,
-      h('p', { class: 'hint', text: 'This is exactly what Groq receives, after masking. Values such as <EMAIL_1> are restored only on this computer.' }),
+      h('p', { class: 'hint', text: 'This is exactly what the model receives, after masking. Values such as <EMAIL_1> are restored only on this computer.' }),
       toggles,
       picker,
       h('div', { class: 'stat-row' },

@@ -12,9 +12,9 @@ import { checkFiles, parseSources, readiness } from '../tools/eval/syntax.js';
 const SOURCES = {
   Python: 'import re\n\n# A comment, it\'s fine\ndef test_tc_001(page):\n    """Doc text."""\n    page.locator("[data-testid=\\"save\\"]").click()\n    assert re.search(r"\\d+\\s", "a 1 ")\n    path = "C:\\\\new\\\\table"\n    text = \'two\\nlines\'\n',
   JavaScript: "const { test } = require('@playwright/test');\n// it's a comment\ntest('TC-001', async ({ page }) => {\n  const re = /\\d+\\/\"x\"\\n/;\n  const p = \"C:\\\\new\\\\table\";\n  const t = `a \\n ${p.replace(/\"/g, '\\\\\"')} b`;\n  await page.locator(\"[data-testid=\\\"save\\\"]\").click();\n  const half = 4 / 2;\n});\n",
-  TypeScript: "import { test } from '@playwright/test';\n/* block */\ntest('TC-001', async ({ page }) => {\n  const p: string = \"C:\\\\temp\";\n  const re: RegExp = /^\\/lightning\\/r\\/\\w+$/;\n  await page.locator(\"[title=\\\"New\\\"]\").click();\n});\n",
-  Java: 'class OpportunityTests {\n  // it\'s a comment\n  void tc001() {\n    String css = "[data-testid=\\"save\\"]";\n    String path = "C:\\\\new\\\\table";\n    String re = "\\\\d+\\n";\n    char c = \'"\';\n  }\n}\n',
-  'C#': 'public class OpportunityTests\n{\n    // it\'s a comment\n    public void Tc001()\n    {\n        var css = "[data-testid=\\"save\\"]";\n        var path = @"C:\\data\\table";\n        var quoted = @"say ""hi""";\n        var re = "\\\\d+\\n";\n        var id = $"{css} x";\n    }\n}\n',
+  TypeScript: "import { test } from '@playwright/test';\n/* block */\ntest('TC-001', async ({ page }) => {\n  const p: string = \"C:\\\\temp\";\n  const re: RegExp = /^\\/orders\\/\\w+$/;\n  await page.locator(\"[title=\\\"New\\\"]\").click();\n});\n",
+  Java: 'class OrderTests {\n  // it\'s a comment\n  void tc001() {\n    String css = "[data-testid=\\"save\\"]";\n    String path = "C:\\\\new\\\\table";\n    String re = "\\\\d+\\n";\n    char c = \'"\';\n  }\n}\n',
+  'C#': 'public class OrderTests\n{\n    // it\'s a comment\n    public void Tc001()\n    {\n        var css = "[data-testid=\\"save\\"]";\n        var path = @"C:\\data\\table";\n        var quoted = @"say ""hi""";\n        var re = "\\\\d+\\n";\n        var id = $"{css} x";\n    }\n}\n',
 };
 const EXT = { Python: 'py', JavaScript: 'js', TypeScript: 'ts', Java: 'java', 'C#': 'cs' };
 
@@ -46,10 +46,10 @@ for (const [language, source] of Object.entries(SOURCES)) {
   });
 }
 
-test('decision 96: line 43 of the D93 related-list-new file was correct; the blanket unescape broke it', () => {
-  const line = '    save_btn = visible_unique(driver, (By.CSS_SELECTOR, "[data-testid=\\"save-opportunity\\"]"))';
-  const source = `def test_tc_001(driver):\n    login(driver)\n    a = 1\n    b = 2\n${line}\n    assert toast == "Opportunity \\"Quote Holder\\" was created."\n`;
-  const [f] = checkFiles([{ path: 'tests/test_opportunity.py', accepted: true, content: escapeBreaks(source) }], 'Python');
+test('decision 96: line 43 of the D93 card-new file was correct; the blanket unescape broke it', () => {
+  const line = '    save_btn = visible_unique(driver, (By.CSS_SELECTOR, "[data-testid=\\"save-order\\"]"))';
+  const source = `def test_tc_001(driver):\n    login(driver)\n    a = 1\n    b = 2\n${line}\n    assert toast == "Order \\"Quote Holder\\" was created."\n`;
+  const [f] = checkFiles([{ path: 'tests/test_order.py', accepted: true, content: escapeBreaks(source) }], 'Python');
   assert.equal(recoverSource(escapeBreaks(source), 'Python').text.split('\n')[4], line);
   if (f.syntax.status === 'unmeasured') return;
   // The older measure keeps its meaning and its result; the guarded one is reported apart.

@@ -3,7 +3,7 @@ import {
   DEFAULT_MODEL, DEFAULT_OUTPUT_CAPS, DEFAULT_PRICING, DEFAULT_COVERAGE, PRIORITIES, MAX_CASES_DEFAULT, TIMEOUT_DEFAULT_S,
   FRAMEWORKS, BATCH_SIZE_DEFAULT,
 } from './constants.js';
-import { sfConfig, sfUrl, masking } from './dual.js';
+import { siteConfig, pageUrl, masking } from './dual.js';
 import { DEFAULT_LOCAL_URL } from './local-model.js';
 
 /** Defaults for every setting. Section 5.3: every setting is saved automatically. */
@@ -24,14 +24,15 @@ export function defaultSettings() {
     // GEN-11 / owner decision 34: caps in USD (empty = no cap) and what happens above one.
     budget: { perRunUsd: null, monthlyUsd: null, action: 'confirm' },
     rememberKey: true,
-    productionAllowlist: [],
+    // Decision 163: the sites the user allowed, each confirmed once as a test environment ({origin, confirmedAt}).
+    sites: [],
     masking: {
       sensitiveFieldPattern: masking.DEFAULT_SENSITIVE_FIELD_PATTERN,
       detectors: masking.ALL_DETECTORS.slice(),
       maskAllTyped: false,
     },
-    unstablePatterns: sfConfig.unstablePatterns.slice(),
-    sfConfigOverrides: {},
+    unstablePatterns: siteConfig.unstablePatterns.slice(),
+    siteConfigOverrides: {},
     generation: {
       language: 'US English',
       maxCases: MAX_CASES_DEFAULT,
@@ -43,34 +44,32 @@ export function defaultSettings() {
       systemPromptOverride: '',
       // GEN-06 batch size; GEN-03 preview section toggles and whether the preview was shown once.
       batchSize: BATCH_SIZE_DEFAULT,
-      sections: { snapshot: true, metadata: true, packs: true, errors: true },
+      sections: { snapshot: true, packs: true, errors: true },
       previewSeen: false,
     },
     // Owner decision 11: masked values are restored locally; exports stay masked unless the user turns that off.
     results: { showOriginal: true, keepMaskedInExports: true },
     // SF-09 / TOOL-04: edited built-in bodies by id, and custom packs ({id, name, body}).
-    packs: { selected: ['core-lightning'], overrides: {}, custom: [] },
+    packs: { selected: ['forms-validation'], overrides: {}, custom: [] },
     // AUTO-01, AUTO-02, AUTO-05, owner decision 16. `references` is keyed "<framework>:<language>".
     automation: {
       framework: 'playwright',
       language: FRAMEWORKS.playwright.languages[0],
-      loginStrategy: 'frontdoor',
+      loginStrategy: 'session',
       valueMode: 'masked',
       references: {},
       // AUTO-03 'single' file or 'pom' (page objects + one spec); AUTO-04 data-driven (owner decision 32).
       structure: 'single',
       dataDriven: false,
     },
-    // REC-09 / REC-10 / owner decision 38: both off by default. `grantedForScreenshots` remembers that the optional
-    // <all_urls> permission was granted for screenshots, so turning them off removes it again.
-    capture: { screenshots: false, errors: false, screenshotMaxMb: 200, screenshotMaxDays: 30, grantedForScreenshots: false },
-    // TOOL-01 values in data setup files (owner decision 16 applied to data setup); TOOL-03 comparison judge.
-    tools: { dataValues: 'masked', compareJudge: 'auto' },
+    // REC-09 / REC-10 / owner decision 38: both off by default.
+    capture: { screenshots: false, errors: false, screenshotMaxMb: 200, screenshotMaxDays: 30 },
+    // TOOL-03 comparison judge.
+    tools: { compareJudge: 'auto' },
     // EXP-02 the user's own test management CSV profiles (the presets live in shared/exporters/tm-profiles.js).
     exportProfiles: [],
     // EXP-02 the profile chosen on the Results tab.
     exportProfileId: 'xray-cloud',
-    allUrlsGranted: false,
     dev: { enabled: false, baseUrl: '' },
     // LLM-10 / owner decisions 2, 49, 50: the optional local model (Ollama on this computer), off by default.
     local: { enabled: false, url: DEFAULT_LOCAL_URL },
@@ -108,11 +107,11 @@ export function mergeSettings(stored) {
 }
 
 /**
- * Effective Salesforce config: defaults, the user's JSON overrides, then the editable unstable list. Pure version of
+ * Effective site config: defaults, the user's JSON overrides, then the editable unstable list. Pure version of
  * the worker and panel helpers, used where both need the same answer (AUTO-05 / decision 17 login detection).
  */
-export function effectiveSfConfig(settings) {
-  const merged = sfUrl.mergeConfig(sfConfig, (settings && settings.sfConfigOverrides) || {});
+export function effectiveSiteConfig(settings) {
+  const merged = pageUrl.mergeConfig(siteConfig, (settings && settings.siteConfigOverrides) || {});
   const unstable = settings && settings.unstablePatterns && settings.unstablePatterns.length ? settings.unstablePatterns : merged.unstablePatterns;
   return { ...merged, unstablePatterns: unstable };
 }

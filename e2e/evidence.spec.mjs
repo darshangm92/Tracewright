@@ -1,5 +1,5 @@
 // Phase 5 end-to-end: REC-09 screenshots (owner decisions 38 and 39), REC-10 errors, REC-12 multi-tab, SEC-01
-// encryption, TOOL-01..03 and EXP-02 (later tests in this file).
+// encryption, TOOL-02, TOOL-03 and EXP-02 (later tests in this file).
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { test, expect, openFixture, openPanel, storage, waitForStorage, startRecording, stopRecording, FIXTURE, MOCK_BASE, mockReset } from './fixtures.mjs';
@@ -24,7 +24,7 @@ test('REC-10 REC-12 errors become steps; a new tab is followed and switching bac
   // Owner decision 38: Screenshots first explains why it needs access to all sites; Cancel keeps it off.
   await tab.getByLabel('Screenshots').click();
   const why = tab.getByRole('group', { name: 'Why screenshots need access to all sites' });
-  await expect(why).toContainText('never sent to Groq');
+  await expect(why).toContainText('never sent to a model');
   await why.getByRole('button', { name: 'Cancel' }).click();
   await expect(tab.getByLabel('Screenshots')).not.toBeChecked();
   expect((await storage(sw, 'settings'))?.capture?.screenshots ?? false).toBe(false);
@@ -54,7 +54,7 @@ test('REC-10 REC-12 errors become steps; a new tab is followed and switching bac
   await follow.getByRole('button', { name: 'Follow new tab' }).click();
   await waitForStorage(sw, 'recording', (r) => r && r.tabs && r.tabs.length === 2);
   await newPage.bringToFront();
-  const name = newPage.getByLabel('Opportunity Name');
+  const name = newPage.getByLabel('Order Name');
   await name.fill('From the second tab');
   await name.evaluate((el) => el.blur());
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'change' && e.value === 'From the second tab'));
@@ -78,7 +78,7 @@ test('REC-10 REC-12 errors become steps; a new tab is followed and switching bac
 });
 
 test('REC-09 decision 38 screenshots on without the permission: recording goes on, paused status, nothing captured', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
   // As if the permission was granted earlier and removed since.
   await sw.evaluate(async () => {
     const { settings } = await chrome.storage.local.get('settings');
@@ -88,8 +88,8 @@ test('REC-09 decision 38 screenshots on without the permission: recording goes o
   await startRecording(panel, sw);
   await expect(panel.getByRole('tabpanel', { name: 'Record' })).toContainText('Screenshots are paused');
   await page.bringToFront();
-  await page.getByLabel('Opportunity Name').fill('No pictures');
-  await page.getByLabel('Opportunity Name').evaluate((el) => el.blur());
+  await page.getByLabel('Order Name').fill('No pictures');
+  await page.getByLabel('Order Name').evaluate((el) => el.blur());
   const rec = await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'change'));
   expect(rec.options.screenshots).toBe('paused');
   await page.waitForTimeout(900);
@@ -107,7 +107,7 @@ test.describe('with access to all sites', () => {
   test.use({ allUrls: true });
 
   test('REC-09 decision 39 a screenshot after each step, masked fields blacked out, thumbnails open full size', async ({ context, sw, extensionId, consoleErrors }) => {
-    const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+    const { page, tabId } = await openFixture(context, sw, '/orders/new');
     const panel = await openPanel(context, extensionId, tabId, consoleErrors);
     const tab = panel.getByRole('tabpanel', { name: 'Record' });
     await tab.getByLabel('Screenshots').check();
@@ -226,97 +226,32 @@ test.describe('with access to all sites', () => {
   });
 });
 
-/** TOOL-01 a stopped recording on a Developer org, its one case, and the describe output of two objects. */
-function seedForData(tabId, orgType = 'Developer') {
-  const url = 'http://localhost:4310/lightning/o/Opportunity/new';
+/** A stopped recording and its one case. */
+function seedRun(tabId) {
+  const url = 'http://localhost:4310/orders/new';
   const box = (label) => ({ tag: 'input', role: 'textbox', accessibleName: label, label, candidates: [{ strategy: 'label', value: label, exact: true, score: 85, matchCount: 1, totalCount: 1 }], shadowPath: [] });
   const ev = (id, type, extra) => ({ id, type, ts: Date.now(), url, frame: { isTop: true, frameId: 0 }, framePath: [], target: null, ...extra });
   const recording = {
     id: 'rec-data', active: false, tabId, windowId: 1, startedAt: Date.now() - 60_000, stoppedAt: Date.now(),
-    org: { host: 'localhost', orgType, overridden: false }, lang: 'en', options: { maskAllTyped: false },
+    site: { host: 'localhost', origin: 'http://localhost:4310', kind: 'local' }, lang: 'en', options: { maskAllTyped: false },
     events: [
       ev('d1', 'navigate', { fromUrl: '' }),
-      ev('d2', 'change', { target: box('Opportunity Name'), value: 'Acme - 200 Widgets' }),
-      ev('d3', 'change', { target: box('Account Name'), value: 'Acme Corp' }),
-      ev('d4', 'select', { target: box('Stage'), value: 'Qualification', label: 'Qualification' }),
-      ev('d5', 'pickDate', { target: box('Close Date'), value: '12/31/2026' }),
+      ev('d2', 'change', { target: box('Order Name'), value: 'Acme - 200 Widgets' }),
+      ev('d3', 'change', { target: box('Customer Name'), value: 'Acme Corp' }),
+      ev('d4', 'select', { target: box('Stage'), value: 'Confirmed', label: 'Confirmed' }),
+      ev('d5', 'pickDate', { target: box('Delivery Date'), value: '12/31/2026' }),
     ],
-    snapshots: [{ takenAt: Date.now(), context: { pageType: 'new-record', objectApiName: 'Opportunity' }, fields: [], buttons: [], links: [] }],
+    snapshots: [{ takenAt: Date.now(), context: { path: '/orders/new', heading: 'New Order' }, fields: [], buttons: [], links: [] }],
     warnings: [], dropped: 0, contextOverride: null,
   };
-  const tc = { id: 'TC-001', title: 'Create an opportunity for Acme Corp', module: 'Opportunities', sfObject: 'Opportunity', type: 'Functional', priority: 'High', tags: [], acceptanceCriteria: [], userContext: '', preconditions: ['An account named Acme Corp exists'], dataSetup: ['Account Acme Corp'], testData: ['-5 discount', 'Opportunity Name: Acme - 200 Widgets'], steps: [{ step: 1, action: 'Click "New"', expected: 'The form opens' }], expectedResult: 'Saved', automationCandidate: { value: true, reason: 'x' } };
-  const results = { id: 'run-data', createdAt: Date.now(), updatedAt: Date.now(), model: 'openai/gpt-oss-120b', context: { objectApiName: 'Opportunity', pageType: 'new-record' }, testCases: [tc], warnings: [], maskMap: [], recordingId: 'rec-data' };
+  const tc = { id: 'TC-001', title: 'Create an order for Acme Corp', module: 'Orders', type: 'Functional', priority: 'High', tags: [], acceptanceCriteria: [], userContext: '', preconditions: ['A customer named Acme Corp exists'], dataSetup: ['Customer Acme Corp'], testData: ['-5 discount', 'Order Name: Acme - 200 Widgets'], steps: [{ step: 1, action: 'Click "New"', expected: 'The form opens' }], expectedResult: 'Saved', automationCandidate: { value: true, reason: 'x' } };
+  const results = { id: 'run-data', createdAt: Date.now(), updatedAt: Date.now(), model: 'openai/gpt-oss-120b', context: { path: '/orders/new', heading: 'New Order' }, testCases: [tc], warnings: [], maskMap: [], recordingId: 'rec-data' };
   return { recording, results };
 }
 
-const f = (name, type, extra = {}) => ({ name, label: name, type, length: null, nillable: true, createable: true, updateable: true, defaultedOnCreate: false, calculated: false, picklistValues: [], precision: null, scale: null, referenceTo: [], ...extra });
-const DESCRIBE = {
-  Account: { status: 0, result: { name: 'Account', label: 'Account', fields: [f('Id', 'id', { createable: false, nillable: false }), f('Name', 'string', { length: 255, nillable: false }), f('Description', 'textarea', { length: 32000 })] } },
-  Opportunity: { status: 0, result: { name: 'Opportunity', label: 'Opportunity', fields: [f('Name', 'string', { length: 120, nillable: false }), f('StageName', 'picklist', { nillable: false, picklistValues: [{ value: 'Qualification', label: 'Qualification', active: true }] }), f('CloseDate', 'date', { nillable: false }), f('AccountId', 'reference', { referenceTo: ['Account'] })] } },
-};
-
-test('TOOL-01 EXP-09 decision 40 decision 45 data setup: checked records become a tree plan, setup and cleanup Apex; never executable on Production', async ({ context, sw, extensionId, consoleErrors, servers }) => {
-  const { tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
-  const seed = seedForData(tabId, 'Production');
-  // An allowlisted Production host: recording is allowed there, data setup execution never is (decision 45).
-  await sw.evaluate(async (s) => chrome.storage.local.set({ recording: { ...s.recording, org: { ...s.recording.org, overridden: true } }, results: s.results }), seed);
-  const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await connectMock(panel, sw);
-  for (const d of Object.values(DESCRIBE)) {
-    const res = await panel.evaluate((text) => chrome.runtime.sendMessage({ type: 'meta:import', host: 'localhost', text }), JSON.stringify(d));
-    expect(res.ok).toBe(true);
-  }
-  // The Context tab refreshes the panel's metadata after an import; this test imported by message, so reload.
-  await panel.reload();
-  await panel.getByRole('tab', { name: 'Tools' }).click();
-  const tool = panel.locator('#tool-data');
-  await expect(tool).toContainText('Not executable through Tracewright.');
-  await expect(tool).toContainText('(its host is allowlisted for recording)');
-  // Generation and download are allowed; the worker marks the output not executable and logs the refusal.
-  await tool.getByRole('button', { name: 'Plan test data' }).click();
-  const prod = await waitForStorage(sw, 'dataSetup', (d) => d && d.records, 20_000);
-  expect(prod.executable).toBe(false);
-  expect(prod.refusal).toMatch(/never executed on Production, even when the host is allowlisted/);
-  const readmeProd = tool.getByRole('region', { name: 'README.txt' });
-  await expect(readmeProd).toContainText('NOT EXECUTABLE THROUGH TRACEWRIGHT');
-  await expect(readmeProd).not.toContainText('sf data import tree');
-  await expect(tool.getByRole('region', { name: 'setup.apex' })).toContainText('System.assert(twOrg.IsSandbox');
-  await expect(tool.getByRole('region', { name: 'setup.apex' })).not.toContainText('// Run: sf apex run');
-  const log = await storage(sw, 'dataSetupLog');
-  expect(log.at(-1)).toMatchObject({ orgType: 'Production', overridden: true, executable: false });
-  await tool.getByText(/^Data setup log \(1\)$/).click();
-  await expect(tool).toContainText('Refused: The recording');
-
-  await sw.evaluate(async () => { const { recording } = await chrome.storage.local.get('recording'); await chrome.storage.local.set({ recording: { ...recording, org: { ...recording.org, orgType: 'Developer', overridden: false }, changedAt: Date.now() } }); });
-  await expect(tool).toContainText('Objects with imported metadata: Account, Opportunity.');
-  await tool.getByRole('button', { name: 'Plan test data' }).click();
-  const ds = await waitForStorage(sw, 'dataSetup', (d) => d && d.records && d.id !== prod.id, 20_000);
-  expect(ds.executable).toBe(true);
-  await expect(tool.getByRole('region', { name: 'README.txt' })).toContainText('RUN COMMANDS');
-  expect((await storage(sw, 'dataSetupLog')).map((x) => x.executable)).toEqual([false, true]);
-  expect(ds.records.map((r) => r.alias)).toEqual(['AccountRef1', 'OpportunityRef1']);
-  expect(ds.gaps.join('\n')).toMatch(/value for Description does not come from the recording/);
-  expect(ds.gaps.join('\n')).toMatch(/Opportunity\.Rating__c is not in the imported metadata/);
-  // The prompt asked for records only; the metadata blocks were sent.
-  const sys = servers.groq.requests.at(-1).messages[0].content;
-  expect(sys).toContain('Never write Apex, SOQL, file contents or record ids.');
-  expect(servers.groq.requests.at(-1).messages[1].content).toContain('### Opportunity (Opportunity)');
-  await expect(tool.getByRole('heading', { name: `Run alias ${ds.alias}` })).toBeVisible();
-  const setup = tool.getByRole('region', { name: 'setup.apex' });
-  await expect(setup).toContainText(`Account r1 = new Account(Name = 'Acme Corp ${ds.alias}');`);
-  await expect(setup).toContainText('AccountId = r1.Id');
-  await expect(tool.getByRole('region', { name: 'cleanup.apex' })).toContainText(`delete [SELECT Id FROM Account WHERE Name LIKE '%${ds.alias}'];`);
-  const [plan] = await Promise.all([panel.waitForEvent('download'), tool.getByRole('button', { name: 'Download plan.json' }).click()]);
-  expect(plan.suggestedFilename()).toBe('plan.json');
-  expect(JSON.parse(await readFile(await plan.path(), 'utf8')).map((p) => p.sobject)).toEqual(['Account', 'Opportunity']);
-  const [acc] = await Promise.all([panel.waitForEvent('download'), tool.getByRole('button', { name: 'Download Opportunity.json' }).click()]);
-  expect(JSON.parse(await readFile(await acc.path(), 'utf8')).records[0]).toMatchObject({ attributes: { type: 'Opportunity', referenceId: 'OpportunityRef1' }, AccountId: '@AccountRef1', CloseDate: '2026-12-31' });
-  expect(consoleErrors).toEqual([]);
-});
-
 test('TOOL-03 decision 42 comparison: an independent judge or stop and ask; measures by code; open a suite as results', async ({ context, sw, extensionId, consoleErrors, servers }) => {
-  const { tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
-  const seed = seedForData(tabId);
+  const { tabId } = await openFixture(context, sw, '/orders/new');
+  const seed = seedRun(tabId);
   await sw.evaluate(async (s) => chrome.storage.local.set({ recording: s.recording, settings: { generation: { previewSeen: true, maxCases: 5 } } }), seed);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await connectMock(panel, sw);
@@ -356,7 +291,7 @@ test('TOOL-03 decision 42 comparison: an independent judge or stop and ask; meas
 });
 
 test('SEC-01 passphrase encryption: only the encrypted key at rest, lock, wrong passphrase, unlock, remove', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await panel.getByRole('tab', { name: 'Settings' }).click();
   const settings = panel.getByRole('tabpanel', { name: 'Settings' });
@@ -392,8 +327,8 @@ test('SEC-01 passphrase encryption: only the encrypted key at rest, lock, wrong 
 });
 
 test('EXP-02 decision 43 Xray Cloud profile download with its mapping guide; a duplicated profile warns about required mappings', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
-  const seed = seedForData(tabId);
+  const { tabId } = await openFixture(context, sw, '/orders/new');
+  const seed = seedRun(tabId);
   await sw.evaluate(async (s) => chrome.storage.local.set({ recording: s.recording, results: s.results }), seed);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await panel.getByRole('tab', { name: /Results/ }).click();
@@ -410,11 +345,11 @@ test('EXP-02 decision 43 Xray Cloud profile download with its mapping guide; a d
   await warn.getByRole('button', { name: 'Download import file' }).click();
   await expect.poll(() => downloads.length).toBe(2);
   const [csv, guide] = downloads;
-  expect(csv.suggestedFilename()).toMatch(/^tracewright-xray-cloud-import-opportunity-\d{8}-\d{4}\.csv$/);
+  expect(csv.suggestedFilename()).toMatch(/^tracewright-xray-cloud-import-orders-new-\d{8}-\d{4}\.csv$/);
   expect(guide.suggestedFilename()).toBe(csv.suggestedFilename().replace('.csv', '-mapping-guide.txt'));
   const text = await readFile(await csv.path(), 'utf8');
   expect(text.split('\r\n')[0]).toBe('﻿"Issue ID","Summary","Test Type","Priority","Labels","Description","Action","Data","Result"');
-  expect(text).toContain('"TC-001","Create an opportunity for Acme Corp","Manual","High"');
+  expect(text).toContain('"TC-001","Create an order for Acme Corp","Manual","High"');
   expect(text).toContain('"-5 discount');
   expect(text).not.toContain("'-5 discount");
   const g = await readFile(await guide.path(), 'utf8');

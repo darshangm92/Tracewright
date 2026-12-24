@@ -23,10 +23,17 @@ function maskRecordingValue(value, masker, key) {
   return value;
 }
 
-/** SF-10 / owner decision 21 Normalize the running user stored with a recording. */
+/** SF-10 / owner decision 21 Normalize the user role stored with a recording. */
 export function normalizeRunningUser(u) {
   const s = (v) => String(v == null ? '' : v).trim().slice(0, RUNNING_USER_MAX);
-  return { profile: s(u && u.profile), permissionSets: s(u && u.permissionSets), role: s(u && u.role) };
+  return { role: s(u && u.role) };
+}
+
+/** Decision 163 The site a recording was made on; a file from Tracewright for Salesforce names it in `org`. */
+export function normalizeSite(r) {
+  const x = (r && r.site) || (r && r.org) || {};
+  const s = (v) => String(v || '').slice(0, 300);
+  return { host: s(x.host), origin: s(x.origin), kind: x.kind === 'local' ? 'local' : 'site' };
 }
 
 /** GEN-10 / owner decision 21 Normalize the user story stored with a recording (criteria are derived from it). */
@@ -40,7 +47,7 @@ export function portableRecording(r) {
     id: r.id,
     name: String(r.name || '').slice(0, RECORDING_NAME_MAX),
     tags: (r.tags || []).map(String).slice(0, RECORDING_TAGS_MAX),
-    org: r.org || { host: '', orgType: '' },
+    site: normalizeSite(r),
     lang: r.lang || '',
     startedAt: r.startedAt || null,
     stoppedAt: r.stoppedAt || null,
@@ -49,8 +56,6 @@ export function portableRecording(r) {
     warnings: r.warnings || [],
     dropped: r.dropped || 0,
     contextOverride: r.contextOverride || null,
-    lineSnapshot: r.lineSnapshot || null,
-    detectedProduct: r.detectedProduct || '',
     story: normalizeStory(r.story),
     runningUser: normalizeRunningUser(r.runningUser),
   };
@@ -75,7 +80,7 @@ export function recordingToJson(recording, opts = {}) {
 }
 
 /**
- * EXP-10 / owner decision 22 The readable `.md` file: context, story, running user, numbered steps with notes.
+ * EXP-10 / owner decision 22 The readable `.md` file: context, story, user role, numbered steps with notes.
  * @param {object} recording
  * @param {{masker?:{maskText:(s:string)=>string}|null}} [opts]
  */
@@ -87,7 +92,7 @@ export function recordingToMarkdown(recording, opts = {}) {
     ? '_Values: masked. Detected personal data is replaced by placeholders such as <EMAIL\\_1>._'
     : '_Values: original. Nothing was masked except fields masked when they were recorded._', '');
   const meta = [
-    ['Org', [r.org.orgType, r.org.host].filter(Boolean).join(', ')],
+    ['Site', r.site.host],
     ['Recorded', r.startedAt ? new Date(r.startedAt).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : ''],
     ['UI language', r.lang],
     ['Tags', r.tags.join(', ')],
@@ -103,11 +108,7 @@ export function recordingToMarkdown(recording, opts = {}) {
     if (story.criteria.length) out.push('');
   }
   const u = r.runningUser;
-  if (u.profile || u.permissionSets || u.role) {
-    out.push('## Running user', '');
-    for (const [k, v] of [['Profile', u.profile], ['Permission sets', u.permissionSets], ['Role', u.role]]) if (v) out.push(`- **${k}:** ${mdInline(v)}`);
-    out.push('');
-  }
+  if (u.role) out.push('## User role', '', mdInline(u.role), '');
 
   out.push(`## Steps (${r.events.length})`, '');
   out.push('| # | Step | Where | Notes |', '|---|---|---|---|');
@@ -150,10 +151,9 @@ export function recordingFromJson(text) {
     warnings.push(`The file has ${events.length} steps; the first ${MAX_EVENTS} were kept.`);
     events.length = MAX_EVENTS;
   }
-  const org = r.org && typeof r.org === 'object' ? { host: String(r.org.host || ''), orgType: String(r.org.orgType || '') } : { host: '', orgType: '' };
   const recording = portableRecording({
     ...r,
-    org,
+    site: normalizeSite({ site: r.site && typeof r.site === 'object' ? r.site : null, org: r.org && typeof r.org === 'object' ? r.org : null }),
     events,
     snapshots: Array.isArray(r.snapshots) ? r.snapshots.filter((s) => s && typeof s === 'object').slice(-MAX_SNAPSHOTS) : [],
     warnings: Array.isArray(r.warnings) ? r.warnings.filter((w) => typeof w === 'string') : [],
@@ -165,7 +165,7 @@ export function recordingFromJson(text) {
 
 /**
  * REC-08 / plan assumption 18 Combine: B's steps follow A's (with new ids), snapshots merged (newest per URL, at most
- * 20), A's story and running user kept (B's when A has none). Different org hosts give a warning.
+ * 20), A's story and user role kept (B's when A has none). Different sites give a warning.
  * @param {object} a
  * @param {object} b
  * @param {() => string} newId
@@ -175,8 +175,8 @@ export function combineRecordings(a, b, newId) {
   const B = portableRecording(b);
   const events = [...A.events, ...B.events.map((e) => ({ ...e, id: newId() }))];
   const warnings = [...A.warnings];
-  if (A.org.host && B.org.host && A.org.host !== B.org.host) {
-    warnings.push(`Combined recordings come from different orgs (${A.org.host} and ${B.org.host}).`);
+  if (A.site.host && B.site.host && A.site.host !== B.site.host) {
+    warnings.push(`Combined recordings come from different sites (${A.site.host} and ${B.site.host}).`);
   }
   let dropped = A.dropped + B.dropped;
   if (events.length > MAX_EVENTS) {
@@ -188,7 +188,7 @@ export function combineRecordings(a, b, newId) {
   for (const s of [...A.snapshots, ...B.snapshots].sort((x, y) => (x.takenAt || 0) - (y.takenAt || 0))) { byUrl.delete(s.url); byUrl.set(s.url, s); }
   const snapshots = [...byUrl.values()].slice(-MAX_SNAPSHOTS);
   const hasStory = (r) => !!r.story.text.trim();
-  const hasUser = (r) => !!(r.runningUser.profile || r.runningUser.permissionSets || r.runningUser.role);
+  const hasUser = (r) => !!r.runningUser.role;
   return {
     ...A,
     id: newId(),
@@ -212,9 +212,8 @@ export function libraryEntry(r, savedAt) {
     id: r.id,
     name: r.name || 'Untitled',
     tags: r.tags || [],
-    host: (r.org && r.org.host) || '',
-    orgType: (r.org && r.org.orgType) || '',
-    object: (r.contextOverride && r.contextOverride.objectApiName) || ctx.objectApiName || '',
+    host: normalizeSite(r).host,
+    page: ctx.path || '',
     steps: (r.events || []).length,
     savedAt,
   };

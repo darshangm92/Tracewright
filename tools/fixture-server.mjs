@@ -30,11 +30,10 @@ function handler(req, res) {
   if (p.startsWith('/test-pages/')) return serveFile(res, p.slice('/test-pages/'.length));
   if (p === '/' || p === '/index.html') return serveFile(res, 'index.html');
   if (p === '/login') return serveFile(res, 'login.html');
-  // SF-06: the CPQ-like line editor, served at a Visualforce-like path inside the cross-origin frame.
-  if (p.toLowerCase() === '/apex/sbqq__sb' && url.searchParams.get('frame') === '1') return serveFile(res, 'line-editor.html');
-  // SF-06: the same editor with the real org's nested shadow roots (2026-12-12), at the page name after the redirect.
-  if (p.toLowerCase() === '/apex/sb' && url.searchParams.get('frame') === '1') return serveFile(res, 'line-editor-sb.html');
-  if (p.startsWith('/lightning/') || p.startsWith('/apex/') || p.startsWith('/errors')) return serveFile(res, 'app.html');
+  // The cart editors inside the cross-origin frame.
+  if (p === '/cart' && url.searchParams.get('frame') === '1') return serveFile(res, 'cart.html');
+  if (p === '/cart-nested' && url.searchParams.get('frame') === '1') return serveFile(res, 'cart-nested.html');
+  if (/^\/(?:orders|cart|cart-nested|interactions|errors)(?:\/|$)/.test(p)) return serveFile(res, 'app.html');
   res.writeHead(404, { 'Content-Type': 'text/plain' }).end('Not found');
 }
 

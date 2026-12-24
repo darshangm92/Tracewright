@@ -17,7 +17,6 @@ export function caseToForm(c) {
     type: c.type || 'Functional',
     priority: c.priority || 'Medium',
     module: c.module || '',
-    sfObject: c.sfObject || '',
     tags: (c.tags || []).join(', '),
     acceptanceCriteria: (c.acceptanceCriteria || []).join(', '),
     userContext: c.userContext || '',
@@ -44,7 +43,6 @@ export function formToCase(f, original) {
     type: f.type,
     priority: f.priority,
     module: f.module,
-    sfObject: f.sfObject,
     tags: commaList(f.tags),
     acceptanceCriteria: commaList(f.acceptanceCriteria).map((x) => x.toUpperCase()),
     userContext: f.userContext,
@@ -114,7 +112,7 @@ export function remaskCase(c, maskMap, detectors) {
 
 /** GEN-08 / GEN-09 A short stable hash of a case's content (review scores go stale when it changes). */
 export function caseHash(c) {
-  const content = JSON.stringify([c.title, c.type, c.priority, c.module, c.sfObject, c.tags, c.acceptanceCriteria, c.userContext,
+  const content = JSON.stringify([c.title, c.type, c.priority, c.module, c.tags, c.acceptanceCriteria, c.userContext,
     c.preconditions, c.dataSetup, c.testData, (c.steps || []).map((s) => [s.action, s.expected]), c.expectedResult]);
   let h = 5381;
   for (let i = 0; i < content.length; i++) h = ((h * 33) ^ content.charCodeAt(i)) >>> 0;
@@ -122,7 +120,7 @@ export function caseHash(c) {
 }
 
 const FIELDS = [
-  ['title', 'Title'], ['type', 'Type'], ['priority', 'Priority'], ['module', 'Module'], ['sfObject', 'Salesforce object'],
+  ['title', 'Title'], ['type', 'Type'], ['priority', 'Priority'], ['module', 'Module'],
   ['tags', 'Tags'], ['acceptanceCriteria', 'Acceptance criteria'], ['userContext', 'User context'],
   ['preconditions', 'Preconditions'], ['dataSetup', 'Data setup'], ['testData', 'Test data'], ['steps', 'Steps'],
   ['expectedResult', 'Expected result'], ['automationCandidate', 'Automation candidate'],

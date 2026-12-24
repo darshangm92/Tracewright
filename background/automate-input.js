@@ -3,7 +3,7 @@
 import { FRAMEWORKS, AUTOMATION_TOKENS_BASE, AUTOMATION_TOKENS_PER_CASE } from '../shared/constants.js';
 import { masking } from '../shared/dual.js';
 import { withoutFakePaths } from '../shared/fake-path.js';
-import { effectiveSfConfig } from '../shared/settings.js';
+import { effectiveSiteConfig } from '../shared/settings.js';
 import { splitLoginSteps, withoutLoginSnapshots } from '../shared/automation.js';
 import { groundingEvidence } from '../shared/grounding.js';
 import { recordIdEvidence } from '../shared/record-ids.js';
@@ -12,8 +12,8 @@ import { buildAutomationPrompt, formatCases } from './prompts/automation.js';
 import { generationContext } from './generate-input.js';
 import { estimateRun } from './llm/usage.js';
 
-/** Effective Salesforce config (shared with test case generation, owner decision 17). */
-export const effectiveConfig = effectiveSfConfig;
+/** Effective site config (shared with test case generation, owner decision 17). */
+export const effectiveConfig = effectiveSiteConfig;
 
 /** AUTO-01 The framework and language to generate, falling back to the defaults when the stored pair is invalid. */
 export function automationTarget(settings) {
@@ -53,7 +53,8 @@ export function buildAutomationRequest(settings, stored, results, caseIds, over 
   const split = splitLoginSteps((recording && recording.events) || [], cfg.login);
   const snaps = (recording && recording.snapshots) || [];
   const context = generationContext(recording) || (results && results.context) || null;
-  const snapshot = snaps[snaps.length - 1] || null;
+  // The newest page that lists fields: a journey often ends on a page without a form, and the form's fields matter here.
+  const snapshot = [...snaps].reverse().find((x) => x.fields && x.fields.length) || snaps[snaps.length - 1] || null;
   const prompt = buildAutomationPrompt({
     framework,
     language,
@@ -63,8 +64,9 @@ export function buildAutomationRequest(settings, stored, results, caseIds, over 
     context,
     snapshot,
     reference,
-    loginStrategy: (settings.automation || {}).loginStrategy || 'frontdoor',
-    sfConfig: cfg,
+    loginStrategy: (settings.automation || {}).loginStrategy || 'session',
+    loginForm: split.form,
+    siteConfig: cfg,
     // AUTO-03 / AUTO-04 options.
     structure: (settings.automation || {}).structure === 'pom' ? 'pom' : 'single',
     dataDriven: over.dataDriven != null ? over.dataDriven : !!(settings.automation || {}).dataDriven,
@@ -114,7 +116,7 @@ export function buildAutomationRequest(settings, stored, results, caseIds, over 
     dataDriven: prompt.dataDriven,
     groups: prompt.groups,
     // GRD-02 / decision 78 (E): what the grounding check compares the answer with. Local only, never sent.
-    grounding: groundingEvidence({ steps: prompt.stepEvents, snapshot, promptText: `${prompt.system}\n${evidenceText}`, sfConfig: cfg, maskMap: [...masker.mapping(), ...refMaskEntries(refs)], framework, language }),
+    grounding: groundingEvidence({ steps: prompt.stepEvents, snapshot, promptText: `${prompt.system}\n${evidenceText}`, siteConfig: cfg, maskMap: [...masker.mapping(), ...refMaskEntries(refs)], framework, language }),
     // Owner decision 97: the records this recording created, for the hardcoded ID check. Local only, never sent.
     // Decision 98: the libraries of the team's reference script are not foreign. Local only (the prompt has it already).
     reference: prompt.hasReference ? reference : '',

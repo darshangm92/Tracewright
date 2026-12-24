@@ -3,11 +3,11 @@ import { STORAGE_KEYS, JOB_PING_MS, DEFAULT_MODELS } from '../../shared/constant
 import { availableModels, isLocalModel, modelLabel } from '../../shared/local-model.js';
 import { CLOUD_PROVIDERS, PROVIDERS, isKeyStorageName, keyBlockText, providerOf } from '../../shared/providers.js';
 import { mergeSettings } from '../../shared/settings.js';
-import { sfUrl, sfConfig } from '../../shared/dual.js';
+import { pageUrl, siteConfig } from '../../shared/dual.js';
 
 /** @type {{settings:any, recording:any, results:any, resultsUndo:any, automation:any, job:any, modelCache:any, usage:any,
  *          capabilities:any, keyStatus:{saved:boolean, where:string, encrypted?:boolean, locked?:boolean}, tab:{id:number|null, url:string, title:string},
- *          panel:any, dev:boolean, metadata:any[], metadataHost:string}} */
+ *          panel:any, dev:boolean, siteAccess:{origin:string, granted:boolean}}} */
 export const state = {
   settings: mergeSettings(null),
   recording: null,
@@ -28,15 +28,12 @@ export const state = {
   milestones: null,
   tab: { id: null, url: '', title: '' },
   panel: {},
-  // Phase 5 tools: the latest bug report, data setup and model comparison.
+  // Phase 5 tools: the latest bug report and model comparison.
   bugReport: null,
-  dataSetup: null,
   comparison: null,
-  dataSetupLog: null,
   dev: false,
-  // SF-08 field metadata stored for the current recording's org host (IndexedDB, loaded through the worker).
-  metadata: [],
-  metadataHost: '',
+  // SEC-05 does Chrome let the extension read the site in the tab? (Asked again whenever the tab or a permission changes.)
+  siteAccess: { origin: '', granted: false },
 };
 
 const listeners = new Set();
@@ -58,9 +55,7 @@ const MAP = {
   [STORAGE_KEYS.capabilities]: 'capabilities',
   [STORAGE_KEYS.panel]: 'panel',
   [STORAGE_KEYS.bugReport]: 'bugReport',
-  [STORAGE_KEYS.dataSetup]: 'dataSetup',
   [STORAGE_KEYS.comparison]: 'comparison',
-  [STORAGE_KEYS.dataSetupLog]: 'dataSetupLog',
   [STORAGE_KEYS.milestones]: 'milestones',
 };
 
@@ -131,23 +126,20 @@ export async function init() {
     if (m.ok && !state.milestones) state.milestones = m.milestones;
   }
   await trackTab(params.get('tabId') ? Number(params.get('tabId')) : null);
-  await refreshMetadata();
-  subscribe((changed) => {
-    if (changed.has('recording') && recordingHost() !== state.metadataHost) refreshMetadata();
-  });
+  await refreshSiteAccess();
+  subscribe((changed) => { if (changed.has('tab') || changed.has('settings')) refreshSiteAccess(); });
+  chrome.permissions.onAdded.addListener(() => refreshSiteAccess());
+  chrome.permissions.onRemoved.addListener(() => refreshSiteAccess());
 }
 
-function recordingHost() {
-  return (state.recording && state.recording.org && state.recording.org.host) || '';
-}
-
-/** SF-08 Reload the stored metadata for the current recording's host. */
-export async function refreshMetadata() {
-  const host = recordingHost();
-  state.metadataHost = host;
-  const res = host ? await sendMessage({ type: 'meta:list', host }) : { ok: true, entries: [] };
-  state.metadata = res.ok ? res.entries : [];
-  notify(['metadata']);
+/** SEC-05 Ask Chrome whether the site in the tab can be read. */
+export async function refreshSiteAccess() {
+  const site = pageUrl.detectSite(state.tab.url);
+  const granted = site.kind === 'local' || (site.kind === 'site' && await chrome.permissions.contains({ origins: [pageUrl.sitePattern(site.origin)] }));
+  if (pageUrl.detectSite(state.tab.url).origin !== site.origin) return; // the tab moved on: that change asks again
+  if (granted === state.siteAccess.granted && site.origin === state.siteAccess.origin) return;
+  state.siteAccess = { origin: site.origin, granted };
+  notify(['siteAccess']);
 }
 
 /** The page the panel works on: the active tab of this window (or ?tabId= for tests). */
@@ -172,20 +164,44 @@ async function trackTab(fixedTabId) {
   if (!fixedTabId) chrome.windows.onFocusChanged.addListener(() => load());
 }
 
-/** Effective Salesforce config (mirrors background/store.js). */
-export function effectiveSfConfig() {
+/** Effective site config (mirrors background/store.js). */
+export function effectiveSiteConfig() {
   const s = state.settings;
-  const merged = sfUrl.mergeConfig(sfConfig, s.sfConfigOverrides || {});
+  const merged = pageUrl.mergeConfig(siteConfig, s.siteConfigOverrides || {});
   return { ...merged, unstablePatterns: s.unstablePatterns && s.unstablePatterns.length ? s.unstablePatterns : merged.unstablePatterns };
 }
 
-/** SF-01 / SF-02 org and guard for the tab being recorded, or the active tab. */
-export function orgInfo() {
+/**
+ * SEC-05 / decision 163 The site of the tab being recorded, or of the active tab. `confirmed`: the user said it is a
+ * test environment (a local page needs no confirmation). `allowed`: confirmed, and Chrome gives access to it.
+ */
+export function siteInfo() {
   const rec = state.recording;
-  const url = rec && rec.active ? '' : state.tab.url;
-  const org = rec && rec.active ? { isSalesforce: rec.org.orgType !== 'Not Salesforce', orgType: rec.org.orgType, host: rec.org.host } : sfUrl.detectOrg(url, effectiveSfConfig());
-  const guard = sfUrl.guardFor(org, state.settings.productionAllowlist);
-  return { org, guard, label: sfUrl.badgeLabel(org, guard) };
+  if (rec && rec.active) {
+    const site = { kind: rec.site.kind, host: rec.site.host, origin: rec.site.origin };
+    return { site, confirmed: true, allowed: true, label: pageUrl.badgeLabel(site, true) };
+  }
+  const site = pageUrl.detectSite(state.tab.url);
+  const confirmed = pageUrl.siteAllowed(site, state.settings.sites);
+  const allowed = confirmed && (site.kind === 'local' || (state.siteAccess.origin === site.origin && state.siteAccess.granted));
+  return { site, confirmed, allowed, label: pageUrl.badgeLabel(site, allowed) };
+}
+
+/**
+ * SEC-05 Allow a site: Chrome's own prompt first (it must come straight from the user's click), then the worker checks
+ * the permission and stores the confirmation.
+ * @param {string} url
+ */
+export async function allowSite(url) {
+  const site = pageUrl.detectSite(url);
+  if (site.kind === 'site') {
+    let ok = false;
+    try { ok = await chrome.permissions.request({ origins: [pageUrl.sitePattern(site.origin)] }); } catch { ok = false; }
+    if (!ok) return { ok: false, error: `Chrome did not give access to ${site.host}, so it cannot be recorded.` };
+  }
+  const res = await sendMessage({ type: 'site:allow', url, confirmed: true });
+  await refreshSiteAccess();
+  return res;
 }
 
 let settingsChain = Promise.resolve();

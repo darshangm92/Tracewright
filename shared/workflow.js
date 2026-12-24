@@ -9,24 +9,20 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  * UX-03 / owner decision 61 The small count or state on each flow tab, with its accessible name. Generate, Tools and
  * Settings show nothing. `text` is what the tab shows ('' shows nothing), `label` the tab's full accessible name.
  * - Record: the number of recorded steps ("Steps (n)").
- * - Context: ✓ when a user story or user-entered (imported) field metadata exists, otherwise a dot. The default
- *   Core Lightning pack alone never marks it complete.
+ * - Context: ✓ when a user story exists, otherwise a dot. A prompt pack alone never marks it complete.
  * - Results: the number of test cases.
  * - Automation: the number of files in the latest completed run, otherwise a dot.
- * @param {{recording:any, results:any, automation:any, metadataCount:number}} s
+ * @param {{recording:any, results:any, automation:any}} s
  * @returns {Record<string, {text:string, label:string}>}
  */
 export function tabIndicators(s) {
   const steps = s.recording && Array.isArray(s.recording.events) ? s.recording.events.length : 0;
   const story = !!(s.recording && s.recording.story && String(s.recording.story.text || '').trim());
-  const context = story || s.metadataCount > 0;
   const cases = s.results && Array.isArray(s.results.testCases) ? s.results.testCases.length : 0;
   const files = s.automation && Array.isArray(s.automation.files) ? s.automation.files.length : 0;
   return {
     record: steps ? { text: String(steps), label: `Record, ${plural(steps, 'step', 'steps')}` } : { text: '', label: 'Record, no steps yet' },
-    context: context
-      ? { text: '✓', label: `Context, ${[story ? 'user story' : '', s.metadataCount > 0 ? 'field metadata' : ''].filter(Boolean).join(' and ')} added` }
-      : { text: '•', label: 'Context, no user story or field metadata yet' },
+    context: story ? { text: '✓', label: 'Context, user story added' } : { text: '•', label: 'Context, no user story yet' },
     generate: { text: '', label: 'Generate' },
     results: cases ? { text: String(cases), label: `Results, ${plural(cases, 'case', 'cases')}` } : { text: '', label: 'Results, no cases yet' },
     automation: files ? { text: String(files), label: `Automation, ${plural(files, 'script file', 'script files')}` } : { text: '•', label: 'Automation, no scripts yet' },

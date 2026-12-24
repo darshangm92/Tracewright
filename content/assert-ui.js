@@ -209,7 +209,7 @@
     shadow.addEventListener('keydown', (e) => {
       const ke = /** @type {KeyboardEvent} */ (e);
       if (ke.key === 'Escape') { ke.preventDefault(); close(); } else if (ke.key === 'Enter' && !(ke.target && ke.target.tagName === 'BUTTON')) { ke.preventDefault(); record(); }
-      ke.stopPropagation(); // the page (a Lightning dialog closes on Escape) never sees keys typed in the menu
+      ke.stopPropagation(); // the page (a dialog closes on Escape) never sees keys typed in the menu
     });
     for (const t of ['keyup', 'keypress', 'click', 'mousedown', 'mouseup', 'pointerdown', 'pointerup', 'focusin', 'focusout', 'input', 'change']) {
       shadow.addEventListener(t, (e) => e.stopPropagation());

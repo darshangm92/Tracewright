@@ -8,7 +8,7 @@ test('LLM-10 decisions 49 50 local model: loopback only, exact origin, masked re
   await mockReset();
   await ollamaOrigins([]);
   const origin = `chrome-extension://${extensionId}`;
-  const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   const settingsTab = panel.getByRole('tabpanel', { name: 'Settings' });
   const local = settingsTab.locator('#local-model');
@@ -52,11 +52,11 @@ test('LLM-10 decisions 49 50 local model: loopback only, exact origin, masked re
   await panel.getByRole('tab', { name: /Record/ }).click();
   await startRecording(panel, sw);
   await page.bringToFront();
-  await page.getByLabel('Opportunity Name').fill('Local Opp');
-  await page.getByLabel('Opportunity Name').press('Tab');
+  await page.getByLabel('Order Name').fill('Local Opp');
+  await page.getByLabel('Order Name').press('Tab');
   await page.getByLabel('Contact Email').fill('jane.doe@example.com');
   await page.getByLabel('Contact Email').press('Tab');
-  await page.getByTestId('save-opportunity').click();
+  await page.getByTestId('save-order').click();
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'click'));
   await panel.bringToFront();
   await stopRecording(panel, sw);

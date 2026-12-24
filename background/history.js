@@ -24,7 +24,7 @@ function summaryOf(e) {
     // Owner decision 37: model, token usage, call count and cost (null = unknown, never zero).
     calls: (r.calls || []).length,
     tokens: r.usage ? (r.usage.inputTokens || 0) + (r.usage.outputTokens || 0) : null,
-    context: r.context ? { objectApiName: r.context.objectApiName || '', pageType: r.context.pageType || '' } : {},
+    context: r.context ? { path: r.context.path || '', heading: r.context.heading || '' } : {},
     edits: (r.changeLog || []).length,
   };
 }

@@ -59,7 +59,6 @@ export function testCasesToTxt(suite) {
   for (const c of suite.testCases) {
     out.push('', wrap(`${c.id}  ${c.title}`, WRAP, c.id.length + 2));
     out.push(field('Module', c.module || '-'));
-    out.push(field('Salesforce object', c.sfObject || '-'));
     out.push(field('Type', c.type));
     out.push(field('Priority', c.priority));
     if (c.tags && c.tags.length) out.push(field('Tags', c.tags.join(', ')));

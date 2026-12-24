@@ -1,8 +1,8 @@
-// SEC-02 / owner decisions 124 and 125: a choice in a Lightning picklist or lookup is masked like a native <select>.
+// SEC-02 / owner decisions 124 and 125: a choice in a custom select (picklist) or lookup is masked like a native <select>.
 // A picklist is recorded as clicks: on its button (role combobox) and on an option of its list. When the field is
 // sensitive, or "Mask all typed values" is on, the chosen value must be nowhere in the stored recording and nowhere in
 // what "Preview what will be sent" shows. Not sensitive: the events stay as they were.
-// All markup in this file is INVENTED (no org has shown these forms); only the shapes follow what was read on an org:
+// All markup in this file is made up; the shapes are the usual ones:
 // a button of role combobox, a lookup input of role combobox, a list linked by aria-controls or in the field's wrapper.
 import { test, expect, openFixture, openPanel, waitForStorage, startRecording, stopRecording } from './fixtures.mjs';
 
@@ -44,12 +44,13 @@ const SENSITIVE_PAGE = [
   // Sensitive label. The button names itself through aria-labelledby (label + its own text); the list is linked by
   // aria-controls only and sits outside any field wrapper, at the end of the page.
   `<div><span id="sq-label">Secret Question</span>${button('id="sq" aria-labelledby="sq-label sq" aria-controls="sq-list"', 'Old Riddle')}</div>`,
-  // Sensitive API name only. The list has no id and no aria-controls points to it: only the field wrapper ties them.
-  `<div data-target-selection-name="sfdc:RecordField.Case.Security_Token__c"><label class="slds-form-element__label">Hint</label>${button('aria-label="Hint"', '--None--')}${list('', ['Coral Reef', 'Sand Bar'])}</div>`,
+  // Sensitive by its name attribute only. The list has no id and no aria-controls points to it: only the field wrapper
+  // ties them.
+  `<div class="form-field"><label class="form-field-label">Hint</label>${button('name="securityToken" aria-label="Hint"', '--None--')}${list('', ['Coral Reef', 'Sand Bar'])}</div>`,
   // A lookup with a sensitive label: an input of role combobox, options filled while typing.
-  '<div class="slds-form-element"><label for="ch">Card Holder</label><input id="ch" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ch-list"><div id="ch-list" role="listbox" hidden></div></div>',
+  '<div class="form-field"><label for="ch">Card Holder</label><input id="ch" type="text" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="ch-list"><div id="ch-list" role="listbox" hidden></div></div>',
   // Not sensitive: must be recorded exactly as before.
-  `<div class="slds-form-element"><label for="pr">Priority</label>${button('id="pr" aria-controls="pr-list"', 'High')}${list('id="pr-list"', ['High', 'Low'])}</div>`,
+  `<div class="form-field"><label for="pr">Priority</label>${button('id="pr" aria-controls="pr-list"', 'High')}${list('id="pr-list"', ['High', 'Low'])}</div>`,
   list('id="sq-list"', ['Blue Lagoon', 'Red Canyon']),
 ].join('');
 const SECRETS = ['Old Riddle', 'Blue Lagoon', 'Red Canyon', 'Coral Reef', 'Zeph', 'Zephyr'];
@@ -76,7 +77,7 @@ async function previewText(panel) {
   return text;
 }
 
-test('SEC-02 decision 124 a choice in a sensitive picklist or lookup is masked: label, API name, aria-controls, wrapper, lookup; a normal picklist is unchanged', async ({ context, sw, extensionId, consoleErrors }) => {
+test('SEC-02 decision 124 a choice in a sensitive picklist or lookup is masked: label, name attribute, aria-controls, wrapper, lookup; a normal picklist is unchanged', async ({ context, sw, extensionId, consoleErrors }) => {
   const { page, tabId } = await openFixture(context, sw, '/errors');
   await setPage(page, SENSITIVE_PAGE, ['Zephyr Holdings', 'Zephyr Labs']);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
@@ -138,8 +139,8 @@ test('SEC-02 decision 124 a choice in a sensitive picklist or lookup is masked: 
 test('SEC-02 decision 125 "Mask all typed values" masks a choice in a picklist and a lookup whose fields are not sensitive', async ({ context, sw, extensionId, consoleErrors }) => {
   const { page, tabId } = await openFixture(context, sw, '/errors');
   await setPage(page, [
-    `<div class="slds-form-element"><label for="co">Colour</label>${button('id="co" aria-controls="co-list"', 'Magenta')}${list('id="co-list"', ['Magenta', 'Ultramarine'])}</div>`,
-    '<div class="slds-form-element"><label for="ac">Partner</label><input id="ac" type="text" role="combobox" aria-expanded="false" aria-controls="ac-list"><div id="ac-list" role="listbox" hidden></div></div>',
+    `<div class="form-field"><label for="co">Colour</label>${button('id="co" aria-controls="co-list"', 'Magenta')}${list('id="co-list"', ['Magenta', 'Ultramarine'])}</div>`,
+    '<div class="form-field"><label for="ac">Partner</label><input id="ac" type="text" role="combobox" aria-expanded="false" aria-controls="ac-list"><div id="ac-list" role="listbox" hidden></div></div>',
   ].join(''), ['Vandelay Industries']);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await panel.getByLabel('Mask all typed values').check();
@@ -238,10 +239,10 @@ test('SEC-02 decision 124 the ARIA 1.0 pattern: a combobox around a plain textbo
   expect(JSON.stringify(rec)).not.toContain('Kestrel');
 });
 
-test('SEC-02 decision 124 a typed value is masked when only the field API name is sensitive, as in the snapshot', async ({ context, sw, extensionId, consoleErrors }) => {
+test('SEC-02 decision 124 a typed value is masked when only the field\'s name attribute is sensitive, as in the snapshot', async ({ context, sw, extensionId, consoleErrors }) => {
   const { page, tabId } = await openFixture(context, sw, '/errors');
-  // Invented: a text field whose label says nothing; its API name matches the sensitive pattern.
-  await setPage(page, '<div data-target-selection-name="sfdc:RecordField.Case.Secret_Note__c"><label class="slds-form-element__label" for="nt">Note</label><input id="nt" type="text"></div>', []);
+  // Invented: a text field whose label says nothing; its name attribute matches the sensitive pattern.
+  await setPage(page, '<label for="nt">Note</label><input id="nt" name="secretNote" type="text">', []);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await startRecording(panel, sw);
   await waitForStorage(sw, 'recording', (r) => r.snapshots && r.snapshots.length >= 1); // the page records by now
@@ -254,6 +255,6 @@ test('SEC-02 decision 124 a typed value is masked when only the field API name i
   await panel.bringToFront();
   const rec = await stopRecording(panel, sw);
   expect(rec.events.filter((e) => e.type === 'change').map((e) => [e.target.label, e.value, e.masked])).toEqual([['Note', '<MASKED>', true]]);
-  expect(rec.snapshots.at(-1).fields.map((f) => [f.label, f.apiName, f.value])).toEqual([['Note', 'Secret_Note__c', '<MASKED>']]);
+  expect(rec.snapshots.at(-1).fields.map((f) => [f.label, f.name, f.value])).toEqual([['Note', 'secretNote', '<MASKED>']]);
   expect(JSON.stringify(rec)).not.toContain('Ghost');
 });

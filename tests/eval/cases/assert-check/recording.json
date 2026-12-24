@@ -4,19 +4,19 @@
   "exportedAt": "2026-12-15T00:00:00.000Z",
   "valuesMasked": false,
   "recording": {
-    "id": "5d4c472a-9944-48f6-b6ff-3b3e3ac3aa25",
+    "id": "29b51cbe-4cea-42a7-ad28-eb9f2edc5b33",
     "name": "Checks recorded in assert mode",
     "tags": [
       "eval"
     ],
-    "org": {
+    "site": {
       "host": "localhost",
-      "orgType": "Not Salesforce",
-      "overridden": false
+      "origin": "http://localhost:4310",
+      "kind": "local"
     },
     "lang": "en-US",
-    "startedAt": 1797278963181,
-    "stoppedAt": 1797278965024,
+    "startedAt": 1798072900863,
+    "stoppedAt": 1798072902825,
     "events": [
       {
         "frame": {
@@ -25,30 +25,30 @@
         },
         "framePath": [],
         "fromUrl": "",
-        "id": "6bf47ff2-10fc-46d2-8d5c-7af0cd121dda",
+        "id": "1e1a9449-1f7b-473b-a515-e09f45d1fe1c",
         "target": null,
-        "ts": 1797278963181,
+        "ts": 1798072900864,
         "type": "navigate",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "4be84283-3e15-4888-8cd9-16e9b6006efb",
+        "id": "719eef78-66ae-40c8-b1ab-ffc1a1d8a713",
         "lang": "en-US",
         "masked": false,
         "target": {
-          "accessibleName": "Opportunity Name",
+          "accessibleName": "Order Name",
           "ariaLabel": "",
           "candidates": [
             {
               "exact": true,
               "matchCount": 1,
-              "name": "Opportunity Name",
+              "name": "Order Name",
               "role": "textbox",
               "score": 95,
               "strategy": "role",
@@ -61,7 +61,7 @@
               "score": 75,
               "strategy": "label",
               "totalCount": 1,
-              "value": "Opportunity Name"
+              "value": "Order Name"
             },
             {
               "css": "#f-name > input",
@@ -77,11 +77,10 @@
           "customAncestors": [],
           "id": "",
           "inputType": "text",
-          "label": "Opportunity Name",
+          "label": "Order Name",
           "name": "",
           "placeholder": "",
           "role": "textbox",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "input",
           "testAttributes": {},
@@ -89,32 +88,32 @@
           "title": "",
           "visible": true
         },
-        "ts": 1797278963718,
+        "ts": 1798072901436,
         "type": "change",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new",
-        "value": "Checked Opp"
+        "url": "http://localhost:4310/orders/new",
+        "value": "Checked Order"
       },
       {
         "assertType": "valueEquals",
         "auto": false,
-        "expected": "Checked Opp",
+        "expected": "Checked Order",
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "b047ddc4-2895-480c-a6f4-604d8df9027c",
+        "id": "dbed18cc-e499-411d-9254-72c037813445",
         "lang": "en-US",
         "masked": false,
         "target": {
-          "accessibleName": "Opportunity Name",
+          "accessibleName": "Order Name",
           "ariaLabel": "",
           "candidates": [
             {
               "exact": true,
               "matchCount": 1,
-              "name": "Opportunity Name",
+              "name": "Order Name",
               "role": "textbox",
               "score": 95,
               "strategy": "role",
@@ -127,7 +126,7 @@
               "score": 75,
               "strategy": "label",
               "totalCount": 1,
-              "value": "Opportunity Name"
+              "value": "Order Name"
             },
             {
               "css": "#f-name > input",
@@ -143,11 +142,10 @@
           "customAncestors": [],
           "id": "",
           "inputType": "text",
-          "label": "Opportunity Name",
+          "label": "Order Name",
           "name": "",
           "placeholder": "",
           "role": "textbox",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "input",
           "testAttributes": {},
@@ -155,9 +153,9 @@
           "title": "",
           "visible": true
         },
-        "ts": 1797278963875,
+        "ts": 1798072901588,
         "type": "assert",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "assertType": "textEquals",
@@ -166,10 +164,10 @@
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "9e0a6583-edba-4f35-b9e9-18e27ca52d75",
+        "id": "17d10583-164b-49d6-86bd-96432817c139",
         "lang": "en-US",
         "masked": false,
         "target": {
@@ -188,12 +186,12 @@
             },
             {
               "attr": "data-testid",
-              "css": "[data-testid=\"save-opportunity\"]",
+              "css": "[data-testid=\"save-order\"]",
               "matchCount": 1,
               "score": 90,
               "strategy": "testid",
               "totalCount": 1,
-              "value": "save-opportunity"
+              "value": "save-order"
             },
             {
               "css": "button[name=\"SaveEdit\"]",
@@ -230,28 +228,27 @@
           "name": "SaveEdit",
           "placeholder": "",
           "role": "button",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "button",
           "testAttributes": {
-            "data-testid": "save-opportunity"
+            "data-testid": "save-order"
           },
           "text": "Save",
           "title": "",
           "visible": true
         },
-        "ts": 1797278963910,
+        "ts": 1798072901734,
         "type": "assert",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "504608db-eca6-4307-9723-539e901bf757",
+        "id": "1ea4e14f-f00b-4c6e-882b-b5252531087d",
         "lang": "en-US",
         "target": {
           "accessibleName": "Save",
@@ -269,12 +266,12 @@
             },
             {
               "attr": "data-testid",
-              "css": "[data-testid=\"save-opportunity\"]",
+              "css": "[data-testid=\"save-order\"]",
               "matchCount": 1,
               "score": 90,
               "strategy": "testid",
               "totalCount": 1,
-              "value": "save-opportunity"
+              "value": "save-order"
             },
             {
               "css": "button[name=\"SaveEdit\"]",
@@ -311,37 +308,36 @@
           "name": "SaveEdit",
           "placeholder": "",
           "role": "button",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "button",
           "testAttributes": {
-            "data-testid": "save-opportunity"
+            "data-testid": "save-order"
           },
           "text": "Save",
           "title": "",
           "visible": true
         },
-        "ts": 1797278964042,
+        "ts": 1798072901855,
         "type": "click",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "auto": true,
-        "durationMs": 507,
+        "durationMs": 504,
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "c13a4044-37ee-4f18-8eea-036d32c1460a",
+        "id": "4edf8e13-7171-4bed-ae0a-6d691a40aeaa",
         "kind": "spinner",
         "lang": "en-US",
-        "selector": "lightning-spinner",
+        "selector": "[role=\"progressbar\"]",
         "target": null,
-        "ts": 1797278964043,
+        "ts": 1798072901857,
         "type": "observe",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "frame": {
@@ -349,30 +345,30 @@
           "isTop": true
         },
         "framePath": [],
-        "fromUrl": "http://localhost:4310/lightning/o/Opportunity/new",
-        "id": "485af38b-1159-45f2-90bc-cdeb35944fdb",
+        "fromUrl": "http://localhost:4310/orders/new",
+        "id": "b0ec2686-16ba-40df-92f6-efabd093ed05",
         "target": null,
-        "ts": 1797278964569,
+        "ts": 1798072902387,
         "type": "navigate",
-        "url": "http://localhost:4310/lightning/r/Opportunity/006Hn00000XyZ12IAB/view"
+        "url": "http://localhost:4310/orders/1043"
       },
       {
         "auto": true,
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/r/Opportunity/006Hn00000XyZ12IAB/view"
+          "url": "http://localhost:4310/orders/1043"
         },
         "framePath": [],
-        "id": "f7e6f12c-4f00-4ff5-92bd-dd0ff76da71f",
+        "id": "566eacaa-77c3-4c3f-9020-b73ca615e316",
         "kind": "toast",
         "lang": "en-US",
-        "selector": ".slds-notify_toast",
+        "selector": "[role=\"status\"]",
         "target": null,
-        "text": "Opportunity \"Checked Opp\" was created.",
-        "ts": 1797278964571,
+        "text": "Order \"Checked Order\" was created.",
+        "ts": 1798072902383,
         "type": "observe",
-        "url": "http://localhost:4310/lightning/r/Opportunity/006Hn00000XyZ12IAB/view",
+        "url": "http://localhost:4310/orders/1043",
         "variant": "success"
       }
     ],
@@ -387,131 +383,119 @@
           "Clear note"
         ],
         "context": {
+          "actions": [],
           "activeTab": "",
-          "appName": "Sales",
-          "isCpqLineEditor": false,
-          "keyPrefix": "",
+          "breadcrumb": [],
+          "heading": "",
           "lang": "en-US",
-          "listFilter": "",
-          "objectApiName": "Opportunity",
-          "orgType": "Not Salesforce",
-          "pageType": "new-record",
-          "pathCurrent": "",
-          "pathStages": [],
-          "quickActions": [],
+          "path": "/orders/new",
           "recordId": "",
-          "recordName": "",
-          "relatedList": "",
-          "relatedLists": [],
-          "setupNode": "",
-          "tab": "",
-          "vfPage": ""
+          "sections": [
+            "New Order"
+          ]
         },
-        "durationMs": 7,
+        "durationMs": 10,
         "fields": [
           {
-            "apiName": "",
-            "label": "Opportunity Name",
-            "object": "",
+            "label": "Order Name",
+            "name": "",
             "readOnly": false,
             "required": true,
             "value": ""
           },
           {
-            "apiName": "",
-            "label": "Account Name",
-            "object": "",
+            "label": "Customer Name",
+            "name": "",
             "readOnly": false,
             "required": false,
             "value": ""
           },
           {
-            "apiName": "",
-            "label": "Close Date",
-            "object": "",
+            "label": "Delivery Date",
+            "name": "",
             "readOnly": false,
             "required": true,
             "value": ""
           },
           {
-            "apiName": "",
-            "label": "Description",
-            "object": "",
-            "readOnly": false,
-            "required": false,
-            "value": ""
-          },
-          {
-            "apiName": "",
-            "label": "Contact Email",
-            "object": "",
-            "readOnly": false,
-            "required": false,
-            "value": ""
-          },
-          {
-            "apiName": "",
-            "label": "Partner Portal Password",
-            "object": "",
-            "readOnly": false,
-            "required": false,
-            "value": "<MASKED>"
-          },
-          {
-            "apiName": "",
-            "label": "Private",
-            "object": "",
-            "readOnly": false,
-            "required": false,
-            "value": "unchecked"
-          },
-          {
-            "apiName": "",
-            "label": "Lead Source",
-            "object": "",
+            "label": "Stage",
+            "name": "",
             "readOnly": false,
             "required": false,
             "value": "--None--"
           },
           {
-            "apiName": "",
-            "label": "Amount",
-            "object": "",
+            "label": "Description",
+            "name": "",
             "readOnly": false,
             "required": false,
             "value": ""
           },
           {
-            "apiName": "",
+            "label": "Contact Email",
+            "name": "",
+            "readOnly": false,
+            "required": false,
+            "value": ""
+          },
+          {
+            "label": "Partner Portal Password",
+            "name": "partnerPassword",
+            "password": true,
+            "readOnly": false,
+            "required": false,
+            "value": "<MASKED>"
+          },
+          {
+            "label": "Private",
+            "name": "private",
+            "readOnly": false,
+            "required": false,
+            "value": "unchecked"
+          },
+          {
+            "label": "Sales Channel",
+            "name": "SalesChannel",
+            "readOnly": false,
+            "required": false,
+            "value": "--None--"
+          },
+          {
+            "label": "Amount",
+            "name": "amount",
+            "readOnly": false,
+            "required": false,
+            "value": ""
+          },
+          {
             "label": "Private Note",
-            "object": "",
+            "name": "privateNote",
             "readOnly": false,
             "required": false,
             "value": ""
           }
         ],
-        "lineEditor": null,
         "links": [
           {
-            "href": "/lightning/o/Opportunity/list",
-            "text": "Opportunities"
+            "href": "/orders",
+            "text": "Orders"
           },
           {
-            "href": "/lightning/o/Opportunity/new",
-            "text": "New Opportunity"
+            "href": "/orders/new",
+            "text": "New Order"
           },
           {
-            "href": "/apex/sbqq__sb",
-            "text": "Quote Line Editor"
+            "href": "/cart",
+            "text": "Cart editor"
           },
           {
             "href": "/errors",
             "text": "Errors page"
           }
         ],
-        "takenAt": 1797278963623,
-        "title": "Fixture CRM",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "takenAt": 1798072901294,
+        "title": "Order desk",
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "buttons": [
@@ -523,133 +507,62 @@
           "New"
         ],
         "context": {
-          "activeTab": "Details",
-          "appName": "Sales",
-          "isCpqLineEditor": false,
-          "keyPrefix": "006",
-          "lang": "en-US",
-          "listFilter": "",
-          "objectApiName": "Opportunity",
-          "orgType": "Not Salesforce",
-          "pageType": "record-view",
-          "pathCurrent": "",
-          "pathStages": [
-            "Prospecting",
-            "Qualification",
-            "Needs Analysis",
-            "Proposal",
-            "Closed Won"
-          ],
-          "quickActions": [
+          "actions": [
             "Edit",
             "Clone",
             "Delete"
           ],
-          "recordId": "006Hn00000XyZ12IAB",
-          "recordName": "Checked Opp",
-          "relatedList": "",
-          "relatedLists": [
-            "Contact Roles",
+          "activeTab": "Details",
+          "breadcrumb": [],
+          "heading": "Checked Order",
+          "lang": "en-US",
+          "path": "/orders/1043",
+          "recordId": "1043",
+          "sections": [
+            "Contacts",
             "Quotes"
-          ],
-          "setupNode": "",
-          "tab": "",
-          "vfPage": ""
+          ]
         },
-        "durationMs": 3,
-        "fields": [
-          {
-            "apiName": "Name",
-            "label": "Opportunity Name",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": true,
-            "value": "Checked Opp"
-          },
-          {
-            "apiName": "AccountId",
-            "label": "Account Name",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": false,
-            "value": ""
-          },
-          {
-            "apiName": "Amount",
-            "label": "Amount",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": false,
-            "value": ""
-          },
-          {
-            "apiName": "CloseDate",
-            "label": "Close Date",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": true,
-            "value": ""
-          },
-          {
-            "apiName": "StageName",
-            "label": "Stage",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": true,
-            "value": "--None--"
-          },
-          {
-            "apiName": "Probability",
-            "label": "Probability (%)",
-            "object": "Opportunity",
-            "readOnly": true,
-            "required": false,
-            "value": "10"
-          }
-        ],
-        "lineEditor": null,
+        "durationMs": 2,
+        "fields": [],
         "links": [
           {
-            "href": "/lightning/o/Opportunity/list",
-            "text": "Opportunities"
+            "href": "/orders",
+            "text": "Orders"
           },
           {
-            "href": "/lightning/o/Opportunity/new",
-            "text": "New Opportunity"
+            "href": "/orders/new",
+            "text": "New Order"
           },
           {
-            "href": "/apex/sbqq__sb",
-            "text": "Quote Line Editor"
+            "href": "/cart",
+            "text": "Cart editor"
           },
           {
             "href": "/errors",
             "text": "Errors page"
           },
           {
-            "href": "/lightning/r/Opportunity/006Hn00000XyZ12IAB/view",
+            "href": "/orders/1043",
             "text": "Details"
           },
           {
-            "href": "/lightning/r/Opportunity/006Hn00000XyZ12IAB/view",
+            "href": "/orders/1043",
             "text": "Related"
           }
         ],
-        "takenAt": 1797278965016,
-        "title": "Fixture CRM",
-        "url": "http://localhost:4310/lightning/r/Opportunity/006Hn00000XyZ12IAB/view"
+        "takenAt": 1798072902818,
+        "title": "Order desk",
+        "url": "http://localhost:4310/orders/1043"
       }
     ],
     "warnings": [],
     "dropped": 0,
     "contextOverride": null,
-    "lineSnapshot": null,
-    "detectedProduct": "",
     "story": {
       "text": ""
     },
     "runningUser": {
-      "profile": "",
-      "permissionSets": "",
       "role": ""
     }
   }

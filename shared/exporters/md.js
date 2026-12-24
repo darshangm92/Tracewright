@@ -1,4 +1,4 @@
-// EXP-04 Markdown export: summary, Salesforce context, cases with step tables.
+// EXP-04 Markdown export: summary, page context, cases with step tables.
 // Review scores (Phase 4), RTM (Phase 3) and automation files (Phase 2) are added when present. Pure module.
 import { rtmToMarkdownLines } from './rtm.js';
 
@@ -15,11 +15,11 @@ function mdText(v) {
 function contextLines(ctx) {
   if (!ctx) return [];
   const rows = [
-    ['Org type', ctx.orgType], ['Page type', ctx.pageType], ['Object', ctx.objectApiName], ['Record id', ctx.recordId],
-    ['Record name', ctx.recordName], ['App', ctx.appName], ['Path stage', ctx.pathCurrent], ['UI language', ctx.lang],
+    ['Page', ctx.path], ['Page title', ctx.pageTitle], ['Main heading', ctx.heading], ['Breadcrumb', (ctx.breadcrumb || []).join(' > ')],
+    ['Active tab', ctx.activeTab], ['UI language', ctx.lang],
   ].filter(([, v]) => v);
   if (!rows.length) return [];
-  return ['## Salesforce context', '', '| Item | Value |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${mdCell(v)} |`), ''];
+  return ['## Page context', '', '| Item | Value |', '|---|---|', ...rows.map(([k, v]) => `| ${k} | ${mdCell(v)} |`), ''];
 }
 
 /** Longest run of backticks in a string, for safe code fences. */
@@ -51,7 +51,7 @@ export function testCasesToMarkdown(suite) {
   for (const c of cases) {
     out.push(`### ${mdText(c.id)}: ${mdText(c.title)}`, '');
     const meta = [
-      ['Module', c.module], ['Salesforce object', c.sfObject], ['Type', c.type], ['Priority', c.priority],
+      ['Module', c.module], ['Type', c.type], ['Priority', c.priority],
       ['Tags', (c.tags || []).join(', ')], ['Acceptance criteria', (c.acceptanceCriteria || []).join(', ')],
       ['User context', c.userContext],
       ['Review score', suite.scores && suite.scores[c.id] != null ? suite.scores[c.id] : ''],

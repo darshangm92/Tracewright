@@ -2,7 +2,7 @@
 // chrome.scripting.executeScript({allFrames: true}) (one result per frame, no new permission), then judges each
 // locator in its context (owner decision 33). Warns when the tab's origin differs from the recording's.
 import { CONTENT_FILES } from '../shared/constants.js';
-import { effectiveSfConfig } from '../shared/settings.js';
+import { effectiveSiteConfig } from '../shared/settings.js';
 import { expectedContext, mergeFrameResults, judge } from '../shared/verify-check.js';
 import { getSettings } from './store.js';
 import { getRecording } from './recorder.js';
@@ -39,9 +39,9 @@ async function inFrames(tabId, func, args) {
  */
 export async function verifyTab(tabId, locators, opts = {}) {
   let tab;
-  try { tab = await chrome.tabs.get(tabId); } catch { return { ok: false, error: 'The tab to check is closed. Open the Salesforce page and try again.' }; }
+  try { tab = await chrome.tabs.get(tabId); } catch { return { ok: false, error: 'The tab to check is closed. Open the recorded page and try again.' }; }
   const settings = await getSettings();
-  const cfg = effectiveSfConfig(settings);
+  const cfg = effectiveSiteConfig(settings);
   const recording = await getRecording();
   let frames;
   try {
@@ -52,7 +52,7 @@ export async function verifyTab(tabId, locators, opts = {}) {
       return { ready: true, ...v.verifyHere(locs) };
     }, [locators]);
   } catch (e) {
-    return { ok: false, error: `This page cannot be checked: ${/** @type {Error} */ (e).message}. Open the Salesforce page in this tab.` };
+    return { ok: false, error: `This page cannot be checked: ${/** @type {Error} */ (e).message}. Open the recorded page in this tab, and allow the site on the Record tab if you have not.` };
   }
   if (!frames.length) return { ok: false, error: 'This page cannot be checked: the extension cannot run on it.' };
   const merged = mergeFrameResults(frames);

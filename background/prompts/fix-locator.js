@@ -18,7 +18,7 @@ export function buildFixPrompt(input) {
     '',
     '# Rules (owner decision 7)',
     '- Find the element the locator is meant for (its intent) in the page area snapshot. Use only elements in the snapshot; never invent attributes, names or ids.',
-    '- Prefer, in order: role + exact accessible name; a stable attribute the app sets (data-testid, name, field, label, tooltip, a product id); label, placeholder or exact text; structural CSS only as a last resort.',
+    '- Prefer, in order: role + exact accessible name; a stable attribute the app sets (data-testid, id, name, data-field); label, placeholder or exact text; structural CSS only as a last resort.',
     '- The new locator must match exactly one visible element. When the name is shared, scope it to its container in the code (for example the dialog or the card) instead of taking the first match.',
     '- Never .first(), .last(), .nth(), XPath contains() or ids that look generated.',
     '- Keep the locator in the same frame and shadow path as the old one.',

@@ -10,7 +10,7 @@ test('EXP-01 CSV: BOM, CRLF, every cell quoted, all columns (golden)', () => {
   const csv = testCasesToCsv(sampleSuite().testCases);
   assert.ok(csv.startsWith('﻿"ID","Title"'));
   assert.ok(csv.includes('\r\n'));
-  assert.equal(CSV_COLUMNS.length, 16);
+  assert.equal(CSV_COLUMNS.length, 15);
   golden('testcases.csv', csv);
 });
 
@@ -37,9 +37,9 @@ test('EXP-03 wrap splits words that are longer than the width', () => {
 
 test('EXP-04 Markdown: summary, context, step tables, escaped cells (golden)', () => {
   const md = testCasesToMarkdown(sampleSuite());
-  assert.match(md, /^# Test cases: Opportunity \(record-view\)/);
-  assert.match(md, /## Salesforce context/);
-  assert.match(md, /\| 1 \| Click "New" on the Opportunities list view \|/);
+  assert.match(md, /^# Test cases: Acme - 200 Widgets/);
+  assert.match(md, /## Page context/);
+  assert.match(md, /\| 1 \| Click "New" on the Orders list view \|/);
   assert.equal(mdCell('a|b\nc'), 'a\\|b<br>c');
   golden('testcases.md', md);
 });
@@ -49,9 +49,9 @@ test('EXP-04 Markdown includes automation files with safe fences when present', 
   assert.match(md, /````\nconst s = ```x```;\n````/);
 });
 
-test('EXP-11 filenames: tracewright-<artifact>-<object-or-page>-<YYYYMMDD-HHmm>.<ext>, lowercase, safe', () => {
+test('EXP-11 filenames: tracewright-<artifact>-<page>-<YYYYMMDD-HHmm>.<ext>, lowercase, safe', () => {
   const d = new Date(2026, 11, 3, 9, 5);
-  assert.equal(exportFilename('testcases', 'SBQQ__Quote__c', 'csv', d), 'tracewright-testcases-sbqq-quote-c-20261203-0905.csv');
+  assert.equal(exportFilename('testcases', 'Cart C-00042', 'csv', d), 'tracewright-testcases-cart-c-00042-20261203-0905.csv');
   assert.equal(exportFilename('Test Cases!', '', 'MD', d), 'tracewright-test-cases-page-20261203-0905.md');
   assert.equal(exportFilename('testcases', '../../etc/passwd', 't.x/t', d), 'tracewright-testcases-etc-passwd-20261203-0905.txt');
   assert.equal(slugPart('x'.repeat(60)).length, 40);

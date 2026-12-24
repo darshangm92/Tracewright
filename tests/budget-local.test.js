@@ -69,10 +69,10 @@ test('GEN-11 decision 56 case 5: an unknown or indeterminate provider after the 
 
 test('GEN-11 decision 56 a comparison is local only when every compared model and the judge are local', () => {
   const settings = { ...defaultSettings(), local: { enabled: true, url: 'http://localhost:11434/v1' }, pricing: zeroGroq };
-  const rec = { events: [{ id: 'e1', type: 'click', ts: 1, page: { url: 'https://x.sandbox.lightning.force.com/' }, target: { label: 'Save', role: 'button' } }] };
-  const allLocal = buildCompareRequest(settings, rec, [], [LOCAL, toLocalModelId('qwen3:8b')], toLocalModelId('mistral:7b')).estimate;
+  const rec = { events: [{ id: 'e1', type: 'click', ts: 1, page: { url: 'https://shop.example.test/' }, target: { label: 'Save', role: 'button' } }] };
+  const allLocal = buildCompareRequest(settings, rec, [LOCAL, toLocalModelId('qwen3:8b')], toLocalModelId('mistral:7b')).estimate;
   assert.equal(allLocal.local, true);
-  const groqJudge = buildCompareRequest(settings, rec, [], [LOCAL, toLocalModelId('qwen3:8b')], GROQ).estimate;
+  const groqJudge = buildCompareRequest(settings, rec, [LOCAL, toLocalModelId('qwen3:8b')], GROQ).estimate;
   assert.equal(groqJudge.costUsd, 0);
   assert.equal(groqJudge.local, false);
   assert.equal(budgetCheck({ estimateUsd: groqJudge.costUsd, local: groqJudge.local, monthSpentUsd: 2, budget: CAPS }).status, 'over');

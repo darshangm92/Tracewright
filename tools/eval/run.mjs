@@ -17,8 +17,6 @@
 //   Decision 95: --max-size-attempts 3  an identical request refused for its size is sent at most this often, resumed
 //   runs included; --max-output-tokens <n>  an explicit experiment with a smaller output limit: it has its own
 //   checkpoint, is written into the results, and is not comparable with a run that has another setting.
-//   Decision 117: --case-set org  runs the journeys on the org fixtures (tests/eval/cases-org) instead of the baseline.
-//   The set is written into the results; the two sets are separate series and eval:compare refuses to mix them.
 //
 // Decision 73: the key comes only from the environment variable TW_EVAL_<PROVIDER>_KEY (none for `local`); it is
 // never printed, and every error passes through shared/redact.js. Requests are masked exactly as the extension masks
@@ -33,7 +31,7 @@ import { fallbackScriptName } from '../../shared/automation.js';
 import { ENCODING_LABELS } from '../../shared/source-recovery.js';
 import { recordIdLines, recordIdEvidence } from '../../shared/record-ids.js';
 import { recordRefs, exposedRecordIds } from '../../shared/record-refs.js';
-import { sfConfig } from '../../shared/dual.js';
+import { siteConfig } from '../../shared/dual.js';
 import { STAGES, readinessText } from '../../shared/execution-readiness.js';
 import { LOCATOR_CLASSES } from '../../shared/locator-classes.js';
 import { traceability, dropUnknownCriteria } from '../../shared/criteria.js';
@@ -53,8 +51,7 @@ import { RETRY_DEFAULTS, EvalPause, withRetries, pacer, openCheckpoint, preserve
 import { LIMIT_LABELS, observingFetch, refusalRecord, refusalLine, promptParts, responseCompleteness, generationSettings } from './capacity.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-/** Decision 117 The case sets. `baseline` is the archived benchmark and the default everywhere. */
-const CASE_SETS = { baseline: path.join(ROOT, 'tests/eval/cases'), org: path.join(ROOT, 'tests/eval/cases-org') };
+const CASES_DIR = path.join(ROOT, 'tests/eval/cases');
 const RESULTS_DIR = path.join(ROOT, 'eval-results');
 
 /** EVAL-01 Command-line options. */
@@ -74,11 +71,7 @@ export function parseArgs(argv) {
     else if (a === '--provider') o.provider = next();
     else if (a === '--model') o.model = next();
     else if (a === '--cases') o.cases = next().split(',').map((s) => s.trim()).filter(Boolean);
-    else if (a === '--case-set') {
-      const set = next();
-      if (!Object.hasOwn(CASE_SETS, set)) throw new Error(`--case-set needs one of: ${Object.keys(CASE_SETS).join(', ')}.`);
-      if (set !== 'baseline') o.caseSet = set;
-    } else if (a === '--out') o.out = next();
+    else if (a === '--out') o.out = next();
     else if (a === '--base-url') o.baseUrl = next();
     else if (a === '--max-retries') o.maxRetries = num(a, next(), 0, 10);
     else if (a === '--max-wait') o.maxWaitS = num(a, next(), 1, 3600);
@@ -88,7 +81,7 @@ export function parseArgs(argv) {
     else if (a === '--resume') o.resume = true;
     else if (a === '--rescore') o.rescore = true;
     else if (a === '--checkpoint') o.checkpoint = next();
-    else throw new Error(`Unknown option ${a}. Options: --live --provider --model --cases --case-set --out --check --quiet --base-url --max-retries --max-wait --pace-ms --max-size-attempts --max-output-tokens --resume --rescore --checkpoint`);
+    else throw new Error(`Unknown option ${a}. Options: --live --provider --model --cases --out --check --quiet --base-url --max-retries --max-wait --pace-ms --max-size-attempts --max-output-tokens --resume --rescore --checkpoint`);
   }
   if (o.live && o.provider === 'mock') throw new Error('--live needs --provider (groq, anthropic, openai, google, openrouter or local) and --model.');
   if (o.live && !o.model) throw new Error('--live needs --model.');
@@ -101,9 +94,8 @@ export function parseArgs(argv) {
   return o;
 }
 
-/** EVAL-01 The benchmark cases: recording.json (EXP-10 format) and the hand-written expect.json. Decision 117: of one set. */
-export function loadCases(only, set = 'baseline') {
-  const CASES_DIR = CASE_SETS[set];
+/** EVAL-01 The benchmark cases: recording.json (EXP-10 format) and the hand-written expect.json. */
+export function loadCases(only = null) {
   const ids = fs.readdirSync(CASES_DIR).filter((d) => fs.existsSync(path.join(CASES_DIR, d, 'expect.json'))).sort();
   const unknown = (only || []).filter((id) => !ids.includes(id));
   if (unknown.length) throw new Error(`Unknown case(s): ${unknown.join(', ')}. Cases: ${ids.join(', ')}`);
@@ -127,7 +119,7 @@ function caseSettings(model, expect, baseUrl, maxOutputTokens) {
   s.generation.previewSeen = true;
   s.automation.framework = expect.framework;
   s.automation.language = expect.language;
-  s.automation.loginStrategy = 'frontdoor';
+  s.automation.loginStrategy = 'session';
   return s;
 }
 
@@ -276,7 +268,7 @@ export async function runCase(c, opts, answer, grounding, onRun) {
   };
   let pending = null;
   // Decision 104: the finished messages are read again for the IDs of created records; each ID sent counts per request.
-  const ids = recordIdEvidence(c.recording.events, sfConfig);
+  const ids = recordIdEvidence(c.recording.events, siteConfig);
   const refs = recordRefs(ids.created);
   const sent = [];
   const noteExposure = (req) => {
@@ -549,7 +541,7 @@ export function checkpointPath(opts) {
  */
 export async function main(argv, deps = {}) {
   const opts = parseArgs(argv);
-  const cases = loadCases(opts.cases, opts.caseSet);
+  const cases = loadCases(opts.cases);
   const log = (msg) => { if (!opts.quiet) process.stdout.write(msg); };
   const checkpoint = opts.live ? openCheckpoint(checkpointPath(opts), { provider: opts.provider, model: opts.model, resume: opts.resume || opts.rescore, maxOutputTokens: opts.maxOutputTokens, caseSet: opts.caseSet }) : null;
   const answer = answerer(opts, { ...deps, checkpoint, log: (m) => log(`\n  ${m} `) });

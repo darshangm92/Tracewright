@@ -35,9 +35,9 @@ test('REC-07 edit value marks the step edited; masked values cannot be edited (p
   assert.equal(canEditValue(steps()[2]), false);
   assert.equal(stepValue(steps()[1]), 'Acme');
   assert.equal(stepValue(steps()[3]), null);
-  const sel = applyStepEdit([{ id: 's', type: 'select', value: 'q', label: 'Qualification' }], { kind: 'value', id: 's', value: 'Proposal' });
-  assert.equal(sel.events[0].label, 'Proposal');
-  assert.equal(sel.events[0].value, 'Proposal');
+  const sel = applyStepEdit([{ id: 's', type: 'select', value: 'q', label: 'Confirmed' }], { kind: 'value', id: 's', value: 'Packed' });
+  assert.equal(sel.events[0].label, 'Packed');
+  assert.equal(sel.events[0].value, 'Packed');
 });
 
 test('REC-07 comments, ignore and note steps', () => {

@@ -1,7 +1,7 @@
 // EXP-01 Generic CSV export with SEC-06 CSV injection protection. Pure module.
 
 export const CSV_COLUMNS = [
-  'ID', 'Title', 'Module', 'Salesforce Object', 'Type', 'Priority', 'Tags', 'Acceptance Criteria', 'Preconditions',
+  'ID', 'Title', 'Module', 'Type', 'Priority', 'Tags', 'Acceptance Criteria', 'Preconditions',
   'Data Setup', 'Test Data', 'Steps', 'Step Expected Results', 'Expected Result', 'Automation Candidate', 'Review Score',
 ];
 
@@ -46,7 +46,6 @@ export function testCasesToCsv(cases, extra = {}) {
     c.id,
     c.title,
     c.module,
-    c.sfObject,
     c.type,
     c.priority,
     (c.tags || []).join(', '),

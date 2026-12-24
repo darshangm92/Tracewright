@@ -1,6 +1,6 @@
 // Product-wide constants. APP_NAME lives only here (spec: "Keep it in one place").
 
-export const APP_NAME = 'Tracewright for Salesforce';
+export const APP_NAME = 'Tracewright';
 export const APP_SLUG = 'tracewright';
 
 export const GROQ_BASE_URL = 'https://api.groq.com/openai/v1';
@@ -46,7 +46,7 @@ export const LANGUAGES = [
 ];
 export const COVERAGE_TYPES = [
   'Functional', 'Negative', 'Boundary', 'Edge Case', 'UI', 'Accessibility', 'Security', 'Usability',
-  'Permissions & Sharing', 'Pricing & Calculation', 'Data Integrity', 'Integration',
+  'Permissions', 'Pricing & Calculation', 'Data Integrity', 'Integration',
 ];
 export const DEFAULT_COVERAGE = ['Functional', 'Negative', 'Boundary'];
 export const PRIORITIES = ['High', 'Medium', 'Low'];
@@ -132,8 +132,8 @@ export const LANGUAGE_INFO = {
 /** AUTO-02 reference script limit and accepted file types. */
 export const REFERENCE_MAX = 30000;
 export const REFERENCE_FILE_TYPES = ['.ts', '.js', '.py', '.java', '.cs', '.txt'];
-/** AUTO-05 login strategies: the reference's own auth, env-var credentials, or a frontdoor URL (MFA). */
-export const LOGIN_STRATEGIES = ['reference', 'credentials', 'frontdoor'];
+/** AUTO-05 login strategies: the reference's own auth, a saved browser session, or credentials from environment variables. */
+export const LOGIN_STRATEGIES = ['session', 'credentials', 'reference'];
 /** AUTO-09 warn above this many selected cases. */
 export const AUTOMATION_WARN_CASES = 5;
 /** LLM-08 expected output for automation: a base for imports and helpers plus a share per case. */
@@ -143,7 +143,7 @@ export const AUTOMATION_TOKENS_PER_CASE = 1200;
 export const VALUE_MODES = ['masked', 'original'];
 
 /** Content script files in load order. Must match manifest.json content_scripts (checked by a unit test). */
-export const CONTENT_FILES = ['shared/sf-config.js', 'shared/sf-url.js', 'shared/masking.js', 'content/locators.js', 'content/observe.js', 'content/assert-ui.js', 'content/interactions.js', 'content/accname.js', 'content/verifier.js', 'content/content.js'];
+export const CONTENT_FILES = ['shared/site-config.js', 'shared/page-url.js', 'shared/masking.js', 'content/locators.js', 'content/observe.js', 'content/assert-ui.js', 'content/interactions.js', 'content/accname.js', 'content/verifier.js', 'content/content.js'];
 
 export const STORAGE_KEYS = {
   settings: 'settings',
@@ -165,12 +165,9 @@ export const STORAGE_KEYS = {
   // keyStorageNames(provider) from shared/providers.js.
   providerModels: 'providerModelCache',
   panel: 'panelState',
-  // TOOL-02, TOOL-01, TOOL-03: the latest output of each tool.
+  // TOOL-02, TOOL-03: the latest output of each tool.
   bugReport: 'bugReport',
-  dataSetup: 'dataSetup',
   comparison: 'comparison',
-  // Owner decision 45: the audit log of data setup generations (executable or refused, and why).
-  dataSetupLog: 'dataSetupLog',
   // UX-04 / owner decision 62: {version, rejected} for the key pill; no key material.
   keyState: 'keyState',
   // UX-02 / owner decision 60: durable getting-started milestones, apart from recording and run state.
@@ -193,5 +190,5 @@ export const RECORDING_FORMAT_VERSION = 1;
 export const RECORDING_IMPORT_MAX = 10 * 1024 * 1024; // plan assumption 19
 export const RECORDING_NAME_MAX = 120;
 export const RECORDING_TAGS_MAX = 10;
-/** SF-10 running user context, per field. */
+/** SF-10 the user role. */
 export const RUNNING_USER_MAX = 500;

@@ -24,7 +24,7 @@ export function mount(container) {
 }
 
 export function update(changed) {
-  if (['recording', 'comparison', 'job', 'settings', 'modelCache', 'localModelCache', 'providerModelCache', 'metadata', 'keyStatus', 'results'].some((k) => changed.has(k))) render();
+  if (['recording', 'comparison', 'job', 'settings', 'modelCache', 'localModelCache', 'providerModelCache', 'keyStatus', 'results'].some((k) => changed.has(k))) render();
 }
 
 /** LLM-10 / LLM-13 Groq models, other providers' models (with a key), then local models when they are on. */
@@ -44,7 +44,7 @@ function render() {
   const job = state.job;
   const models = available();
   for (const m of [...picked]) if (!models.includes(m)) picked.delete(m);
-  const k = JSON.stringify([r && r.id, r && r.changedAt, [...picked], review, models, state.comparison && state.comparison.id, job && job.kind === 'compare' && [job.status, job.progress, job.error], jobRunning(), msg, state.settings.tools, state.settings.pricing, state.settings.generation, keySig(), (state.metadata || []).length]);
+  const k = JSON.stringify([r && r.id, r && r.changedAt, [...picked], review, models, state.comparison && state.comparison.id, job && job.kind === 'compare' && [job.status, job.progress, job.error], jobRunning(), msg, state.settings.tools, state.settings.pricing, state.settings.generation, keySig()]);
   if (k === key) return;
   key = k;
   const parts = [h('h2', { text: 'Model comparison' }),
@@ -67,7 +67,7 @@ function render() {
   let est = null;
   const ready = picked.size >= COMPARE_MODELS_MIN && (!review || judge.model);
   if (ready) {
-    try { est = buildCompareRequest(state.settings, r, state.metadata || [], [...picked], review ? judge.model : null).estimate; } catch { est = null; }
+    try { est = buildCompareRequest(state.settings, r, [...picked], review ? judge.model : null).estimate; } catch { est = null; }
   }
   if (est) parts.push(h('p', { id: 'compare-estimate', text: `Estimated total: ${est.calls} calls, ~${est.inputTokens.toLocaleString()} in / ~${est.outputTokens.toLocaleString()} out tokens, cost ${estimateCostText(est)}.` }));
   const block = picked.size < COMPARE_MODELS_MIN ? `Pick ${COMPARE_MODELS_MIN} or ${COMPARE_MODELS_MAX} models.` : review && !judge.model ? 'Choose or configure an independent judge first.' : keyBlock([...picked, review ? judge.model : ''].filter(Boolean)) ? keyBlock([...picked, review ? judge.model : ''].filter(Boolean)) : jobRunning() ? 'Another job is running.' : '';

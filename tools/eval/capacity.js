@@ -128,7 +128,7 @@ export function refusalLine(r) {
 
 const GROUPS = [
   ['systemInstructions', null],
-  ['recordingEvidence', /^(?:Salesforce context|Recorded steps|Page fields|Page snapshot|External files|Running user|.* snapshot)/i],
+  ['recordingEvidence', /^(?:Page context|Recorded steps|Page fields|Page snapshot|External files|User role|.* snapshot)/i],
   ['generatedCases', /^(?:Selected test cases|Cases that already exist)/i],
   ['reference', /^Reference script/i],
 ];

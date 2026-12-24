@@ -1,6 +1,6 @@
-// SEC-02 / SF-05 / SF-06 / REC-14 / owner decision 131: the masking gaps left after decisions 124 and 125. A value that is
+// SEC-02 / SF-05 / REC-14 / owner decision 131: the masking gaps left after decisions 124 and 125. A value that is
 // masked must be nowhere: not in event names or texts, locator candidates, scope or row names, assert values, drag
-// metadata, page snapshots, the CPQ line snapshot, "Preview what will be sent", the stored recording or its JSON export.
+// data, page snapshots, "Preview what will be sent", the stored recording or its JSON export.
 // Field identity, component type and the kind of step stay. All markup here is INVENTED and lives in this test.
 import { test, expect, openFixture, openPanel, waitForStorage, startRecording, stopRecording, storage } from './fixtures.mjs';
 
@@ -41,9 +41,9 @@ async function everywhere(panel, sw) {
 const LISTS = `
   <div role="listbox" aria-label="Secret Answers" style="width:200px">${option('Blue Lagoon')}${option('Red Canyon')}</div>
   <div role="listbox" aria-label="Colours" style="width:200px">${option('Teal')}${option('Ochre')}</div>
-  <div data-target-selection-name="sfdc:RecordField.Contact.SSN_Options__c" class="slds-form-element">
-    <span class="slds-form-element__label">Choices</span>
-    <div role="group" aria-label="Choices"><ul role="listbox" aria-multiselectable="true" aria-label="Available">
+  <div class="form-field">
+    <span class="form-field-label">SSN choices</span>
+    <div role="group" aria-label="SSN choices"><ul role="listbox" aria-multiselectable="true" aria-label="Available">
       <li role="presentation" draggable="true"><div role="option" tabindex="0">Option Kappa</div></li>
       <li role="presentation" draggable="true"><div role="option" tabindex="0">Option Lambda</div></li></ul>
     <ul role="listbox" aria-multiselectable="true" aria-label="Chosen" style="min-height:40px;border:1px solid #999"></ul></div></div>
@@ -80,13 +80,12 @@ test('SEC-02 decision 131 options of a list no combobox owns, and multi-select l
   expect(consoleErrors).toEqual([]);
 });
 
-test('SEC-02 decisions 125 and 131 "Mask all typed values": options of any list, rich text, compound fields and multi-selects leak nowhere', async ({ context, sw, extensionId, consoleErrors }) => {
+test('SEC-02 decisions 125 and 131 "Mask all typed values": options of any list, rich text, address fields and multi-selects leak nowhere', async ({ context, sw, extensionId, consoleErrors }) => {
   const { page, tabId } = await openFixture(context, sw, '/errors');
   await page.evaluate((h) => { document.body.innerHTML = h; }, `${LISTS}
-    <div data-target-selection-name="sfdc:RecordField.Contact.Description__c" class="slds-form-element"><span class="slds-form-element__label">Description</span>
-      <div class="slds-form-element__static"><div contenteditable="true" role="textbox" aria-label="Description" style="min-height:30px;border:1px solid #999">Old words</div></div></div>
-    <div data-target-selection-name="sfdc:RecordField.Contact.MailingAddress" class="slds-form-element"><span class="slds-form-element__label">Mailing Address</span>
-      <textarea aria-label="Street">12 Quiet Lane</textarea><input aria-label="City" value="Springfield"></div>`);
+    <div contenteditable="true" role="textbox" aria-label="Description" style="min-height:30px;border:1px solid #999">Old words</div>
+    <fieldset><legend>Mailing Address</legend>
+      <textarea aria-label="Street" name="street">12 Quiet Lane</textarea><input aria-label="City" name="city" value="Springfield"></fieldset>`);
   const panel = await begin(context, sw, extensionId, consoleErrors, tabId, page, true);
   await page.getByRole('option', { name: 'Teal' }).click();
   const rich = page.getByRole('textbox', { name: 'Description' });
@@ -99,55 +98,48 @@ test('SEC-02 decisions 125 and 131 "Mask all typed values": options of any list,
   await waitForStorage(sw, 'recording', (r) => r.snapshots.length >= 2 && r.events.some((e) => e.type === 'change'));
   const { rec, all } = await everywhere(panel, sw);
   for (const s of ['Teal', 'Ochre', 'Old words', 'Fresh phrase', '12 Quiet Lane', 'Springfield', 'Shelbyville', 'Option Kappa', 'Visa Gold']) expect(all, s).not.toContain(s);
-  // Structure stays: the field names, their API names and the kind of step.
+  // Structure stays: the fields' labels and names, and the kind of step.
   const fields = rec.snapshots.at(-1).fields;
-  expect(fields.filter((f) => ['Description', 'Mailing Address', 'Choices'].includes(f.label)).map((f) => [f.label, f.apiName, f.value])).toEqual([
-    ['Choices', 'SSN_Options__c', '<MASKED>'], ['Description', 'Description__c', '<MASKED>'], ['Mailing Address', 'MailingAddress', '<MASKED>']]);
+  expect(fields.filter((f) => ['Street', 'City'].includes(f.label)).map((f) => [f.label, f.name, f.value])).toEqual([
+    ['Street', 'street', '<MASKED>'], ['City', 'city', '<MASKED>']]);
   expect(rec.events.find((e) => e.type === 'click' && e.target.role === 'option').optionOf).toEqual({ role: 'listbox', name: 'Colours' });
   expect(consoleErrors).toEqual([]);
 });
 
-test('SF-05 SEC-02 decision 131 a compound field with a sensitive part is masked in the snapshot; with global masking off, ordinary fields are not', async ({ context, sw, extensionId, consoleErrors }) => {
+test('SF-05 SEC-02 decision 131 a sensitive field and sensitive rich text are masked; with global masking off, ordinary fields are not', async ({ context, sw, extensionId, consoleErrors }) => {
   const { page, tabId } = await openFixture(context, sw, '/errors');
   await page.evaluate(() => {
     document.body.innerHTML = `
-      <div data-target-selection-name="sfdc:RecordField.Contact.Payment__c" class="slds-form-element"><span class="slds-form-element__label">Payment</span>
-        <input aria-label="Card Number" value="4000 0566 5566 5556"><input aria-label="Expiry" value="12/30"></div>
-      <div data-target-selection-name="sfdc:RecordField.Contact.Notes__c" class="slds-form-element"><span class="slds-form-element__label">Notes</span>
-        <div class="slds-form-element__static"><div contenteditable="true" role="textbox" aria-label="Notes">Plain words</div></div></div>
-      <div data-target-selection-name="sfdc:RecordField.Contact.Secret_Notes__c" class="slds-form-element"><span class="slds-form-element__label">Remarks</span>
-        <div class="slds-form-element__static"><div contenteditable="true" role="textbox" aria-label="Remarks">Hidden words</div></div></div>`;
+      <fieldset><legend>Payment</legend><input aria-label="Card Number" value="4000 0566 5566 5556"><input aria-label="Expiry" value="12/30"></fieldset>
+      <label for="notes">Notes</label><textarea id="notes">Plain words</textarea>
+      <div contenteditable="true" role="textbox" aria-label="Secret Remarks">Hidden words</div>`;
   });
   const panel = await begin(context, sw, extensionId, consoleErrors, tabId, page, false);
-  await page.getByRole('textbox', { name: 'Remarks' }).click();
+  await page.getByRole('textbox', { name: 'Secret Remarks' }).click();
   await page.keyboard.type(' more');
   await page.evaluate(() => history.pushState({}, '', '/errors?after=typing'));
   await waitForStorage(sw, 'recording', (r) => r.snapshots.length >= 2);
   const { rec, all } = await everywhere(panel, sw);
   for (const s of ['4000 0566', '5566 5556', 'Hidden words']) expect(all, s).not.toContain(s);
   const fields = rec.snapshots.at(-1).fields;
-  expect(fields.find((f) => f.label === 'Payment').value).toBe('<MASKED>');
-  expect(fields.find((f) => f.label === 'Remarks').value).toBe('<MASKED>');
+  expect(fields.find((f) => f.label === 'Card Number').value).toBe('<MASKED>');
+  expect(rec.events.find((e) => e.type === 'change').value).toBe('<MASKED>');
   // Not sensitive, global masking off: as before.
   expect(fields.find((f) => f.label === 'Notes').value).toBe('Plain words');
   expect(consoleErrors).toEqual([]);
 });
 
-test('SF-06 REC-14 SEC-02 decision 131 CPQ line editor under "Mask all typed values": typed quantities and discounts are masked in the line snapshot and the grid edit; products still name the rows', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/apex/sbqq__sb?id=a0x000000000001AAA');
-  const frame = page.frameLocator('iframe[title="Quote Line Editor"]');
+test('REC-14 SEC-02 decision 131 a cart editor under "Mask all typed values": the typed discount is masked in the grid edit; the product still names the row', async ({ context, sw, extensionId, consoleErrors }) => {
+  const { page, tabId } = await openFixture(context, sw, '/cart');
+  const frame = page.frameLocator('iframe[title="Cart editor"]');
   await expect(frame.getByRole('button', { name: 'Calculate' })).toBeVisible();
   const panel = await begin(context, sw, extensionId, consoleErrors, tabId, page, true);
   await frame.locator('[name=disc-2]').fill('17');
   await frame.locator('[name=disc-2]').press('Tab');
-  const live = await waitForStorage(sw, 'recording', (r) => r.lineSnapshot && r.lineSnapshot.lines.length === 2 && r.events.some((e) => e.type === 'gridEdit'));
-  const s = live.lineSnapshot;
-  expect(s.lines.map((l) => [l.rowKey, l.rowLabel, l.quantity, l.prices['Additional Disc. (%)'], typeof l.prices['Net Total']])).toEqual([
-    ['WID-100', 'Widget Standard', '<MASKED>', '<MASKED>', 'string'], ['WID-200', 'Widget Premium', '<MASKED>', '<MASKED>', 'string']]);
+  const live = await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'gridEdit'));
   const edit = live.events.find((e) => e.type === 'gridEdit');
-  expect([edit.rowKey, edit.column, edit.oldValue, edit.newValue, edit.masked]).toEqual(['WID-200', 'Additional Disc. (%)', '<MASKED>', '<MASKED>', true]);
+  expect([edit.rowKey, edit.rowLabel, edit.column, edit.oldValue, edit.newValue, edit.masked]).toEqual(['WID-200', 'Widget Premium', 'Additional Disc. (%)', '<MASKED>', '<MASKED>', true]);
   const { all } = await everywhere(panel, sw);
-  expect(all).not.toMatch(/"quantity":"\d/);
   expect(all).not.toContain('"newValue":"17"');
   expect(consoleErrors).toEqual([]);
 });
@@ -268,7 +260,7 @@ test('REC-14 SEC-02 decision 131 a row too large to inspect completely: its deri
   for (const text of [all, auto]) expect(text, secret).not.toContain(secret);
   expect(JSON.stringify(row), secret).not.toContain('Zephyrine');
   expect([row.target.text, row.target.accessibleName, row.target.masked]).toEqual(['<MASKED>', '<MASKED>', true]);
-  expect([row.target.id, row.target.name, row.target.testAttributes, row.target.selectionName]).toEqual(['', '', {}, '']);
+  expect([row.target.id, row.target.name, row.target.testAttributes]).toEqual(['', '', {}]);
   // Safe structural facts stay: the event type, the role and the tag.
   expect([row.type, row.target.role, row.target.tag]).toEqual(['click', 'row', 'div']);
   // A locator survives only when it is built from tag names and positions alone (no id, class or attribute).

@@ -15,7 +15,7 @@
   // ------------------------------------------------------------ pure helpers (unit-tested)
 
   /** Plan assumption 9: the test id attributes the testid strategy checks. */
-  const TESTID_ATTRS = ['data-testid', 'data-test', 'data-cy', 'data-id'];
+  const TESTID_ATTRS = ['data-testid', 'data-test-id', 'data-test', 'data-cy', 'data-qa'];
 
   /**
    * AUTO-08 Does a locator's frame path name this frame? Both are lists of iframe selectors from the top document;
@@ -247,7 +247,7 @@
     return drawn(el) && !(loc.strategy === 'role' && A().hidden(el));
   }
 
-  const DIALOG = '[role="dialog"]:not(#auraError),.slds-modal:not(#auraError),dialog[open]';
+  const DIALOG = '[role="dialog"],[role="alertdialog"],dialog[open]';
 
   /** Is an element inside an open dialog (across shadow boundaries)? */
   function inDialog(el) {
@@ -420,7 +420,7 @@
     const own = (opts && opts.ownPath) || (TW.frame && TW.frame.path()) || null;
     if (own === null || !framePathMatches(loc.framePath, own)) return null;
     const max = (opts && opts.max) || 25;
-    const ctx = { cfg: TW.sfConfig, unstable: L().compileUnstable(TW.sfConfig.unstablePatterns) };
+    const ctx = { cfg: TW.siteConfig, unstable: L().compileUnstable(TW.siteConfig.unstablePatterns) };
     const f = find(loc);
     const matches = f.elements.slice(0, 10).map((e) => brief(e, ctx));
     let nearby = [];

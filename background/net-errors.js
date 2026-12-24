@@ -15,7 +15,7 @@ let report = null;
 let listening = false;
 const recent = new Map();
 
-/** REC-10 The URL without its query and fragment (session ids and record filters stay out). */
+/** REC-10 The URL without its query and fragment (tokens and record filters stay out). */
 export function urlWithoutQuery(url) {
   try { const u = new URL(url); return u.origin + u.pathname; } catch { return String(url || '').split(/[?#]/)[0]; }
 }
@@ -63,11 +63,10 @@ function unlisten() {
   listening = false;
 }
 
-async function matches() {
-  const granted = await chrome.permissions.contains({ origins: ['<all_urls>'] });
-  if (granted) return ['<all_urls>'];
+/** The pages the console script runs on: the static matches (local pages) and the user's test sites (SEC-05). */
+function matches(sites) {
   const cs = (chrome.runtime.getManifest().content_scripts || [])[0];
-  return cs ? cs.matches.slice() : [];
+  return [...new Set([...(cs ? cs.matches : []), ...sites])];
 }
 
 /**
@@ -75,14 +74,15 @@ async function matches() {
  * pages already open, and listen to their network errors.
  * @param {number[]} tabIds
  * @param {(event:object, tabId:number)=>void} onEvent
+ * @param {string[]} sites match patterns of the allowed sites
  */
-export async function startErrorCapture(tabIds, onEvent) {
+export async function startErrorCapture(tabIds, onEvent, sites = []) {
   tabs = new Set(tabIds);
   report = onEvent;
   listen();
   try { await chrome.scripting.unregisterContentScripts({ ids: [SCRIPT_ID] }); } catch { /* not registered */ }
   await chrome.scripting.registerContentScripts([{
-    id: SCRIPT_ID, matches: await matches(), js: [MAIN_FILE], world: 'MAIN', runAt: 'document_start', allFrames: true, persistAcrossSessions: false,
+    id: SCRIPT_ID, matches: matches(sites), js: [MAIN_FILE], world: 'MAIN', runAt: 'document_start', allFrames: true, persistAcrossSessions: false,
   }]);
   for (const tabId of tabIds) await injectInto(tabId);
 }

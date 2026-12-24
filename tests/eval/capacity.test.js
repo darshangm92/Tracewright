@@ -81,7 +81,7 @@ test('EVAL-01 decision 95 the observing fetch hands the answer on untouched', as
 });
 
 test('EVAL-01 decision 95 input tokens by part add up to the LLM-08 estimate', () => {
-  const p = promptParts('s'.repeat(40), '## Target\nx\n## Salesforce context\nabcd\n## Selected test cases (1)\nefgh\n## Recorded steps (1)\n1. a\n## Page fields (x)\n- b\n## Reference script\nNone.\n');
+  const p = promptParts('s'.repeat(40), '## Target\nx\n## Page context\nabcd\n## Selected test cases (1)\nefgh\n## Recorded steps (1)\n1. a\n## Page fields (x)\n- b\n## Reference script\nNone.\n');
   assert.equal(p.systemInstructions, 10);
   for (const k of ['recordingEvidence', 'generatedCases', 'reference', 'other']) assert.ok(p[k] > 0, k);
   const parts = p.recordingEvidence + p.generatedCases + p.reference + p.other + p.systemInstructions;
@@ -110,7 +110,7 @@ test('EVAL-01 decision 95 a 429 that asks for more than the whole limit is not r
 test('EVAL-01 decision 95 the D93 refusal: reported in the terminal, kept over a resume, earlier result kept', () => inDir(async ({ dir, args, read, run, said }) => {
   let n = 0;
   const first = async (_u, init) => (++n === 2 ? refuse(413, TPM(8558)) : ok(init, { 'x-ratelimit-limit-tokens': '8000' }));
-  assert.equal(await run(args('new-opportunity'), { fetchImpl: first }), 1);
+  assert.equal(await run(args('new-order'), { fetchImpl: first }), 1);
   assert.equal(n, 2, 'one test case request, one refused script request, no repeat');
   assert.match(said.join(''), /HTTP 413 at the automation request: tokens-per-minute limit \(provider message\)\. Provider-reported: limit 8000, requested 8558.*Estimated here: \d{4} input tokens/);
   const one = JSON.parse(read('r.json'));
@@ -118,7 +118,7 @@ test('EVAL-01 decision 95 the D93 refusal: reported in the terminal, kept over a
   assert.deepEqual(one.cases[0].requests[0].provider, { inputTokens: 1443, outputTokens: 900, reasoningTokens: 300, headers: { 'x-ratelimit-limit-tokens': '8000' } });
   // Resumed: only the refused request is sent; the refusal stays in the report although this session had none.
   const sent = [];
-  assert.equal(await run(args('new-opportunity', ['--resume']), { fetchImpl: async (_u, init) => { sent.push(JSON.parse(init.body)); return ok(init); } }), 0);
+  assert.equal(await run(args('new-order', ['--resume']), { fetchImpl: async (_u, init) => { sent.push(JSON.parse(init.body)); return ok(init); } }), 0);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].max_completion_tokens, 65536, 'no generation setting was changed');
   const two = JSON.parse(read('r.json'));
@@ -191,9 +191,9 @@ test('EVAL-01 decision 95 earlier files are renamed, never replaced', () => inDi
 
 test('EVAL-01 decision 95 the offline analysis counts what it can know: cut-off answers, room left, and the arithmetic', () => {
   const r = (id, stage, input, output) => ({ id, stage, input, output, at: 'later' });
-  const l = [r('date-pick', 'automation', 3171, 5133), r('new-opportunity', 'automation', 3425, 4053), r('upload', 'testcases', 1599, 2783)];
+  const l = [r('date-pick', 'automation', 3171, 5133), r('new-order', 'automation', 3425, 4053), r('upload', 'testcases', 1599, 2783)];
   assert.deepEqual(simulateLimits(l, [4500, 5500]), [{ limit: 4500, cut: ['date-pick automation'] }, { limit: 5500, cut: [] }]);
   assert.deepEqual(fitsLimit(l, 8000).over, [{ id: 'date-pick', stage: 'automation', total: 8304, room: 4829 }]);
-  const x = explainRequested(l, { id: 'new-opportunity', stage: 'automation', requested: 8558 });
+  const x = explainRequested(l, { id: 'new-order', stage: 'automation', requested: 8558 });
   assert.deepEqual([x.rest, x.sameAsOutputOf], [5133, ['date-pick automation']]);
 });

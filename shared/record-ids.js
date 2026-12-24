@@ -1,4 +1,4 @@
-// Owner decision 97: Salesforce record IDs that the recorded journey created, written into generated code. Such an ID
+// Owner decision 97: IDs of records that the recorded journey created, written into generated code. Such an ID
 // belongs to the record made while recording: the next run creates another one, so the script opens, checks or searches
 // the wrong record. Deterministic and pure: no DOM, no chrome.*, no model call.
 //
@@ -6,24 +6,31 @@
 // the journey created the record. A record that the recording opened without creating it is a prerequisite and is never
 // flagged. A text that only looks like an ID is never flagged either. The code is never changed and no other ID or
 // selector is proposed: the finding says where a run can get its own.
-import { sfUrl } from './dual.js';
+import { pageUrl } from './dual.js';
 import { scanSource } from './source-lexer.js';
-import { RECORD_REF } from './record-refs.js';
+import { RECORD_REF, idPattern, isShortId } from './record-refs.js';
 
 const USER_ACTIONS = new Set(['click', 'dblclick', 'keydown', 'submit']);
 
-/** The record IDs a URL names: a Lightning record page, or a parameter called id, recordId or <prefix>__id. */
+/**
+ * The record IDs a URL names: a record page (/orders/1042), or a parameter called id, recordId or <name>_id. `at` is the
+ * text right before the ID in the URL: a short number is that record's ID only there (`idPattern` in record-refs.js).
+ */
 function idsInUrl(url, cfg) {
-  const ctx = sfUrl.parseSfUrl(url, cfg);
-  const out = ctx.recordId ? [{ id: ctx.recordId, object: ctx.objectApiName }] : [];
+  const ctx = pageUrl.parsePageUrl(url, cfg);
+  const out = ctx.recordId ? [{ id: ctx.recordId, object: ctx.resource, at: `${ctx.collection}/` }] : [];
   try {
-    for (const [k, v] of new URL(url).searchParams) if (/(?:^|_)(?:id|recordid)$/i.test(k) && sfUrl.isRecordId(v)) out.push({ id: v, object: '' });
+    for (const [k, v] of new URL(url).searchParams) {
+      const m = /^(?:(.+)_)?(?:id|recordid)$/i.exec(k) || /^(.+)Id$/.exec(k);
+      if (m && pageUrl.isRecordId(v, cfg)) out.push({ id: v, object: (m[1] || '').toLowerCase(), at: `${k}=` });
+    }
   } catch { /* not a URL */ }
   return out;
 }
 
-const key15 = (id) => id.slice(0, 15);
 const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLowerCase();
+/** Two records can share a number (order 7, customer 7): what stands before it tells them apart. */
+const keyOf = (x) => `${isShortId(x.id) ? x.at : ''}${x.id}`.toLowerCase();
 
 /**
  * Was the record first seen at event `at` created by the steps before it? Returns how that is known, or ''. Decision
@@ -46,9 +53,9 @@ function creationEvidence(events, at, object, cfg) {
   const t = action.target || {};
   const name = String(t.accessibleName || t.text || '').trim();
   const isLink = t.role === 'link' || t.tag === 'a';
-  const fromCtx = from ? sfUrl.parseSfUrl(from, cfg) : null;
-  // Save on the object's New page: the page goes straight to the new record.
-  if (fromCtx && fromCtx.pageType === 'new-record' && (!object || same(fromCtx.objectApiName, object)) && !isLink) return `saved on the New ${fromCtx.objectApiName} page`;
+  const fromCtx = from ? pageUrl.parsePageUrl(from, cfg) : null;
+  // Save on the page that creates a record: the page goes straight to the new record.
+  if (fromCtx && fromCtx.isNew && (!object || same(fromCtx.resource, object)) && !isLink) return `saved on the page that creates ${fromCtx.resource ? `a new ${fromCtx.resource}` : 'a new record'}`;
   // Created in a dialog: the message names the record and the tester then opens it by that name.
   const created = ((cfg && cfg.observe && cfg.observe.recordCreatedText) || []).map((p) => new RegExp(p, 'i'));
   if (name && toasts(mine).some((x) => created.some((re) => re.test(x.text || '')) && String(x.text).includes(name))) return `the message said that ${JSON.stringify(name)} was created`;
@@ -58,8 +65,8 @@ function creationEvidence(events, at, object, cfg) {
 /**
  * Decision 97 The record IDs of a recording: `created` in the journey, or `existing` before it.
  * @param {any[]} events every recorded event, in order
- * @param {any} [cfg] effective sf-config
- * @returns {{created:{id:string, object:string, step:number, why:string}[], existing:{id:string, object:string, step:number}[]}}
+ * @param {any} [cfg] effective site-config
+ * @returns {{created:{id:string, object:string, at:string, step:number, why:string}[], existing:{id:string, object:string, at:string, step:number}[]}}
  *   `step` is the position in the recording, from 1
  */
 export function recordIdEvidence(events, cfg) {
@@ -70,11 +77,11 @@ export function recordIdEvidence(events, cfg) {
     // Where a navigation came from was on the screen before where it goes.
     const urls = [e.fromUrl, e.url].filter(Boolean);
     for (const url of urls) {
-      for (const { id, object } of idsInUrl(url, cfg)) {
-        if (seen.has(key15(id))) continue;
-        seen.add(key15(id));
-        const why = url === e.url ? creationEvidence(list, i, object, cfg) : '';
-        (why ? out.created : out.existing).push({ id, object, step: i + 1, ...(why ? { why } : {}) });
+      for (const x of idsInUrl(url, cfg)) {
+        if (seen.has(keyOf(x))) continue;
+        seen.add(keyOf(x));
+        const why = url === e.url ? creationEvidence(list, i, x.object, cfg) : '';
+        (why ? out.created : out.existing).push({ ...x, step: i + 1, ...(why ? { why } : {}) });
       }
     }
   });
@@ -134,7 +141,7 @@ export function runningStrings(source, language) {
 }
 
 /**
- * Decision 97 Where a generated file holds the ID of a record the journey created, in its 15 or its 18 character form.
+ * Decision 97 Where a generated file holds the ID of a record the journey created.
  * @param {string} source the file's text, readable (one that was escaped twice: its recovered copy)
  * @param {string} language '' for a data file: the whole text is checked
  * @param {{id:string, object:string, step:number}[]} created
@@ -149,8 +156,7 @@ export function findRecordIds(source, language, created, role) {
   const lineAt = (pos) => s.slice(0, pos).split('\n').length;
   const strings = runningStrings(s, role === 'data' && language !== 'JSON' ? '' : language);
   for (const c of created) {
-    // A 15 character ID is the first part of its 18 character form; nothing longer or shorter is the same ID.
-    const re = new RegExp(`(?<![A-Za-z0-9])${key15(c.id)}(?:${c.id.length === 18 ? c.id.slice(15) : '[A-Za-z0-9]{3}'})?(?![A-Za-z0-9])`, 'g');
+    const re = idPattern(c);
     for (const x of strings) {
       for (const m of x.text.matchAll(re)) {
         const line = lineAt(x.joined ? x.start : x.start + m.index);
@@ -164,7 +170,7 @@ export function findRecordIds(source, language, created, role) {
 
 /**
  * Decision 104 Where running code holds the reference a request gave in place of a created record's ID
- * (`<NEW_OPPORTUNITY_ID_1>`). It is no ID, so the script cannot work with it: the same fault as a hardcoded ID, in another
+ * (`<NEW_ORDER_ID_1>`). It is no ID, so the script cannot work with it: the same fault as a hardcoded ID, in another
  * spelling. Comments and documentation may name it. Apart from findRecordIds(), which looks for real IDs only.
  * @returns {{id:string, object:string, step:number, line:number, use:string, reference:true}[]}
  */
@@ -195,5 +201,5 @@ const ADVICE = {
 
 /** Decision 97 One line per finding, for the Automation tab, the Markdown file, the archive's README.txt and the reports. */
 export function recordIdLines(files) {
-  return (files || []).flatMap((f) => (f.recordIds || []).map((r) => `${f.name || f.path} line ${r.line}${f.recovery ? ' (line of the readable text)' : ''} (${r.use}): ${r.reference ? `${r.id} is only a name for the ID of the ${r.object || 'Salesforce'} record created while recording, not a value. The script cannot run with it.` : `hardcoded ID ${r.id} of the ${r.object || 'Salesforce'} record that was created while recording (step ${r.step}). A new run creates another record.`} ${ADVICE[r.use]}`));
+  return (files || []).flatMap((f) => (f.recordIds || []).map((r) => `${f.name || f.path} line ${r.line}${f.recovery ? ' (line of the readable text)' : ''} (${r.use}): ${r.reference ? `${r.id} is only a name for the ID of the ${r.object ? `${r.object} ` : ''}record created while recording, not a value. The script cannot run with it.` : `hardcoded ID ${r.id} of the ${r.object ? `${r.object} ` : ''}record that was created while recording (step ${r.step}). A new run creates another record.`} ${ADVICE[r.use]}`));
 }

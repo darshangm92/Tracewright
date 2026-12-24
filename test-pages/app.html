@@ -2,19 +2,19 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Fixture CRM</title>
+  <title>Order desk</title>
   <link rel="stylesheet" href="/test-pages/app.css">
   <script src="/test-pages/components.js"></script>
   <script src="/test-pages/app.js" defer></script>
 </head>
 <body>
-  <!-- Lightning-like fixture. Mimics markup patterns only: no Salesforce assets, names or branding. -->
-  <div class="slds-context-bar">
+  <!-- The fixture app's shell: navigation, the page, and the place for messages. -->
+  <div class="ui-context-bar">
     <span class="appName"><span title="Sales">Sales</span></span>
     <nav aria-label="Main">
-      <a href="/lightning/o/Opportunity/list?filterName=Recent" data-nav>Opportunities</a>
-      <a href="/lightning/o/Opportunity/new" data-nav>New Opportunity</a>
-      <a href="/apex/sbqq__sb?id=a0x000000000001AAA" data-nav>Quote Line Editor</a>
+      <a href="/orders?filter=recent" data-nav>Orders</a>
+      <a href="/orders/new" data-nav>New Order</a>
+      <a href="/cart" data-nav>Cart editor</a>
       <a href="/errors" data-nav>Errors page</a>
     </nav>
   </div>

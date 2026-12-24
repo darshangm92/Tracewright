@@ -9,7 +9,6 @@ import { suiteFromText } from './parse-suite.js';
 import { getSettings, getLocal, setLocal } from './store.js';
 import { openRun } from './model-call.js';
 import { getRecording } from './recorder.js';
-import { listMetadata } from './metadata.js';
 import { dropUnknownCriteria, traceability } from '../shared/criteria.js';
 import { formatId } from '../shared/testcases.js';
 import { masking } from '../shared/dual.js';
@@ -36,7 +35,6 @@ export async function runGenerate(params, ctx) {
   if (!recording || !recording.events || recording.events.length === 0) {
     throw new LlmError('no_recording', 'Record a flow first.');
   }
-  const metadata = recording.org && recording.org.host ? (await listMetadata(recording.org.host)).entries : [];
   let previous = null;
   let focus = null;
   let batchSpec = null;
@@ -59,7 +57,7 @@ export async function runGenerate(params, ctx) {
   }
   const model = settings.model;
   const seed = previous ? previous.maskMap : null;
-  const extras = { metadata, focus, maskSeed: seed, batchSpec };
+  const extras = { focus, maskSeed: seed, batchSpec };
   const req = buildGenerationRequest(settings, recording, extras);
   const run = await openRun(ctx, { settings, estimate: req.estimate, approval: params && params.budget });
 

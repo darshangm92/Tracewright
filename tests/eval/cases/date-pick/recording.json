@@ -4,19 +4,19 @@
   "exportedAt": "2026-12-15T00:00:00.000Z",
   "valuesMasked": false,
   "recording": {
-    "id": "d4ec905c-6a0c-433f-898a-887fff44cc41",
+    "id": "2e1379ac-3571-4922-a936-9fb70c674481",
     "name": "Close date picked from the calendar",
     "tags": [
       "eval"
     ],
-    "org": {
+    "site": {
       "host": "localhost",
-      "orgType": "Not Salesforce",
-      "overridden": false
+      "origin": "http://localhost:4310",
+      "kind": "local"
     },
     "lang": "en-US",
-    "startedAt": 1797278959863,
-    "stoppedAt": 1797278961223,
+    "startedAt": 1798072897381,
+    "stoppedAt": 1798072898982,
     "events": [
       {
         "frame": {
@@ -25,30 +25,30 @@
         },
         "framePath": [],
         "fromUrl": "",
-        "id": "6a28aeb5-c82f-435f-b6e4-75f413ec03de",
+        "id": "9cc0bacc-e12f-418b-b864-504ca7ce8c11",
         "target": null,
-        "ts": 1797278959863,
+        "ts": 1798072897382,
         "type": "navigate",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "7f2d30fe-c2fe-43ab-8267-7c90aa15f49d",
+        "id": "7f9133d1-a0d2-4c75-92c2-5cd76a875e50",
         "lang": "en-US",
         "masked": false,
         "target": {
-          "accessibleName": "Opportunity Name",
+          "accessibleName": "Order Name",
           "ariaLabel": "",
           "candidates": [
             {
               "exact": true,
               "matchCount": 1,
-              "name": "Opportunity Name",
+              "name": "Order Name",
               "role": "textbox",
               "score": 95,
               "strategy": "role",
@@ -61,7 +61,7 @@
               "score": 75,
               "strategy": "label",
               "totalCount": 1,
-              "value": "Opportunity Name"
+              "value": "Order Name"
             },
             {
               "css": "#f-name > input",
@@ -77,11 +77,10 @@
           "customAncestors": [],
           "id": "",
           "inputType": "text",
-          "label": "Opportunity Name",
+          "label": "Order Name",
           "name": "",
           "placeholder": "",
           "role": "textbox",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "input",
           "testAttributes": {},
@@ -89,9 +88,9 @@
           "title": "",
           "visible": true
         },
-        "ts": 1797278959980,
+        "ts": 1798072897507,
         "type": "change",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new",
+        "url": "http://localhost:4310/orders/new",
         "value": "Renewal 2027"
       },
       {
@@ -99,21 +98,21 @@
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "2f62e43a-b791-4789-b46b-5e8d0054a822",
+        "id": "a0cfae42-3245-408e-bc1c-ba03db03b80b",
         "lang": "en-US",
         "masked": false,
         "pickerClicks": 1,
         "target": {
-          "accessibleName": "Close Date",
+          "accessibleName": "Delivery Date",
           "ariaLabel": "",
           "candidates": [
             {
               "exact": true,
               "matchCount": 1,
-              "name": "Close Date",
+              "name": "Delivery Date",
               "role": "textbox",
               "score": 95,
               "strategy": "role",
@@ -126,7 +125,7 @@
               "score": 75,
               "strategy": "label",
               "totalCount": 1,
-              "value": "Close Date"
+              "value": "Delivery Date"
             },
             {
               "css": "[placeholder=\"MM/DD/YYYY\"]",
@@ -138,24 +137,23 @@
               "value": "MM/DD/YYYY"
             },
             {
-              "css": "#new-opp > div:nth-of-type(3) > div > input",
+              "css": "#new-order > div:nth-of-type(3) > div > input",
               "fragile": true,
               "matchCount": 1,
               "score": 20,
               "strategy": "css",
               "totalCount": 1,
-              "value": "#new-opp > div:nth-of-type(3) > div > input"
+              "value": "#new-order > div:nth-of-type(3) > div > input"
             }
           ],
           "checkState": "",
           "customAncestors": [],
           "id": "",
           "inputType": "text",
-          "label": "Close Date",
+          "label": "Delivery Date",
           "name": "",
           "placeholder": "MM/DD/YYYY",
           "role": "textbox",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "input",
           "testAttributes": {},
@@ -163,30 +161,30 @@
           "title": "",
           "visible": true
         },
-        "ts": 1797278960171,
+        "ts": 1798072897905,
         "type": "pickDate",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new",
+        "url": "http://localhost:4310/orders/new",
         "value": "12/15/2026"
       },
       {
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "7bbf5cd7-1f0c-4546-812f-fe0a26f6b01b",
+        "id": "e8b223b9-fc3a-4003-95c3-7c3b2b75019c",
         "label": "Web",
         "lang": "en-US",
         "masked": false,
         "target": {
-          "accessibleName": "Lead Source",
+          "accessibleName": "Sales Channel",
           "ariaLabel": "",
           "candidates": [
             {
               "exact": true,
               "matchCount": 1,
-              "name": "Lead Source",
+              "name": "Sales Channel",
               "role": "combobox",
               "score": 95,
               "strategy": "role",
@@ -194,20 +192,20 @@
               "value": "combobox"
             },
             {
-              "css": "#lead-source",
+              "css": "#sales-channel",
               "matchCount": 1,
               "score": 86,
               "strategy": "id",
               "totalCount": 1,
-              "value": "lead-source"
+              "value": "sales-channel"
             },
             {
-              "css": "select[name=\"LeadSource\"]",
+              "css": "select[name=\"SalesChannel\"]",
               "matchCount": 1,
               "score": 85,
               "strategy": "name",
               "totalCount": 1,
-              "value": "LeadSource"
+              "value": "SalesChannel"
             },
             {
               "exact": true,
@@ -215,27 +213,26 @@
               "score": 75,
               "strategy": "label",
               "totalCount": 1,
-              "value": "Lead Source"
+              "value": "Sales Channel"
             },
             {
-              "css": "#lead-source",
+              "css": "#sales-channel",
               "fragile": true,
               "matchCount": 1,
               "score": 20,
               "strategy": "css",
               "totalCount": 1,
-              "value": "#lead-source"
+              "value": "#sales-channel"
             }
           ],
           "checkState": "",
           "customAncestors": [],
-          "id": "lead-source",
+          "id": "sales-channel",
           "inputType": "",
-          "label": "Lead Source",
-          "name": "LeadSource",
+          "label": "Sales Channel",
+          "name": "SalesChannel",
           "placeholder": "",
           "role": "combobox",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "select",
           "testAttributes": {},
@@ -243,19 +240,19 @@
           "title": "",
           "visible": true
         },
-        "ts": 1797278960190,
+        "ts": 1798072897927,
         "type": "select",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new",
+        "url": "http://localhost:4310/orders/new",
         "value": "Web"
       },
       {
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "42528cd3-e4e1-4d9c-8738-2939561b0dfc",
+        "id": "f3279073-e254-40e1-8bb5-fd7c7f994cb2",
         "lang": "en-US",
         "target": {
           "accessibleName": "Save",
@@ -273,12 +270,12 @@
             },
             {
               "attr": "data-testid",
-              "css": "[data-testid=\"save-opportunity\"]",
+              "css": "[data-testid=\"save-order\"]",
               "matchCount": 1,
               "score": 90,
               "strategy": "testid",
               "totalCount": 1,
-              "value": "save-opportunity"
+              "value": "save-order"
             },
             {
               "css": "button[name=\"SaveEdit\"]",
@@ -315,37 +312,36 @@
           "name": "SaveEdit",
           "placeholder": "",
           "role": "button",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "button",
           "testAttributes": {
-            "data-testid": "save-opportunity"
+            "data-testid": "save-order"
           },
           "text": "Save",
           "title": "",
           "visible": true
         },
-        "ts": 1797278960274,
+        "ts": 1798072898014,
         "type": "click",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "auto": true,
-        "durationMs": 509,
+        "durationMs": 506,
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/o/Opportunity/new"
+          "url": "http://localhost:4310/orders/new"
         },
         "framePath": [],
-        "id": "07f03b00-f50f-469f-afc6-4cc1cb761424",
+        "id": "e9914dc9-1b37-463d-ae35-2848bed98b51",
         "kind": "spinner",
         "lang": "en-US",
-        "selector": "lightning-spinner",
+        "selector": "[role=\"progressbar\"]",
         "target": null,
-        "ts": 1797278960275,
+        "ts": 1798072898015,
         "type": "observe",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "frame": {
@@ -353,30 +349,30 @@
           "isTop": true
         },
         "framePath": [],
-        "fromUrl": "http://localhost:4310/lightning/o/Opportunity/new",
-        "id": "1ec60e07-7f0c-46f6-be0d-26e60ae1ad83",
+        "fromUrl": "http://localhost:4310/orders/new",
+        "id": "a67550ff-d5e9-4c25-8fbb-4b7a257e8ca8",
         "target": null,
-        "ts": 1797278960803,
+        "ts": 1798072898538,
         "type": "navigate",
-        "url": "http://localhost:4310/lightning/r/Opportunity/006Hn00000XyZ12IAB/view"
+        "url": "http://localhost:4310/orders/1043"
       },
       {
         "auto": true,
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/r/Opportunity/006Hn00000XyZ12IAB/view"
+          "url": "http://localhost:4310/orders/1043"
         },
         "framePath": [],
-        "id": "8858e120-f619-4a04-b195-8a0d4f62356e",
+        "id": "004cff25-350f-4606-a2ad-fd4c6742ba7e",
         "kind": "toast",
         "lang": "en-US",
-        "selector": ".slds-notify_toast",
+        "selector": "[role=\"status\"]",
         "target": null,
-        "text": "Opportunity \"Renewal 2027\" was created.",
-        "ts": 1797278960804,
+        "text": "Order \"Renewal 2027\" was created.",
+        "ts": 1798072898538,
         "type": "observe",
-        "url": "http://localhost:4310/lightning/r/Opportunity/006Hn00000XyZ12IAB/view",
+        "url": "http://localhost:4310/orders/1043",
         "variant": "success"
       }
     ],
@@ -422,131 +418,119 @@
           "Clear note"
         ],
         "context": {
+          "actions": [],
           "activeTab": "",
-          "appName": "Sales",
-          "isCpqLineEditor": false,
-          "keyPrefix": "",
+          "breadcrumb": [],
+          "heading": "",
           "lang": "en-US",
-          "listFilter": "",
-          "objectApiName": "Opportunity",
-          "orgType": "Not Salesforce",
-          "pageType": "new-record",
-          "pathCurrent": "",
-          "pathStages": [],
-          "quickActions": [],
+          "path": "/orders/new",
           "recordId": "",
-          "recordName": "",
-          "relatedList": "",
-          "relatedLists": [],
-          "setupNode": "",
-          "tab": "",
-          "vfPage": ""
+          "sections": [
+            "New Order"
+          ]
         },
-        "durationMs": 3,
+        "durationMs": 6,
         "fields": [
           {
-            "apiName": "",
-            "label": "Opportunity Name",
-            "object": "",
+            "label": "Order Name",
+            "name": "",
             "readOnly": false,
             "required": true,
             "value": "Renewal 2027"
           },
           {
-            "apiName": "",
-            "label": "Account Name",
-            "object": "",
+            "label": "Customer Name",
+            "name": "",
             "readOnly": false,
             "required": false,
             "value": ""
           },
           {
-            "apiName": "",
-            "label": "Close Date",
-            "object": "",
+            "label": "Delivery Date",
+            "name": "",
             "readOnly": false,
             "required": true,
-            "value": "12/15/2026"
+            "value": ""
           },
           {
-            "apiName": "",
+            "label": "Stage",
+            "name": "",
+            "readOnly": false,
+            "required": false,
+            "value": "--None--"
+          },
+          {
             "label": "Description",
-            "object": "",
+            "name": "",
             "readOnly": false,
             "required": false,
             "value": ""
           },
           {
-            "apiName": "",
             "label": "Contact Email",
-            "object": "",
+            "name": "",
             "readOnly": false,
             "required": false,
             "value": ""
           },
           {
-            "apiName": "",
             "label": "Partner Portal Password",
-            "object": "",
+            "name": "partnerPassword",
+            "password": true,
             "readOnly": false,
             "required": false,
             "value": "<MASKED>"
           },
           {
-            "apiName": "",
             "label": "Private",
-            "object": "",
+            "name": "private",
             "readOnly": false,
             "required": false,
             "value": "unchecked"
           },
           {
-            "apiName": "",
-            "label": "Lead Source",
-            "object": "",
+            "label": "Sales Channel",
+            "name": "SalesChannel",
             "readOnly": false,
             "required": false,
-            "value": "Web"
+            "value": "--None--"
           },
           {
-            "apiName": "",
             "label": "Amount",
-            "object": "",
+            "name": "amount",
             "readOnly": false,
             "required": false,
             "value": ""
           },
           {
-            "apiName": "",
             "label": "Private Note",
-            "object": "",
+            "name": "privateNote",
             "readOnly": false,
             "required": false,
             "value": ""
           }
         ],
-        "lineEditor": null,
         "links": [
           {
-            "href": "/lightning/o/Opportunity/list",
-            "text": "Opportunities"
+            "href": "/orders",
+            "text": "Orders"
           },
           {
-            "href": "/lightning/o/Opportunity/new",
-            "text": "New Opportunity"
+            "href": "/orders/new",
+            "text": "New Order"
           },
           {
-            "href": "/apex/sbqq__sb",
-            "text": "Quote Line Editor"
+            "href": "/cart",
+            "text": "Cart editor"
           },
           {
             "href": "/errors",
             "text": "Errors page"
           }
         ],
-        "takenAt": 1797278960282,
-        "title": "Fixture CRM",
-        "url": "http://localhost:4310/lightning/o/Opportunity/new"
+        "takenAt": 1798072897813,
+        "title": "Order desk",
+        "url": "http://localhost:4310/orders/new"
       },
       {
         "buttons": [
@@ -558,133 +542,62 @@
           "New"
         ],
         "context": {
-          "activeTab": "Details",
-          "appName": "Sales",
-          "isCpqLineEditor": false,
-          "keyPrefix": "006",
-          "lang": "en-US",
-          "listFilter": "",
-          "objectApiName": "Opportunity",
-          "orgType": "Not Salesforce",
-          "pageType": "record-view",
-          "pathCurrent": "",
-          "pathStages": [
-            "Prospecting",
-            "Qualification",
-            "Needs Analysis",
-            "Proposal",
-            "Closed Won"
-          ],
-          "quickActions": [
+          "actions": [
             "Edit",
             "Clone",
             "Delete"
           ],
-          "recordId": "006Hn00000XyZ12IAB",
-          "recordName": "Renewal 2027",
-          "relatedList": "",
-          "relatedLists": [
-            "Contact Roles",
+          "activeTab": "Details",
+          "breadcrumb": [],
+          "heading": "Renewal 2027",
+          "lang": "en-US",
+          "path": "/orders/1043",
+          "recordId": "1043",
+          "sections": [
+            "Contacts",
             "Quotes"
-          ],
-          "setupNode": "",
-          "tab": "",
-          "vfPage": ""
+          ]
         },
-        "durationMs": 2,
-        "fields": [
-          {
-            "apiName": "Name",
-            "label": "Opportunity Name",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": true,
-            "value": "Renewal 2027"
-          },
-          {
-            "apiName": "AccountId",
-            "label": "Account Name",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": false,
-            "value": ""
-          },
-          {
-            "apiName": "Amount",
-            "label": "Amount",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": false,
-            "value": ""
-          },
-          {
-            "apiName": "CloseDate",
-            "label": "Close Date",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": true,
-            "value": "12/15/2026"
-          },
-          {
-            "apiName": "StageName",
-            "label": "Stage",
-            "object": "Opportunity",
-            "readOnly": false,
-            "required": true,
-            "value": "--None--"
-          },
-          {
-            "apiName": "Probability",
-            "label": "Probability (%)",
-            "object": "Opportunity",
-            "readOnly": true,
-            "required": false,
-            "value": "10"
-          }
-        ],
-        "lineEditor": null,
+        "durationMs": 1,
+        "fields": [],
         "links": [
           {
-            "href": "/lightning/o/Opportunity/list",
-            "text": "Opportunities"
+            "href": "/orders",
+            "text": "Orders"
           },
           {
-            "href": "/lightning/o/Opportunity/new",
-            "text": "New Opportunity"
+            "href": "/orders/new",
+            "text": "New Order"
           },
           {
-            "href": "/apex/sbqq__sb",
-            "text": "Quote Line Editor"
+            "href": "/cart",
+            "text": "Cart editor"
           },
           {
             "href": "/errors",
             "text": "Errors page"
           },
           {
-            "href": "/lightning/r/Opportunity/006Hn00000XyZ12IAB/view",
+            "href": "/orders/1043",
             "text": "Details"
           },
           {
-            "href": "/lightning/r/Opportunity/006Hn00000XyZ12IAB/view",
+            "href": "/orders/1043",
             "text": "Related"
           }
         ],
-        "takenAt": 1797278961216,
-        "title": "Fixture CRM",
-        "url": "http://localhost:4310/lightning/r/Opportunity/006Hn00000XyZ12IAB/view"
+        "takenAt": 1798072898976,
+        "title": "Order desk",
+        "url": "http://localhost:4310/orders/1043"
       }
     ],
     "warnings": [],
     "dropped": 0,
     "contextOverride": null,
-    "lineSnapshot": null,
-    "detectedProduct": "",
     "story": {
       "text": ""
     },
     "runningUser": {
-      "profile": "",
-      "permissionSets": "",
       "role": ""
     }
   }

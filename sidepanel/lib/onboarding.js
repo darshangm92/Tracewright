@@ -2,12 +2,11 @@
 // shared/onboarding.js; this module only renders it. Each step is a button to the right place.
 import { checklistState, showChecklist } from '../../shared/onboarding.js';
 import { h, announce } from './ui.js';
-import { state, orgInfo, saveSettings, localReady, nav, anyKeySaved } from './store.js';
+import { state, siteInfo, saveSettings, localReady, nav, anyKeySaved } from './store.js';
 
 /** UX-02 The checklist for the current state. */
 export function currentChecklist() {
-  const { org } = orgInfo();
-  return checklistState({ orgType: org.orgType, milestones: state.milestones, keySaved: anyKeySaved(), localReady: localReady() });
+  return checklistState({ siteReady: siteInfo().allowed, milestones: state.milestones, keySaved: anyKeySaved(), localReady: localReady() });
 }
 
 /** UX-02 Is the card visible now? */
@@ -30,14 +29,14 @@ export function onboardingCard(hooks) {
   const c = currentChecklist();
   const btn = (label, fn, primary = false) => h('button', { type: 'button', class: `btn btn-small${primary ? ' btn-primary' : ''}`, text: label, on: { click: fn } });
   const actions = {
-    org: [btn('Check this page', hooks.focusStatus)],
+    site: [btn('Check this page', hooks.focusStatus)],
     recorded: [btn('Show the record button', hooks.focusStart)],
     // Owner decisions 59 and 65: only the implemented model paths, an API key (any cloud provider) and a local model.
     provider: [btn('Add an API key', () => nav.go('settings', 'api-keys')), btn('Turn on a local model', () => nav.go('settings', 'local-model'))],
     generated: [btn('Open the Generate tab', () => nav.go('generate'))],
   };
   const notes = {
-    org: 'Recording works on these org types. Production orgs are blocked.',
+    site: 'Open it in this tab. Local pages work at once; any other site is recorded only after you confirm that it is a test environment.',
     provider: 'Recording works without a key. To generate, add a key for Groq (free tier), Anthropic (Claude), OpenAI, Google Gemini or OpenRouter, or use a model on this computer (Ollama, no key).',
   };
   const dismiss = async () => {

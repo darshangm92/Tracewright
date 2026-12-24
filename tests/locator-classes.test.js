@@ -14,7 +14,7 @@ import { loadCases } from '../tools/eval/run.mjs';
 const uses = (source, language, role) => findPlaceholderUses(source, language, role).map((p) => [p.line, p.use, p.value]);
 const css = (value, over) => ({ id: 'L1', strategy: 'css', value, ...over });
 
-/** The evidence of the date-pick recording: Opportunity Name (2), Close Date (3), Save (5), and the created record. */
+/** The evidence of the date-pick recording: Order Name (2), Delivery Date (3), Save (5), and the created record. */
 function evidence(framework = 'playwright', language = 'TypeScript') {
   const [c] = loadCases(['date-pick']);
   const s = defaultSettings();
@@ -29,7 +29,7 @@ const process = (answer, language = 'TypeScript', framework = 'playwright') => {
 const spec = (body) => ({ path: 'tests/a.spec.ts', role: 'spec', content: `test('TC-001', async ({ page }) => {\n${body}\n});\n` });
 
 test('decision 107: every placeholder spelling of the archived answers is one', () => {
-  for (const v of ['/* TODO: Account Name locator */', '<MISSING>', '<missing locator>', 'TODO: locator for Edit button', 'TODO_EDIT_ICON_SELECTOR', '<ACCOUNT_NAME_SELECTOR>', '<SPINNER_LOCATOR>', '...', '<closed shadow root>', "//lightning-base-combobox-item[@data-value='<STAGE_VALUE>']"]) assert.equal(isPlaceholderLocator(css(v)), true, v);
+  for (const v of ['/* TODO: Customer Name locator */', '<MISSING>', '<missing locator>', 'TODO: locator for Edit button', 'TODO_EDIT_ICON_SELECTOR', '<ACCOUNT_NAME_SELECTOR>', '<SPINNER_LOCATOR>', '...', '<closed shadow root>', "//div[@role='option'][@data-value='<STAGE_VALUE>']"]) assert.equal(isPlaceholderLocator(css(v)), true, v);
   assert.equal(isPlaceholderLocator({ strategy: 'placeholder', value: '<TODO>' }), true);
   assert.equal(isPlaceholderLocator({ strategy: 'role', value: 'button', name: 'TODO: name of the button' }), true);
   assert.equal(isPlaceholderLocator({ strategy: 'css | role | text', value: '<missing locator>' }), true);
@@ -38,16 +38,16 @@ test('decision 107: every placeholder spelling of the archived answers is one', 
 test('decision 107: real locators, masked values and record references are no placeholders', () => {
   for (const l of [css('#todo-list'), css('[data-testid="missing-fields"]'), css('.todo'), css('todo-item'), { strategy: 'xpath', value: "//button[normalize-space(.)='Missing items']" },
     { strategy: 'text', value: 'Missing information' }, { strategy: 'role', value: 'button', name: 'TODO list' }, { strategy: 'role', value: 'button' }, { strategy: 'label', value: 'Unknown' }, css('a > b'), css(''), null]) assert.equal(isPlaceholderLocator(l), false, JSON.stringify(l));
-  for (const v of ['<EMAIL_1>', '<MASKED>', '<NEW_OPPORTUNITY_ID_1>', '', 7, null]) assert.equal(isPlaceholder(v, { selector: true }), false, String(v));
-  assert.equal(embeddedPlaceholder('/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view', 'url'), '', 'reported by the record check');
+  for (const v of ['<EMAIL_1>', '<MASKED>', '<NEW_ORDER_ID_1>', '', 7, null]) assert.equal(isPlaceholder(v, { selector: true }), false, String(v));
+  assert.equal(embeddedPlaceholder('/orders/<NEW_ORDER_ID_1>', 'url'), '', 'reported by the record check');
   assert.equal(embeddedPlaceholder('/r/(?<id>\\w+)/view', 'url'), '', 'a named group');
   assert.equal(embeddedPlaceholder('/r/(?P<id>\\w+)/view', 'url'), '');
 });
 
 test('decision 107: a placeholder never counts as grounded, even with recorded words in it', () => {
   const ev = evidence().grounding;
-  assert.equal(groundLocator(css('[title="Opportunity Name"]'), ev).verdict, 'derived', 'the words are recorded');
-  for (const v of ['/* TODO: [title="Opportunity Name"] */', '<MISSING "Opportunity Name">', 'TODO: [title="Opportunity Name"]']) {
+  assert.equal(groundLocator(css('[title="Order Name"]'), ev).verdict, 'derived', 'the words are recorded');
+  for (const v of ['/* TODO: [title="Order Name"] */', '<MISSING "Order Name">', 'TODO: [title="Order Name"]']) {
     const g = groundLocator(css(v, { steps: [2] }), ev);
     assert.deepEqual([g.verdict, g.citation], ['ungrounded', null], v);
     assert.match(g.reason, /placeholder/);
@@ -67,7 +67,7 @@ test('decision 107: code that runs a placeholder, per language', () => {
   assert.deepEqual(uses('def test_a(driver):\n    e = visible_unique(driver, (By.CSS_SELECTOR, "<MISSING>"))\n    e.send_keys("TODO: amount")\n', 'Python'), [[2, 'selector', '<MISSING>'], [3, 'input', 'TODO: amount']]);
   assert.deepEqual(uses('class A\n{\n  private static readonly By Save = By.CssSelector("TODO_SAVE_BUTTON_SELECTOR"); // GAP\n}\n', 'C#'), [[3, 'selector', 'TODO_SAVE_BUTTON_SELECTOR']]);
   assert.deepEqual(uses("const SAVE = '<SAVE_SELECTOR>';\n", 'JavaScript'), [[1, 'constant', '<SAVE_SELECTOR>']]);
-  assert.deepEqual(uses("test('x', async ({ page }) => {\n  await page.goto('/lightning/r/Opportunity/<recordId>/view');\n  await page.goto(`${base}/r/YOUR_RECORD_ID/view`);\n});\n", 'TypeScript').map((x) => x[1]), ['navigation', 'navigation']);
+  assert.deepEqual(uses("test('x', async ({ page }) => {\n  await page.goto('/orders/<recordId>');\n  await page.goto(`${base}/r/YOUR_RECORD_ID/view`);\n});\n", 'TypeScript').map((x) => x[1]), ['navigation', 'navigation']);
   assert.deepEqual(uses('name,amount\n"Acme","TODO: amount"\n', '', 'data'), [[2, 'test data', 'TODO: amount']]);
 });
 
@@ -92,7 +92,7 @@ test('decision 107: the six classes add up to what the answer lists; the officia
     files: [spec("  // page.locator('<MISSING>')\n  await page.locator('/* TODO: Amount */').click();")],
     locators: [
       { id: 'G', strategy: 'role', value: 'button', name: 'Save', steps: [5] },
-      { id: 'D', strategy: 'css', value: '[title="Opportunity Name"]', steps: [] },
+      { id: 'D', strategy: 'css', value: '[title="Order Name"]', steps: [] },
       { id: 'M', strategy: 'css', value: '<MISSING>', steps: [] },
       { id: 'X', strategy: 'css', value: '/* TODO: Amount */', steps: [] },
       { id: 'U', strategy: 'css', value: '.invented', steps: [] },
@@ -136,7 +136,7 @@ test('decision 107: the misuse is blocked, with what to do, in the readiness, th
 });
 
 test('decision 107: a record reference used as a URL is misuse and stays with decision 97\'s check', () => {
-  const run = process({ files: [spec("  // /lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view is the record page\n  await page.goto('/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view');")], locators: [{ id: 'G', strategy: 'role', value: 'button', name: 'Save', steps: [5] }] });
+  const run = process({ files: [spec("  // /orders/<NEW_ORDER_ID_1> is the record page\n  await page.goto('/orders/<NEW_ORDER_ID_1>');")], locators: [{ id: 'G', strategy: 'role', value: 'button', name: 'Save', steps: [5] }] });
   assert.equal(run.files[0].recordIds.filter((r) => r.reference && r.use === 'navigation').length, 1, 'the comment is not counted');
   assert.equal(run.files[0].placeholderUses, undefined, 'one finding, not two');
   assert.deepEqual(locatorDiagnostics(run).misuse, { placeholders: 0, references: 1, navigation: 1 });

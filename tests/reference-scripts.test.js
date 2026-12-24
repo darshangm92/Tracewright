@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { FRAMEWORKS, REFERENCE_MAX } from '../shared/constants.js';
 import { defaultSettings } from '../shared/settings.js';
-import { sfConfig } from '../shared/dual.js';
+import { siteConfig } from '../shared/dual.js';
 import { codeIssues } from '../shared/automation.js';
 import { nativeFilename } from '../shared/exporters/filenames.js';
 import { SELENIUM_HELPERS } from '../background/prompts/automation.js';
@@ -51,9 +51,9 @@ test('AUTO-02 the samples fit the reference limit, use LF line ends and contain 
 test('AUTO-06 decision 7 decision 13 the samples pass the code checks and follow the locator rules', () => {
   for (const s of samples()) {
     const label = `${s.framework} ${s.language}`;
-    assert.deepEqual(codeIssues([{ name: s.name, content: s.content }], { unstablePatterns: sfConfig.unstablePatterns }), [], label);
+    assert.deepEqual(codeIssues([{ name: s.name, content: s.content }], { unstablePatterns: siteConfig.unstablePatterns }), [], label);
     assert.match(s.content, /TC-001/, `${label}: the case id is in the test name`);
-    assert.match(s.content, /NOT YET CONFIRMED on a real org/, `${label}: unconfirmed locators say so`);
+    assert.match(s.content, /Written for the demo app of this repository/, `${label}: says which application the locators are for`);
     if (s.framework === 'playwright') {
       for (const line of s.content.split('\n').filter((l) => /get_?[bB]y_?[rR]ole\(|GetByRole\(/.test(l))) {
         assert.match(line, /exact: true|exact=True|setExact\(true\)|Exact = true/, `${label}: ${line.trim()}`);
@@ -67,11 +67,13 @@ test('AUTO-06 decision 7 decision 13 the samples pass the code checks and follow
   }
 });
 
-test('AUTO-05 the samples log in with SF_FRONTDOOR_URL from the environment; no credentials in code', () => {
+test('AUTO-05 the samples read APP_URL and APP_STORAGE_STATE from the environment; no credentials in code', () => {
   for (const s of samples()) {
-    assert.match(s.content, /SF_FRONTDOOR_URL/, s.name);
-    assert.match(s.content, /process\.env\.SF_FRONTDOOR_URL|os\.environ\.get\("SF_FRONTDOOR_URL"\)|System\.getenv\("SF_FRONTDOOR_URL"\)|Environment\.GetEnvironmentVariable\("SF_FRONTDOOR_URL"\)/, s.name);
-    assert.doesNotMatch(s.content, /SF_PASSWORD|password\s*[:=]\s*["'][^"']+["']/i, s.name);
+    for (const name of ['APP_URL', 'APP_STORAGE_STATE']) {
+      const read = [`process.env.${name}`, `os.environ.get("${name}")`, `System.getenv("${name}")`, `Environment.GetEnvironmentVariable("${name}")`];
+      assert.ok(read.some((r) => s.content.includes(r)), `${s.name} reads ${name}`);
+    }
+    assert.doesNotMatch(s.content, /APP_PASSWORD|password\s*[:=]\s*["'][^"']+["']/i, s.name);
   }
 });
 

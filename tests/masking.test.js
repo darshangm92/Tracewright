@@ -10,7 +10,7 @@ test('SEC-02 password inputs and sensitive names, ids or labels are sensitive', 
   assert.equal(isSensitiveField({ label: 'Card Number' }), true);
   assert.equal(isSensitiveField({ label: 'Bank Account Number' }), true);
   assert.equal(isSensitiveField({ id: 'cvv' }), true);
-  assert.equal(isSensitiveField({ label: 'Opportunity Name', name: 'Name' }), false);
+  assert.equal(isSensitiveField({ label: 'Order Name', name: 'Name' }), false);
   assert.equal(isSensitiveField({ label: 'Discount' }, 'discount'), true, 'custom pattern');
   assert.equal(isSensitiveField({ label: 'x' }, '('), false, 'invalid pattern falls back to default');
 });
@@ -32,16 +32,27 @@ test('SEC-02 phone, card (Luhn), SSN-like and IBAN', () => {
   assert.equal(luhn('4111111111111111'), true);
 });
 
-test('SEC-02 Salesforce session ids and sid= parameters', () => {
+test('SEC-02 bearer tokens, JSON Web Tokens, session ids and sid= parameters', () => {
   const m = createMasker();
+  const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJkZW1vIn0.c2lnbmF0dXJl';
+  assert.equal(m.maskText(`token ${jwt} end`), 'token <TOKEN_1> end');
+  assert.equal(m.maskText(`Authorization: Bearer ${jwt}`), 'Authorization: Bearer <TOKEN_1>', 'the same token keeps its placeholder');
+  assert.equal(m.maskText('authorization: bearer abcDEF123456-_~x=='), 'authorization: bearer <TOKEN_2>');
+  assert.equal(m.maskText('Bearer of news, bearer bonds'), 'Bearer of news, bearer bonds');
   const sid = '00D5g000000AbCd!AQ4AQJ.x_y-zLong.Token';
   assert.equal(m.maskText(`token ${sid} end`), 'token <SESSION_1> end');
-  assert.equal(m.maskText('https://x.my.salesforce.com/secur/frontdoor.jsp?sid=abc123&retURL=/'), 'https://x.my.salesforce.com/secur/frontdoor.jsp?sid=<SID_1>&retURL=/');
+  assert.equal(m.maskText('https://shop.example.test/session?sid=abc123&next=/'), 'https://shop.example.test/session?sid=<SID_1>&next=/');
+});
+
+test('SEC-02 a field is sensitive by the text beside it and by its autocomplete purpose', () => {
+  assert.equal(isSensitiveField({ label: '', near: 'Card number' }), true);
+  for (const autocomplete of ['current-password', 'new-password', 'one-time-code', 'section-pay billing cc-number', 'CC-CSC']) assert.equal(isSensitiveField({ autocomplete }), true, autocomplete);
+  for (const autocomplete of ['email', 'on', 'given-name', '']) assert.equal(isSensitiveField({ autocomplete }), false, autocomplete);
 });
 
 test('SEC-02 record ids, dates and amounts are not masked', () => {
   const m = createMasker();
-  const text = 'Record 006Hn00000AbCdEIAV, prefix 006, close date 2026-12-31, 12/31/2026, amount 25000, qty 10';
+  const text = 'Record 1042, prefix 006, close date 2026-12-31, 12/31/2026, amount 25000, qty 10';
   assert.equal(m.maskText(text), text);
 });
 

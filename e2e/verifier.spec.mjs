@@ -15,28 +15,28 @@ async function useMockGroq(panel, sw) {
   await expect.poll(async () => (await storage(sw, 'settings')).dev.baseUrl).toBe(MOCK_BASE);
 }
 
-/** Record the new-opportunity flow, generate 5 cases, select some for automation. */
+/** Record the new-order flow, generate 5 cases, select some for automation. */
 async function recordGenerateSelect(context, sw, extensionId, consoleErrors, ids) {
   await mockReset();
-  const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await useMockGroq(panel, sw);
   await panel.getByRole('tab', { name: /Record/ }).click();
   await startRecording(panel, sw);
   await page.bringToFront();
-  await page.getByLabel('Opportunity Name').fill('Mock Opp');
-  await page.getByLabel('Opportunity Name').press('Tab');
+  await page.getByLabel('Order Name').fill('Mock Opp');
+  await page.getByLabel('Order Name').press('Tab');
   await page.getByLabel('Contact Email').fill('jane.doe@example.com');
   await page.getByLabel('Contact Email').press('Tab');
   // Decision 57: the fixture holds the save until the recording has stopped, so the recording always ends with the
   // Save click on the new-record page (the record page and its toast are never recorded, whatever the timing).
   await page.evaluate(() => { window.__twHoldSave = new Promise((resolve) => { window.__twReleaseSave = resolve; }); });
-  await page.getByTestId('save-opportunity').click();
+  await page.getByTestId('save-order').click();
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'click'));
   await panel.bringToFront();
   await stopRecording(panel, sw);
   await page.evaluate(() => window.__twReleaseSave());
-  await page.waitForURL(/\/lightning\/r\/Opportunity\/[A-Za-z0-9]+\/view$/);
+  await page.waitForURL(/\/orders\/\d+$/);
   await panel.getByRole('tab', { name: 'Generate' }).click();
   await panel.getByLabel(/Max cases/).fill('5');
   await panel.getByLabel(/Max cases/).blur();
@@ -81,12 +81,12 @@ test('AUTO-08 decision 33 Done when: verify finds the broken locator, highlights
   await verifyNow();
   await expect(status.getByRole('definition').nth(2)).toHaveText('unverified not checked on the page');
   await expect(verify.locator('#verify-summary')).toHaveText('0 of 3 locators pass on this page.');
-  await expect(row('L3')).toContainText('Recorded on the new-record page of Opportunity; the tab shows the record page of Opportunity.');
+  await expect(row('L3')).toContainText('Recorded on the page /orders/new; the tab shows the page /orders/:id.');
 
   // Back on the recorded page: L1 passes (the hidden mobile Save does not count), L2 has no match, L3 passes.
-  await page.goto(FIXTURE + '/lightning/o/Opportunity/new');
-  await expect(page.getByRole('dialog', { name: 'New Opportunity' }).getByLabel('Contact Email')).toBeVisible(); // the form is rendered
-  await expect.poll(async () => panel.evaluate(() => document.querySelector('#verify-section p.hint').textContent)).toContain('/lightning/o/Opportunity/new');
+  await page.goto(FIXTURE + '/orders/new');
+  await expect(page.getByRole('dialog', { name: 'New Order' }).getByLabel('Contact Email')).toBeVisible(); // the form is rendered
+  await expect.poll(async () => panel.evaluate(() => document.querySelector('#verify-section p.hint').textContent)).toContain('/orders/new');
   // GRD-02 "Verify only these": the verifier runs on L2 alone; focus moves to the result line.
   await grounding.getByRole('button', { name: 'Verify only these on the page (1)' }).click();
   await expect(verify.locator('#verify-summary')).toHaveText('0 of 1 locator not from the recording pass on this page.');
@@ -118,7 +118,7 @@ test('AUTO-08 decision 33 Done when: verify finds the broken locator, highlights
   await expect(fix).toBeVisible({ timeout: 20_000 });
   const sent = servers.groq.requests.at(-1).messages[1].content;
   expect(sent).toContain('## Page area snapshot');
-  expect(sent).toContain('save-opportunity'); // the fresh snapshot shows the real test id
+  expect(sent).toContain('save-order'); // the fresh snapshot shows the real test id
   expect(sent).not.toContain('jane.doe@example.com'); // SEC-02: masked
   await expect(fix).toContainText('No match');
   await expect(fix.getByRole('button', { name: 'Accept' })).toBeDisabled();
@@ -134,16 +134,16 @@ test('AUTO-08 decision 33 Done when: verify finds the broken locator, highlights
   await expect(fix).toContainText('Code: 1 place to change');
   await fix.getByRole('button', { name: 'Accept' }).click();
   run = await waitForStorage(sw, 'automation', (r) => r && !r.pendingFix && (r.fixes || []).length === 1);
-  expect(run.files[0].content).toContain("await page.getByTestId('save-opportunity').click();");
+  expect(run.files[0].content).toContain("await page.getByTestId('save-order').click();");
   expect(run.files[0].content).not.toContain('save-opp"]');
-  expect(run.locators.find((l) => l.id === 'L2')).toMatchObject({ strategy: 'testid', value: 'save-opportunity' });
+  expect(run.locators.find((l) => l.id === 'L2')).toMatchObject({ strategy: 'testid', value: 'save-order' });
   await expect(verify.getByText('L2 fixed: 1 place in the code changed.')).toBeVisible();
   // GRD-02: the accepted fix passed on the page, so its "not in the recording" gap and TODO are gone.
   expect(run.gaps).not.toContain('Locator L2 is not in the recording: [data-testid="save-opp"]');
   expect(run.grounding).toMatchObject({ ungrounded: 1, fixed: 1 });
   await expect(tab.getByText('L2 [data-testid="save-opp"]: fixed with AI and checked on the page.')).toBeVisible();
   await expect(tab.getByRole('button', { name: /Verify only these/ })).toHaveCount(0);
-  await expect(tab.locator('pre.code').first()).toContainText("page.getByTestId('save-opportunity')");
+  await expect(tab.locator('pre.code').first()).toContainText("page.getByTestId('save-order')");
 
   // Verify again: everything passes.
   await verifyNow();
@@ -154,9 +154,9 @@ test('AUTO-08 decision 33 Done when: verify finds the broken locator, highlights
 });
 
 test('AUTO-08 decision 33 locators in the cross-origin line editor frame: right frame passes; wrong frame and missing shadow host fail', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/apex/sbqq__sb?id=a0x000000000001AAA');
-  await expect(page.frameLocator('iframe[title="Quote Line Editor"]').getByRole('button', { name: 'Calculate' })).toBeVisible();
-  const frame = [{ selector: 'iframe[name="sb-frame"]' }];
+  const { page, tabId } = await openFixture(context, sw, '/cart');
+  await expect(page.frameLocator('iframe[title="Cart editor"]').getByRole('button', { name: 'Calculate' })).toBeVisible();
+  const frame = [{ selector: 'iframe[name="cart-frame"]' }];
   const run = {
     id: 'auto-seeded', createdAt: Date.now(), framework: 'playwright', frameworkLabel: 'Playwright', language: 'TypeScript', caseIds: ['TC-001'],
     files: [{ path: 'tests/qle.spec.ts', name: 'qle.spec.ts', role: 'spec', content: "test('TC-001 calculate', async ({ page }) => {});\n" }],
@@ -164,7 +164,7 @@ test('AUTO-08 decision 33 locators in the cross-origin line editor frame: right 
       { id: 'F1', intent: 'Calculate in the line editor', strategy: 'role', value: 'button', name: 'Calculate', framePath: frame, shadowPath: [] },
       { id: 'F2', intent: 'Calculate, but looked for in the top page', strategy: 'role', value: 'button', name: 'Calculate', framePath: [], shadowPath: [] },
       { id: 'F3', intent: 'Calculate in a frame that does not exist', strategy: 'role', value: 'button', name: 'Calculate', framePath: [{ selector: 'iframe[name="nope"]' }], shadowPath: [] },
-      { id: 'F4', intent: 'Behind a shadow host that does not exist', strategy: 'css', value: 'button', framePath: frame, shadowPath: [{ host: 'sb-missing-host' }] },
+      { id: 'F4', intent: 'Behind a shadow host that does not exist', strategy: 'css', value: 'button', framePath: frame, shadowPath: [{ host: 'cart-missing-host' }] },
     ],
     gaps: [], assumptions: [], deviations: [], issues: [], missingCases: [], warnings: [], recordingGaps: [], maskMap: [],
   };
@@ -180,7 +180,7 @@ test('AUTO-08 decision 33 locators in the cross-origin line editor frame: right 
   await expect(row('F2')).toContainText('No match: 0 matches');
   await expect(row('F3')).toContainText('Frame not found or not accessible');
   await expect(row('F4')).toContainText('Context not accessible');
-  await expect(row('F4')).toContainText('no shadow host matches "sb-missing-host"');
+  await expect(row('F4')).toContainText('no shadow host matches "cart-missing-host"');
   // Highlight in the frame: the outline is drawn inside the frame's document.
   await row('F1').getByRole('button', { name: 'Highlight F1' }).click();
   await expect(verify.getByText(/^F1: \d+ match(es)? outlined/)).toBeVisible();
@@ -188,14 +188,14 @@ test('AUTO-08 decision 33 locators in the cross-origin line editor frame: right 
     for (const f of page.frames()) if (await f.evaluate(() => !!document.querySelector('tracewright-verify-overlay')).catch(() => false)) return f.url();
     return '';
   };
-  await expect.poll(frameHasOverlay).toContain('/apex/sbqq__sb?frame=1');
+  await expect.poll(frameHasOverlay).toContain('/cart?frame=1');
   expect(consoleErrors).toEqual([]);
 });
 
 test('AUTO-03 AUTO-04 decision 32 page objects and a data file; an untraceable value falls back to separate tests', async ({ context, sw, extensionId, consoleErrors, servers }) => {
   const { panel } = await recordGenerateSelect(context, sw, extensionId, consoleErrors, ['TC-001', 'TC-002', 'TC-003']);
   const tab = panel.locator('#panel-automation');
-  await tab.getByLabel('Page objects: one class per page and object, plus one spec').check();
+  await tab.getByLabel('Page objects: one class per page, plus one spec').check();
   await tab.getByLabel(/^Data-driven/).check();
   await expect.poll(async () => (await storage(sw, 'settings')).automation).toMatchObject({ structure: 'pom', dataDriven: true });
   await tab.getByRole('button', { name: 'Generate Playwright TypeScript' }).click();
@@ -204,10 +204,10 @@ test('AUTO-03 AUTO-04 decision 32 page objects and a data file; an untraceable v
   // AUTO-03: the page classes are computed in code and stated in the prompt.
   const user = servers.groq.requests.at(-1).messages[1].content;
   expect(user).toContain('- Output structure: page objects');
-  expect(user).toMatch(/- OpportunityNewPage \(new-record, Opportunity\): pages\/OpportunityNewPage\.ts; owns recorded steps \d/);
+  expect(user).toMatch(/- OrdersNewPage \(\/orders\/new\): pages\/OrdersNewPage\.ts; owns recorded steps \d/);
   expect(servers.groq.requests.at(-1).messages[0].content).toContain('NOT YET CONFIRMED: recorded ');
-  expect(run.pages.map((p) => p.className)).toEqual(['OpportunityNewPage']);
-  expect(run.files.map((f) => [f.name, f.role])).toEqual([['opportunity.spec.ts', 'spec'], ['OpportunityNewPage.ts', 'page'], ['opportunity-g1.json', 'data']]);
+  expect(run.pages.map((p) => p.className)).toEqual(['OrdersNewPage']);
+  expect(run.files.map((f) => [f.name, f.role])).toEqual([['order.spec.ts', 'spec'], ['OrdersNewPage.ts', 'page'], ['order-g1.json', 'data']]);
   await expect(tab.getByRole('heading', { name: 'Page classes' })).toBeVisible();
 
   // AUTO-04 / decision 32: only cases with the same steps are grouped; the data file passed the checks.
@@ -216,14 +216,14 @@ test('AUTO-03 AUTO-04 decision 32 page objects and a data file; an untraceable v
   expect(run.dataCheck).toMatchObject({ ok: true, consolidated: ['TC-001', 'TC-003'], rows: 2 });
   await expect(tab.getByText('2 data rows for TC-001, TC-003.', { exact: false })).toBeVisible();
   // Decision 35: labeled as a test asset with exact values, not a spreadsheet-safe export.
-  const dataCard = tab.getByRole('region', { name: 'opportunity-g1.json' });
+  const dataCard = tab.getByRole('region', { name: 'order-g1.json' });
   await expect(dataCard.getByText('test data', { exact: true })).toBeVisible();
   await expect(dataCard).toContainText('Not protected for spreadsheet apps');
-  const [dl] = await Promise.all([panel.waitForEvent('download'), tab.getByRole('button', { name: 'Download opportunity-g1.json as .csv' }).click()]);
-  expect(dl.suggestedFilename()).toBe('opportunity-g1.csv');
+  const [dl] = await Promise.all([panel.waitForEvent('download'), tab.getByRole('button', { name: 'Download order-g1.json as .csv' }).click()]);
+  expect(dl.suggestedFilename()).toBe('order-g1.csv');
   const csv = await readFile(await dl.path(), 'utf8');
-  expect(csv.split('\r\n')[0]).toBe('﻿"caseId","opportunityName","expectedResult"');
-  expect(csv).toContain('"TC-003","Mock Opp","The opportunity record page opens"');
+  expect(csv.split('\r\n')[0]).toBe('﻿"caseId","orderName","expectedResult"');
+  expect(csv).toContain('"TC-003","Mock Opp","The order record page opens"');
 
   // Phase 6 zip export (decision 48): every file in the folder its path names, exact data, README with the gaps.
   const [zipDl] = await Promise.all([panel.waitForEvent('download'), tab.getByRole('button', { name: 'Download all as .zip' }).click()]);
@@ -233,7 +233,7 @@ test('AUTO-03 AUTO-04 decision 32 page objects and a data file; an untraceable v
   for (const f of run.files) expect(zipped.find((e) => e.path.endsWith(`/${f.name}`)).text).toBe(f.content);
   const readme = zipped.at(-1).text;
   expect(readme.split('\n').slice(readme.split('\n').indexOf('Files'), readme.split('\n').indexOf('Files') + 4)).toEqual([
-    'Files', '- tests/opportunity.spec.ts (spec)', '- pages/OpportunityNewPage.ts (page)', expect.stringMatching(/^- data\/opportunity-g1\.json \(test data/)]);
+    'Files', '- tests/order.spec.ts (spec)', '- pages/OrdersNewPage.ts (page)', expect.stringMatching(/^- data\/order-g1\.json \(test data/)]);
   expect(readme).toContain('Locators in the page classes are marked NOT YET CONFIRMED.');
   expect(readme).toMatch(/^Values: masked placeholders/m);
 

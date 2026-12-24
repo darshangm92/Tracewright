@@ -21,7 +21,7 @@ export function buildRegeneratePrompt(input) {
     '',
     '# Rules',
     `- Keep the id "${c.id}".`,
-    '- Only use fields, buttons, objects and values present in the recording, snapshot or metadata in the user message. Never invent them.',
+    '- Only use fields, buttons, pages and values present in the recording or snapshot in the user message. Never invent them.',
     '- Steps must be executable by a manual tester, with on-screen labels quoted. Steps are numbered from 1; every step has an action and an expected result.',
     '- Values shown as <EMAIL_1>, <PHONE_2> and similar are masked placeholders. Keep them as they are.',
     criteria.length
@@ -31,7 +31,7 @@ export function buildRegeneratePrompt(input) {
     '',
     '# Output (Appendix A.1, one case)',
     'Return one JSON object only: no prose, no markdown, no code fences. Shape: {"testCase": <case>}',
-    'The case has exactly these keys: id, title, module, sfObject, type, priority, tags, acceptanceCriteria, userContext, preconditions, dataSetup, testData, steps (array of {step, action, expected}), expectedResult, automationCandidate ({value: boolean, reason}).',
+    'The case has exactly these keys: id, title, module, type, priority, tags, acceptanceCriteria, userContext, preconditions, dataSetup, testData, steps (array of {step, action, expected}), expectedResult, automationCandidate ({value: boolean, reason}).',
   ].join('\n');
   const user = [
     input.context.trim(),

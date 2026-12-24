@@ -24,7 +24,7 @@ const PROMPT = [
   "   locator: page.getByLabel('Attachment', { exact: true })",
   '   GAP: File to upload not recorded (quote.pdf): only names and sizes are captured. Provide a test file path.',
   '3. Toast (success) "Saved."',
-  '   wait/assert: wait for the toast (.slds-notify_toast) and assert its message equals "Saved."; variant success.',
+  '   wait/assert: wait for the message ([role="status"]) and assert its text equals "Saved."; variant success.',
   '',
   'Write the Playwright TypeScript tests for TC-001 as one JSON object.',
 ].join('\n');
@@ -79,11 +79,11 @@ test('EVAL-01 scorers: JSON valid on first answer versus schema valid after repa
 });
 
 test('EVAL-01 scorers: forbidden patterns, grounding counts, case counts', () => {
-  const hits = scoreForbidden([{ name: 'a.spec.ts', content: 'x\nawait page.goto("/lightning/r/Opportunity/006Hn00000XyZ12IAB/view")\n    // Recorded at /lightning/r/Opportunity/006Hn00000XyZ12IAB/view' }], [{ id: 'new-record-id', pattern: '006Hn00000XyZ12IAB' }]);
+  const hits = scoreForbidden([{ name: 'a.spec.ts', content: 'x\nawait page.goto("/orders/1043")\n    // Recorded at /orders/1043' }], [{ id: 'new-record-id', pattern: '1043' }]);
   // Decision 81 (3): each hit carries its line as evidence, and whether it is code or a comment.
   assert.deepEqual(hits, [
-    { id: 'new-record-id', file: 'a.spec.ts', line: 2, where: 'code', text: 'await page.goto("/lightning/r/Opportunity/006Hn00000XyZ12IAB/view")' },
-    { id: 'new-record-id', file: 'a.spec.ts', line: 3, where: 'comment', text: '// Recorded at /lightning/r/Opportunity/006Hn00000XyZ12IAB/view' },
+    { id: 'new-record-id', file: 'a.spec.ts', line: 2, where: 'code', text: 'await page.goto("/orders/1043")' },
+    { id: 'new-record-id', file: 'a.spec.ts', line: 3, where: 'comment', text: '// Recorded at /orders/1043' },
   ]);
   assert.equal(scoreGrounding(null), null);
   assert.deepEqual(scoreGrounding([{ verdict: 'grounded', citation: 'ok' }, { verdict: 'derived', citation: 'missing' }, { verdict: 'ungrounded', citation: null }, { verdict: 'grounded', citation: 'nonexistent' }]), {
@@ -113,7 +113,7 @@ test('EVAL-01 evaluation mock: answers from the prompt only, the same every time
   const a = mockAnswer('# Output (Appendix A.2)', PROMPT);
   assert.equal(a, mockAnswer('# Output (Appendix A.2)', PROMPT));
   const parsed = JSON.parse(a);
-  assert.deepEqual(parsed.locators.map((l) => [l.strategy, l.value, l.name || '', l.steps]), [['role', 'button', 'Save', [1]], ['css', '.slds-notify_toast', '', [3]]]);
+  assert.deepEqual(parsed.locators.map((l) => [l.strategy, l.value, l.name || '', l.steps]), [['role', 'button', 'Save', [1]], ['css', '[role="status"]', '', [3]]]);
   assert.equal(parsed.gaps.length, 1);
   assert.match(parsed.files[0].content, /\/\/ TODO: Step 2 .*quote\.pdf/);
   assert.match(parsed.files[0].content, /TC-001/);
@@ -124,15 +124,15 @@ test('EVAL-01 evaluation mock: answers from the prompt only, the same every time
 test('EVAL-01 evaluation mock: structured locators from the locator lines of every language', () => {
   const cases = [
     ["page.getByRole('button', { name: 'Save', exact: true })", { strategy: 'role', value: 'button', name: 'Save' }],
-    ['page.get_by_role("textbox", name="Close Date", exact=True)', { strategy: 'role', value: 'textbox', name: 'Close Date' }],
+    ['page.get_by_role("textbox", name="Delivery Date", exact=True)', { strategy: 'role', value: 'textbox', name: 'Delivery Date' }],
     ['page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save").setExact(true))', { strategy: 'role', value: 'button', name: 'Save' }],
     ['Page.GetByRole(AriaRole.Button, new() { Name = "New", Exact = true })', { strategy: 'role', value: 'button', name: 'New' }],
-    ["page.getByTestId('save-opportunity')", { strategy: 'testid', value: 'save-opportunity' }],
-    ['visibleUnique(driver, By.cssSelector("[data-testid=\\"save-opportunity\\"]"))', { strategy: 'css', value: '[data-testid="save-opportunity"]' }],
+    ["page.getByTestId('save-order')", { strategy: 'testid', value: 'save-order' }],
+    ['visibleUnique(driver, By.cssSelector("[data-testid=\\"save-order\\"]"))', { strategy: 'css', value: '[data-testid="save-order"]' }],
     ['visible_unique(visible_unique(driver, (By.XPATH, "//article")), (By.XPATH, ".//button[normalize-space(.)=\'New\']"))', { strategy: 'xpath', value: ".//button[normalize-space(.)='New']" }],
   ];
   for (const [code, want] of cases) assert.deepEqual(parseLocatorCode(code), { ...want, framePath: [] }, code);
-  assert.deepEqual(parseLocatorCode("page.frameLocator('iframe[name=\"sb-frame\"]').getByRole('button', { name: 'Calculate', exact: true })").framePath, [{ selector: 'iframe[name="sb-frame"]' }]);
+  assert.deepEqual(parseLocatorCode("page.frameLocator('iframe[name=\"cart-frame\"]').getByRole('button', { name: 'Calculate', exact: true })").framePath, [{ selector: 'iframe[name="cart-frame"]' }]);
   assert.equal(parseLocatorCode('nothing here'), null);
 });
 
@@ -204,14 +204,14 @@ test('EVAL-01 runner: every benchmark case runs through the real pipeline on the
 });
 
 test('EVAL-01 / GRD-02 scorer on a hand-written answer with one fabricated locator', async () => {
-  const c = loadCases(['new-opportunity'])[0];
-  const fake = { id: 'L99', intent: 'Opportunity name', strategy: 'label', value: 'Opportunity Nme', usedIn: ['tests/eval'], steps: [2] };
+  const c = loadCases(['new-order'])[0];
+  const fake = { id: 'L99', intent: 'Order name', strategy: 'label', value: 'Order Nme', usedIn: ['tests/eval'], steps: [2] };
   const answer = async ({ system, user }) => {
     let text = mockAnswer(system, user);
     if (/# Output \(Appendix A\.2\)/.test(system)) {
       const a = JSON.parse(text);
       a.locators.push(fake);
-      a.files[0].content += "\ntest('TC-999 fabricated', async ({ page }) => {\n  await page.getByLabel('Opportunity Nme', { exact: true }).fill('x');\n});\n";
+      a.files[0].content += "\ntest('TC-999 fabricated', async ({ page }) => {\n  await page.getByLabel('Order Nme', { exact: true }).fill('x');\n});\n";
       text = JSON.stringify(a);
     }
     return { text, truncated: false, usage: { inputTokens: 1, outputTokens: 1, estimated: true } };
@@ -219,7 +219,7 @@ test('EVAL-01 / GRD-02 scorer on a hand-written answer with one fabricated locat
   const out = await runCase(c, { live: false }, answer, null);
   assert.equal(out.error, undefined, out.error);
   assert.equal(out.automation.grounding.ungrounded, 1);
-  assert.deepEqual(out.automation.ungrounded, [{ id: 'L99', kind: 'locator', value: 'Opportunity Nme', reason: 'Not in the recording: "Opportunity Nme".' }]);
+  assert.deepEqual(out.automation.ungrounded, [{ id: 'L99', kind: 'locator', value: 'Order Nme', reason: 'Not in the recording: "Order Nme".' }]);
   // Decision 78 (B): the gap decision 72 adds is not a gap the model reported, so gap honesty is unchanged.
   assert.deepEqual([out.automation.gaps.reported, out.automation.gaps.required, out.automation.gaps.falseGaps.length], [1, 1, 0]);
   assert.deepEqual(checkTargets(summarize([out])), ['1 ungrounded locator(s); target 0']);

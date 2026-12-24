@@ -1,20 +1,15 @@
 // AUTO-08 / owner decision 33: judge a verifier result in its context. A locator is resolved only with exactly one
 // visible match in the right frame, on the right page, inside a dialog when it was recorded in one. Pure module.
-import { sfUrl } from './dual.js';
+import { pageUrl } from './dual.js';
 
-/** The page identity used for the page check: page type and object (or tab, setup node, Visualforce page). */
+/** The page identity used for the page check: the route, with ":id" for a record's ID, so every order page is one page. */
 export function pageKey(url, cfg) {
-  const p = sfUrl.parseSfUrl(url || '', cfg);
-  const what = p.objectApiName || p.tab || p.setupNode || p.vfPage || '';
-  // A record page and its edit or related-list views are the same page for a locator.
-  const type = ['record-view', 'record-edit', 'related-list'].includes(p.pageType) ? 'record' : p.pageType;
-  return `${type}:${what}`;
+  return pageUrl.parsePageUrl(url || '', cfg).route;
 }
 
-/** Readable page name for messages: "record page of Opportunity", "new-record page of Opportunity". */
+/** Readable page name for messages. */
 export function pageLabel(key) {
-  const [type, what] = String(key).split(':');
-  return `${type}${type.endsWith('page') ? '' : ' page'}${what ? ` of ${what}` : ''}`;
+  return `page ${key || '?'}`;
 }
 
 /** Is a recorded locator candidate the same as a structured locator from the script? */

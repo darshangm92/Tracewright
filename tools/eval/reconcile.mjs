@@ -75,7 +75,7 @@ async function main() {
   if (dom && dom.result !== path.basename(source)) fail(`${path.basename(domFile)} belongs to ${dom.result}, not to ${path.basename(source)}.`);
   const found = matchAnswers(result, JSON.parse(fs.readFileSync(answers, 'utf8')));
   const cases = [];
-  for (const c of loadCases(null, result.caseSet)) if (found.has(c.id)) cases.push(await reconcileCase(c, found.get(c.id), result, dom));
+  for (const c of loadCases()) if (found.has(c.id)) cases.push(await reconcileCase(c, found.get(c.id), result, dom));
   const n = (k) => cases.reduce((a, c) => a + c[k].length, 0);
   const out = { tool: 'tracewright-eval-locators', version: 1, answers: path.basename(answers), ...(result.caseSet ? { caseSet: result.caseSet } : {}), dom: domFile ? path.basename(domFile) : '', providerCalls: 0, executed: false, totals: { listed: n('used') + n('unused'), used: n('used'), unused: n('unused'), undeclared: n('undeclared'), unresolved: n('unresolved') }, cases };
   fs.writeFileSync(target, JSON.stringify(out, null, 2) + '\n', { flag: 'wx' });

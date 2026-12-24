@@ -14,16 +14,11 @@ import { mergeMaskMaps } from './generate.js';
 import { getSettings, getLocal, setLocal, serial, cloudModels } from './store.js';
 import { openRun } from './model-call.js';
 import { getRecording } from './recorder.js';
-import { listMetadata } from './metadata.js';
 
 async function currentResults() {
   const r = await getLocal(STORAGE_KEYS.results);
   if (!r || !r.testCases || !r.testCases.length) throw new LlmError('no_results', 'Generate test cases first.');
   return r;
-}
-
-async function metadataFor(recording) {
-  return recording && recording.org && recording.org.host ? (await listMetadata(recording.org.host)).entries : [];
 }
 
 /** Save a change to the results that the job made, on top of whatever the panel saved meanwhile. */
@@ -50,7 +45,7 @@ export async function runReview(params, ctx) {
   const reviewer = reviewModelFor(settings.reviewModel, results.model, available);
   if (!reviewer.model) throw new LlmError('review_model', `${reviewer.error} Set it on the Results tab or in Settings > Advanced.`);
   const recording = await getRecording();
-  const req = buildReviewRequest(settings, results, recording, reviewer.model, await metadataFor(recording));
+  const req = buildReviewRequest(settings, results, recording, reviewer.model);
   const run = await openRun(ctx, { settings, estimate: req.estimate, approval: params && params.budget });
   ctx.progress(`Reviewing ${req.caseIds.length} case(s) with ${reviewer.model}...`);
   const res = await run.call({ task: 'review', model: reviewer.model, system: req.system, user: req.user, json: true, label: 'Review' });
@@ -100,7 +95,7 @@ export async function runRegenerate(params, ctx) {
   const issues = params.mode === 'applyFix' && results.review && results.review.cases[caseId] ? results.review.cases[caseId].issues : undefined;
   let req;
   try {
-    req = buildRegenerateRequest(settings, results, recording, caseId, note, { metadata: await metadataFor(recording), issues });
+    req = buildRegenerateRequest(settings, results, recording, caseId, note, { issues });
   } catch (e) {
     throw new LlmError('no_case', /** @type {Error} */ (e).message);
   }

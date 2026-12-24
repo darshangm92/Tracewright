@@ -3,12 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FRAMEWORKS } from '../shared/constants.js';
-import { sfConfig } from '../shared/dual.js';
+import { siteConfig } from '../shared/dual.js';
 import { buildAutomationPrompt } from '../background/prompts/automation.js';
 
 const PAIRS = Object.entries(FRAMEWORKS).flatMap(([fw, f]) => f.languages.map((l) => [fw, l]));
 const ENV = { TypeScript: 'process.env', JavaScript: 'process.env', Python: 'os.environ', Java: 'System.getenv', 'C#': 'Environment.GetEnvironmentVariable' };
-const prompt = (framework, language, reference) => buildAutomationPrompt({ framework, language, cases: [], events: [], context: null, reference, loginStrategy: 'frontdoor', sfConfig }).system;
+const prompt = (framework, language, reference) => buildAutomationPrompt({ framework, language, cases: [], events: [], context: null, reference, loginStrategy: 'session', siteConfig }).system;
 const libraryLines = (system) => system.split('\n').filter((l) => /owner decision 137/.test(l));
 
 test('decision 137: without a reference, every pair limits imports and names its own environment call', () => {

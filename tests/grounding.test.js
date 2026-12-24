@@ -30,9 +30,9 @@ function request(id, framework, language) {
   return buildAutomationRequest(s, recording(id), { id: 'r1', testCases: [CASE], maskMap: [] }, ['TC-001']);
 }
 
-const OPP = request('new-opportunity', 'playwright', 'TypeScript');
-const CPQ = request('cpq-line-editor', 'selenium', 'Java');
-const REL = request('related-list-new', 'selenium', 'Python');
+const OPP = request('new-order', 'playwright', 'TypeScript');
+const CART = request('cart-editor', 'selenium', 'Java');
+const REL = request('card-new', 'selenium', 'Python');
 const loc = (o) => ({ id: 'L1', framePath: [], shadowPath: [], usedIn: ['tests/x'], steps: [], ...o });
 
 // ------------------------------------------------------------------ GRD-01
@@ -76,25 +76,25 @@ test('GRD-01 the automation prompt asks for steps, numbered as in "Recorded step
 
 test('GRD-02 literals of code, CSS and XPath', () => {
   assert.deepEqual(codeLiterals(`page.getByRole('button', { name: "Say \\"hi\\"" })`).map((l) => l.value), ['button', 'Say "hi"']);
-  assert.deepEqual(cssLiterals('lightning-input[data-name="Close Date"] input.slds-input#x1'), ['Close Date', 'slds-input', 'x1']);
-  assert.deepEqual(cssLiterals("[field='SBQQ__Quantity__c'] input"), ['SBQQ__Quantity__c']);
+  assert.deepEqual(cssLiterals('c-input[data-name="Delivery Date"] input.ui-input#x1'), ['Delivery Date', 'ui-input', 'x1']);
+  assert.deepEqual(cssLiterals("[data-field='quantity'] input"), ['quantity']);
   assert.deepEqual(xpathLiterals("//article[.//*[normalize-space(.)='Quotes']]//button[@title=\"New\"]"), ['Quotes', 'New']);
 });
 
 // ------------------------------------------------------------------ GRD-02 verdicts
 
 test('GRD-02 grounded: the recorded role and exact name of the cited step', () => {
-  const v = groundLocator(loc({ strategy: 'role', value: 'textbox', name: 'Opportunity Name', steps: [2] }), OPP.grounding);
+  const v = groundLocator(loc({ strategy: 'role', value: 'textbox', name: 'Order Name', steps: [2] }), OPP.grounding);
   assert.equal(v.verdict, 'grounded');
   assert.equal(v.reason, 'Step 2: same as a recorded locator.');
   assert.deepEqual(v.steps, [2]);
 });
 
 test('GRD-02 ungrounded: a recorded label renamed by one character', () => {
-  const v = groundLocator(loc({ strategy: 'role', value: 'textbox', name: 'Opportunity Names', steps: [2] }), OPP.grounding);
+  const v = groundLocator(loc({ strategy: 'role', value: 'textbox', name: 'Order Names', steps: [2] }), OPP.grounding);
   assert.equal(v.verdict, 'ungrounded');
-  assert.equal(v.reason, 'Not in the recording: "Opportunity Names".');
-  const label = groundLocator(loc({ strategy: 'label', value: 'Close Dates' }), OPP.grounding);
+  assert.equal(v.reason, 'Not in the recording: "Order Names".');
+  const label = groundLocator(loc({ strategy: 'label', value: 'Delivery Dates' }), OPP.grounding);
   assert.equal(label.verdict, 'ungrounded');
 });
 
@@ -103,7 +103,7 @@ test('GRD-02 ungrounded: a recorded label renamed by one character', () => {
 const cite = (o) => { const v = groundLocator(loc(o), OPP.grounding); return [v.verdict, v.citation, v.matchedSteps, v.steps]; };
 
 test('GRD-02 decision 80 citation ok: the cited step holds the evidence', () => {
-  assert.deepEqual(cite({ strategy: 'role', value: 'textbox', name: 'Opportunity Name', steps: [2] }), ['grounded', 'ok', [2], [2]]);
+  assert.deepEqual(cite({ strategy: 'role', value: 'textbox', name: 'Order Name', steps: [2] }), ['grounded', 'ok', [2], [2]]);
   // A locator used at two steps may cite either.
   const amount = groundLocator(loc({ strategy: 'role', value: 'spinbutton', name: 'Amount', steps: [9] }), OPP.grounding);
   assert.deepEqual([amount.verdict, amount.citation, amount.matchedSteps, amount.reason], ['grounded', 'ok', [8, 9], 'Steps 8, 9: same as a recorded locator.']);
@@ -120,14 +120,14 @@ test('GRD-02 decision 80 citation incorrect: the cited step does not hold the ev
 });
 
 test('GRD-02 decision 80 citation nonexistent: a cited step that is not in the prompt; the original citation is kept', () => {
-  const v = groundLocator(loc({ strategy: 'role', value: 'textbox', name: 'Opportunity Name', steps: [2, 16] }), OPP.grounding);
+  const v = groundLocator(loc({ strategy: 'role', value: 'textbox', name: 'Order Name', steps: [2, 16] }), OPP.grounding);
   assert.deepEqual([v.verdict, v.citation, v.matchedSteps, v.steps, v.nonexistentSteps], ['grounded', 'nonexistent', [2], [2, 16], [16]]);
   assert.deepEqual(cite({ strategy: 'role', value: 'button', name: 'Save', steps: [99] }), ['grounded', 'nonexistent', [12], [99]]);
 });
 
 test('GRD-02 decision 80 derived locators: citations checked against the steps of their parts', () => {
-  const row = { strategy: 'xpath', value: "//*[@role='row' or self::tr][.//*[normalize-space(.)='WID-200']]//*[@field='SBQQ__Quantity__c']//input" };
-  const at = (steps) => { const v = groundLocator(loc({ ...row, steps }), CPQ.grounding); return [v.verdict, v.citation, v.matchedSteps]; };
+  const row = { strategy: 'xpath', value: "//*[@role='row' or self::tr][.//*[normalize-space(.)='WID-200']]//*[@field='quantity']//input" };
+  const at = (steps) => { const v = groundLocator(loc({ ...row, steps }), CART.grounding); return [v.verdict, v.citation, v.matchedSteps]; };
   assert.deepEqual(at([2]), ['derived', 'ok', [2]]);
   assert.deepEqual(at([]), ['derived', 'missing', [2]]);
   assert.deepEqual(at([3]), ['derived', 'incorrect', [2]]);
@@ -135,8 +135,8 @@ test('GRD-02 decision 80 derived locators: citations checked against the steps o
 });
 
 test('GRD-02 decision 80 evidence that is not a step (snapshot field, prompt selector) needs no citation', () => {
-  assert.deepEqual(cite({ strategy: 'label', value: 'Close Date' }), ['grounded', 'ok', [], []]);
-  assert.deepEqual(cite({ strategy: 'css', value: '.slds-theme_success', steps: [15] }), ['grounded', 'ok', [], [15]]);
+  assert.deepEqual(cite({ strategy: 'label', value: 'Delivery Date' }), ['grounded', 'ok', [], []]);
+  assert.deepEqual(cite({ strategy: 'css', value: '[role="status"]', steps: [15] }), ['grounded', 'ok', [15], [15]]);
 });
 
 test('GRD-02 decision 80 fabricated locators: ungrounded whatever they cite; a nonexistent step is still reported', () => {
@@ -145,13 +145,13 @@ test('GRD-02 decision 80 fabricated locators: ungrounded whatever they cite; a n
   assert.deepEqual(cite({ strategy: 'css', value: '[data-testid="save-opp"]', steps: [40] }), ['ungrounded', 'nonexistent', [], [40]]);
 });
 
-test('GRD-02 grounded: a page-snapshot field label or API name, and a Salesforce selector the prompt gave', () => {
-  assert.equal(groundLocator(loc({ strategy: 'label', value: 'Close Date' }), OPP.grounding).reason, 'From the page field "Close Date".');
-  assert.equal(groundLocator(loc({ strategy: 'role', value: 'textbox', name: 'Close Date' }), OPP.grounding).verdict, 'grounded');
-  assert.equal(groundLocator(loc({ strategy: 'css', value: '.slds-theme_success' }), OPP.grounding).reason, 'From a Salesforce selector the prompt gave.');
-  assert.equal(groundLocator(loc({ strategy: 'css', value: 'lightning-spinner', steps: [13] }), OPP.grounding).reason, 'Step 13: the recorded observation\'s selector.');
-  // A Salesforce selector the prompt did not give is not evidence.
-  assert.equal(groundLocator(loc({ strategy: 'css', value: '.slds-datepicker' }), OPP.grounding).verdict, 'ungrounded');
+test('GRD-02 grounded: a page-snapshot field label, and a selector the prompt gave', () => {
+  assert.equal(groundLocator(loc({ strategy: 'label', value: 'Delivery Date' }), OPP.grounding).reason, 'From the page field "Delivery Date".');
+  assert.equal(groundLocator(loc({ strategy: 'role', value: 'textbox', name: 'Delivery Date' }), OPP.grounding).verdict, 'grounded');
+  assert.equal(groundLocator(loc({ strategy: 'css', value: '[role="status"]' }), { ...OPP.grounding, steps: OPP.grounding.steps.slice(0, 13) }).reason, 'From a selector the prompt gave.');
+  assert.equal(groundLocator(loc({ strategy: 'css', value: '[role="progressbar"]', steps: [13] }), OPP.grounding).reason, 'Step 13: the recorded observation\'s selector.');
+  // A selector the prompt did not give is not evidence.
+  assert.equal(groundLocator(loc({ strategy: 'css', value: '.ui-datepicker' }), OPP.grounding).verdict, 'ungrounded');
 });
 
 test('GRD-02 grounded: the Selenium form the locator hint wrote for the cited step (decision 78 C)', () => {
@@ -159,25 +159,25 @@ test('GRD-02 grounded: the Selenium form the locator hint wrote for the cited st
   assert.equal(scoped.reason, 'Step 7: same as the locator given for the step.');
   const inner = groundLocator(loc({ strategy: 'xpath', value: ".//button[normalize-space(.)='New']", steps: [7] }), REL.grounding);
   assert.equal(inner.verdict, 'grounded');
-  const cell = groundLocator(loc({ strategy: 'css', value: '[field="SBQQ__Quantity__c"] input', steps: [2], framePath: [{ selector: 'iframe[name="sb-frame"]' }], shadowPath: [{ host: 'html > body > sb-fixture-app' }, { host: 'sf-standard-table' }, { host: 'sf-le-table-row' }] }), CPQ.grounding);
+  const cell = groundLocator(loc({ strategy: 'css', value: '[data-field="quantity"] input', steps: [2], framePath: [{ selector: 'iframe[name="cart-frame"]' }], shadowPath: [{ host: 'html > body > cart-fixture-app' }, { host: 'cart-table' }, { host: 'cart-table-row' }] }), CART.grounding);
   assert.equal(cell.verdict, 'grounded', cell.reason);
 });
 
 test('GRD-02 derived: a row-scoped grid cell built from the recorded row key and field (decision 78 D)', () => {
-  const v = groundLocator(loc({ strategy: 'xpath', value: "//*[@role='row' or self::tr][.//*[normalize-space(.)='WID-200']]//*[@field='SBQQ__Quantity__c']//input", steps: [2] }), CPQ.grounding);
+  const v = groundLocator(loc({ strategy: 'xpath', value: "//*[@role='row' or self::tr][.//*[normalize-space(.)='WID-200']]//*[@field='quantity']//input", steps: [2] }), CART.grounding);
   assert.equal(v.verdict, 'derived');
-  assert.equal(v.reason, 'Built from recorded parts: row key "WID-200" (step 2), field "SBQQ__Quantity__c" (step 2).');
+  assert.equal(v.reason, 'Built from recorded parts: row key "WID-200" (step 2), field "quantity" (step 2).');
   const typed = groundLocator(loc({ strategy: 'text', value: 'Acme - 200 Widgets', steps: [2] }), OPP.grounding);
   assert.equal(typed.verdict, 'derived', 'a value the test typed');
   assert.match(typed.reason, /value "Acme - 200 Widgets" \(step 2\)/);
 });
 
 test('GRD-02 ungrounded: an invented frame or shadow host, even around a recorded locator (decision 78 D)', () => {
-  const frame = groundLocator(loc({ strategy: 'css', value: '[field="SBQQ__Quantity__c"] input', steps: [2], framePath: [{ selector: 'iframe[name="cpq-frame"]' }] }), CPQ.grounding);
+  const frame = groundLocator(loc({ strategy: 'css', value: '[data-field="quantity"] input', steps: [2], framePath: [{ selector: 'iframe[name="other-frame"]' }] }), CART.grounding);
   assert.equal(frame.verdict, 'ungrounded');
-  assert.equal(frame.reason, 'Not from the recording: the frame iframe[name="cpq-frame"] is not in the recording.');
-  const host = groundLocator(loc({ strategy: 'css', value: '#mainButton', steps: [3], framePath: [{ selector: 'iframe[name="sb-frame"]' }], shadowPath: [{ host: 'sb-line-editor' }] }), CPQ.grounding);
-  assert.equal(host.reason, 'Not from the recording: the shadow host sb-line-editor is not in the recording.');
+  assert.equal(frame.reason, 'Not from the recording: the frame iframe[name="other-frame"] is not in the recording.');
+  const host = groundLocator(loc({ strategy: 'css', value: '#mainButton', steps: [3], framePath: [{ selector: 'iframe[name="cart-frame"]' }], shadowPath: [{ host: 'cart-editor' }] }), CART.grounding);
+  assert.equal(host.reason, 'Not from the recording: the shadow host cart-editor is not in the recording.');
 });
 
 test('GRD-02 ungrounded: a structural locator with no recorded part', () => {
@@ -197,20 +197,20 @@ test('GRD-02 masked values: a placeholder is compared with the recorded value it
 
 test('GRD-02 URLs: recorded paths and environment reads pass; invented URLs and paths are flagged', () => {
   const content = [
-    "await page.goto(process.env.SF_FRONTDOOR_URL);",
-    "await page.goto(process.env.SF_INSTANCE_URL + '/lightning/o/Opportunity/new');",
-    'await page.goto(`${base}/lightning/r/Opportunity/${id}/view`);',
-    "await page.goto('http://localhost:4310/lightning/o/Opportunity/new');",
-    "await page.goto('https://acme.my.salesforce.com/lightning/page/home');",
-    "await page.goto(base + '/lightning/o/Account/new');",
+    "await page.goto(process.env.APP_STORAGE_STATE);",
+    "await page.goto(process.env.APP_URL + '/orders/new');",
+    'await page.goto(`${base}/orders/${id}`);',
+    "await page.goto('http://localhost:4310/orders/new');",
+    "await page.goto('https://shop.example.test/custom/home');",
+    "await page.goto(base + '/customers/new');",
     "await page.locator('//div[@id=\"a\"]').click();",
     "// see 'https://example.com/docs' (comments are not code)",
     "const file = '/tmp/quote.pdf';",
   ].join('\n');
   const found = groundUrls([{ path: 'tests/a.spec.ts', content }], OPP.grounding);
-  assert.deepEqual(found.map((u) => [u.id, u.value, u.line]), [['U1', 'https://acme.my.salesforce.com/lightning/page/home', 5], ['U2', '/lightning/o/Account/new', 6]]);
-  const py = groundUrls([{ path: 't.py', content: 'driver.get(f"{BASE}/lightning/o/Opportunity/new")\ndriver.get(f"{BASE}/lightning/o/Case/new")' }], OPP.grounding);
-  assert.deepEqual(py.map((u) => u.value), ['/lightning/o/Case/new']);
+  assert.deepEqual(found.map((u) => [u.id, u.value, u.line]), [['U1', 'https://shop.example.test/custom/home', 5], ['U2', '/customers/new', 6]]);
+  const py = groundUrls([{ path: 't.py', content: 'driver.get(f"{BASE}/orders/new")\ndriver.get(f"{BASE}/cases/new")' }], OPP.grounding);
+  assert.deepEqual(py.map((u) => u.value), ['/cases/new']);
 });
 
 const urlsOf = (content, path = 'tests/a.spec.ts') => groundUrls([{ path, content }], OPP.grounding).map((u) => u.value);
@@ -219,7 +219,7 @@ test('GRD-02 decision 82 URLs: ordinary interpolation and concatenation is not a
   for (const code of [
     // The confirmed false positive (live run 2026-12-15, tab-switch).
     'const formattedDate = `${month}/${day}/${year}`;',
-    'await page.getByLabel("Close Date").fill(`${month}/${day}/${year}`);',
+    'await page.getByLabel("Delivery Date").fill(`${month}/${day}/${year}`);',
     'close_date = f"{month}/{day}/{year}"',
     'var date = $"{month}/{day}/{year}";',
     'String date = month + "/" + day + "/" + year;',
@@ -239,26 +239,26 @@ test('GRD-02 decision 82 URLs: unrecorded navigation URLs are still detected, ho
     ['await page.goto(\n  `${x}/custom/page`\n);', '/custom/page'],
     ['const target = `${x}/custom/page`;\nawait page.goto(target);', '/custom/page'],
     ['const url = `${x}/custom/page`;', '/custom/page'],
-    ['const root = process.env.SF_INSTANCE_URL;\nconst next = `${root}/custom`;', '/custom'],
-    ['await openTab(`${x}/lightning/o/Account/new`);', '/lightning/o/Account/new'],
+    ['const root = process.env.APP_URL;\nconst next = `${root}/custom`;', '/custom'],
+    ['await openTab(`${x}/orders/archive/all`);', '/orders/archive/all'],
     ['await expect(page).toHaveURL(`${baseUrl}/custom`);', '/custom'],
-    ['page.goto(f"{BASE_URL}/lightning/o/Account/new")', '/lightning/o/Account/new'],
-    ['driver.get(baseUrl + "/lightning/o/Account/new");', '/lightning/o/Account/new'],
-    ['driver.get(baseUrl + "/lightning/r/Opportunity/" + id + "/edit");', '/lightning/r/Opportunity/${id}/edit'],
+    ['page.goto(f"{BASE_URL}/customers/new")', '/customers/new'],
+    ['driver.get(baseUrl + "/customers/new");', '/customers/new'],
+    ['driver.get(baseUrl + "/orders/" + id + "/edit");', '/orders/${id}/edit'],
     ['driver.Navigate().GoToUrl(b + "/custom");', '/custom'],
     ['driver.navigate().to(b + "/custom");', '/custom'],
     ['driver.Url = "/custom";', '/custom'],
     ['wd.get("/custom/page")', '/custom/page'],
   ]) assert.deepEqual(urlsOf(code), [value], code);
   // The same expressions with recorded paths pass; a path joined with `+` is judged as a whole.
-  assert.deepEqual(urlsOf('driver.get(baseUrl + "/lightning/r/Opportunity/" + id + "/view");'), []);
-  assert.deepEqual(urlsOf('const target = `${x}/lightning/o/Opportunity/new`;\nawait page.goto(target);'), []);
+  assert.deepEqual(urlsOf('driver.get(baseUrl + "/orders/" + id);'), []);
+  assert.deepEqual(urlsOf('const target = `${x}/orders/new`;\nawait page.goto(target);'), []);
 });
 
 test('GRD-02 decision 82 the TODO of a joined URL is placed above its line', () => {
-  const run = oppRun({ ...OPP_ANSWER, locators: [], files: [{ ...OPP_ANSWER.files[0], content: 'const d = `${m}/${day}/${y}`;\n  await page.goto(base + "/lightning/r/Opportunity/" + id + "/edit");\n' }] });
-  assert.deepEqual(run.gaps, ['URL is not in the recording: /lightning/r/Opportunity/${id}/edit']);
-  assert.deepEqual(run.files[0].content.split('\n').slice(0, 3), ['const d = `${m}/${day}/${y}`;', '  // TODO: URL is not in the recording: /lightning/r/Opportunity/${id}/edit', '  await page.goto(base + "/lightning/r/Opportunity/" + id + "/edit");']);
+  const run = oppRun({ ...OPP_ANSWER, locators: [], files: [{ ...OPP_ANSWER.files[0], content: 'const d = `${m}/${day}/${y}`;\n  await page.goto(base + "/orders/" + id + "/edit");\n' }] });
+  assert.deepEqual(run.gaps, ['URL is not in the recording: /orders/${id}/edit']);
+  assert.deepEqual(run.files[0].content.split('\n').slice(0, 3), ['const d = `${m}/${day}/${y}`;', '  // TODO: URL is not in the recording: /orders/${id}/edit', '  await page.goto(base + "/orders/" + id + "/edit");']);
 });
 
 // ------------------------------------------------------------------ decision 72 in processAutomation
@@ -267,23 +267,23 @@ const OPP_ANSWER = {
   framework: 'playwright',
   language: 'TypeScript',
   files: [{
-    path: 'tests/opportunity.spec.ts',
+    path: 'tests/order.spec.ts',
     role: 'spec',
     content: [
       "import { test, expect } from '@playwright/test';",
       '',
       "test('TC-001 create', async ({ page }) => {",
-      "  await page.goto(process.env.SF_INSTANCE_URL + '/lightning/o/Opportunity/new');",
-      "  await page.getByRole('textbox', { name: 'Opportunity Name', exact: true }).fill('Acme - 200 Widgets');",
+      "  await page.goto(process.env.APP_URL + '/orders/new');",
+      "  await page.getByRole('textbox', { name: 'Order Name', exact: true }).fill('Acme - 200 Widgets');",
       "  await page.locator('[data-testid=\"save-opp\"]').click();",
-      "  await page.goto('https://acme.my.salesforce.com/lightning/page/home');",
+      "  await page.goto('https://shop.example.test/custom/home');",
       '});',
       '',
     ].join('\n'),
   }],
   locators: [
-    { id: 'L1', intent: 'Name', strategy: 'role', value: 'textbox', name: 'Opportunity Name', usedIn: ['tests/opportunity'], steps: [2] },
-    { id: 'L2', intent: 'Save', strategy: 'css', value: '[data-testid="save-opp"]', usedIn: ['tests/opportunity'], steps: [12] },
+    { id: 'L1', intent: 'Name', strategy: 'role', value: 'textbox', name: 'Order Name', usedIn: ['tests/order'], steps: [2] },
+    { id: 'L2', intent: 'Save', strategy: 'css', value: '[data-testid="save-opp"]', usedIn: ['tests/order'], steps: [12] },
   ],
   gaps: [],
   assumptions: [],
@@ -296,12 +296,12 @@ function oppRun(answer = OPP_ANSWER) {
 test('GRD-02 decision 72: an ungrounded locator keeps its code, gets a gap and a TODO above its first use', () => {
   const run = oppRun();
   assert.equal(run.files.length, 1, 'no file is dropped');
-  assert.deepEqual(run.gaps, ['Locator L2 is not in the recording: [data-testid="save-opp"]', 'URL is not in the recording: https://acme.my.salesforce.com/lightning/page/home']);
+  assert.deepEqual(run.gaps, ['Locator L2 is not in the recording: [data-testid="save-opp"]', 'URL is not in the recording: https://shop.example.test/custom/home']);
   const lines = run.files[0].content.split('\n');
   const i = lines.findIndex((l) => l.includes("page.locator('[data-testid=\"save-opp\"]')"));
   assert.equal(lines[i - 1], '  // TODO: Locator L2 is not in the recording: [data-testid="save-opp"]');
-  const u = lines.findIndex((l) => l.includes("goto('https://acme"));
-  assert.equal(lines[u - 1], '  // TODO: URL is not in the recording: https://acme.my.salesforce.com/lightning/page/home');
+  const u = lines.findIndex((l) => l.includes("goto('https://shop"));
+  assert.equal(lines[u - 1], '  // TODO: URL is not in the recording: https://shop.example.test/custom/home');
   assert.ok(!run.warnings.some((w) => /had no TODO/.test(w)), 'the TODOs are where the code uses them, not added at the top');
   assert.deepEqual({ total: run.grounding.total, grounded: run.grounding.grounded, derived: run.grounding.derived, ungrounded: run.grounding.ungrounded, urls: run.grounding.urlsUngrounded }, { total: 2, grounded: 1, derived: 0, ungrounded: 1, urls: 1 });
   assert.deepEqual(run.grounding.gaps, run.gaps);
@@ -310,12 +310,12 @@ test('GRD-02 decision 72: an ungrounded locator keeps its code, gets a gap and a
 test('GRD-02 decision 80: citation issues are one run warning, never a gap or TODO; fabricated locators keep decision 72', () => {
   const answer = {
     ...OPP_ANSWER,
-    files: [{ ...OPP_ANSWER.files[0], content: OPP_ANSWER.files[0].content.replace("  await page.goto('https://acme.my.salesforce.com/lightning/page/home');\n", "  await page.getByRole('button', { name: 'Save', exact: true }).click();\n") }],
+    files: [{ ...OPP_ANSWER.files[0], content: OPP_ANSWER.files[0].content.replace("  await page.goto('https://shop.example.test/custom/home');\n", "  await page.getByRole('button', { name: 'Save', exact: true }).click();\n") }],
     locators: [
-      { id: 'L1', strategy: 'role', value: 'textbox', name: 'Opportunity Name', usedIn: ['tests/opportunity'] },
-      { id: 'L2', strategy: 'css', value: '[data-testid="save-opp"]', usedIn: ['tests/opportunity'], steps: [12] },
-      { id: 'L3', strategy: 'role', value: 'button', name: 'Save', usedIn: ['tests/opportunity'], steps: [99] },
-      { id: 'L4', strategy: 'label', value: 'Close Date', usedIn: ['tests/opportunity'], steps: [] },
+      { id: 'L1', strategy: 'role', value: 'textbox', name: 'Order Name', usedIn: ['tests/order'] },
+      { id: 'L2', strategy: 'css', value: '[data-testid="save-opp"]', usedIn: ['tests/order'], steps: [12] },
+      { id: 'L3', strategy: 'role', value: 'button', name: 'Save', usedIn: ['tests/order'], steps: [99] },
+      { id: 'L4', strategy: 'label', value: 'Delivery Date', usedIn: ['tests/order'], steps: [] },
     ],
   };
   const run = oppRun(answer);
@@ -329,7 +329,7 @@ test('GRD-02 decision 80: citation issues are one run warning, never a gap or TO
 
 test('GRD-02 decision 80: an answer that cites no steps at all (before GRD-01) gets one short warning and no gaps', () => {
   const answer = { ...OPP_ANSWER, locators: OPP_ANSWER.locators.filter((l) => l.id === 'L1').map(({ steps, ...l }) => l) };
-  answer.files = [{ ...answer.files[0], content: answer.files[0].content.split('\n').filter((l) => !/save-opp|acme\.my/.test(l)).join('\n') }];
+  answer.files = [{ ...answer.files[0], content: answer.files[0].content.split('\n').filter((l) => !/save-opp|custom\/home/.test(l)).join('\n') }];
   const run = oppRun(answer);
   assert.deepEqual(run.gaps, []);
   assert.deepEqual(run.warnings, ['The answer cites no recorded steps for its locators (GRD-01). Grounding was checked against the whole recording; the locators themselves are not affected.']);
@@ -338,7 +338,7 @@ test('GRD-02 decision 80: an answer that cites no steps at all (before GRD-01) g
 });
 
 test('GRD-02 decision 72: a TODO that cannot be placed goes to the top of the spec, like any gap', () => {
-  const answer = { ...OPP_ANSWER, locators: [{ id: 'L9', strategy: 'label', value: 'Nowhere Field', usedIn: ['tests/opportunity'] }] };
+  const answer = { ...OPP_ANSWER, locators: [{ id: 'L9', strategy: 'label', value: 'Nowhere Field', usedIn: ['tests/order'] }] };
   const run = oppRun(answer);
   assert.ok(run.gaps.includes('Locator L9 is not in the recording: Nowhere Field'));
   assert.match(run.files[0].content, /^\/\/ TODO: gaps reported for this script[^\n]*\n\/\/ TODO: Locator L9 is not in the recording: Nowhere Field/);
@@ -354,14 +354,14 @@ test('GRD-02 decision 72: Python comments and indentation', () => {
 test('GRD-02 the E2E mock answer: its invented test id locator is flagged; its Save locator is grounded', () => {
   const run = automationFromText(mockAutomation('ok', OPP.user), { framework: 'playwright', language: 'TypeScript', caseIds: ['TC-001'], grounding: OPP.grounding });
   const by = Object.fromEntries(run.grounding.items.filter((i) => i.kind === 'locator').map((i) => [i.id, i.verdict]));
-  // L3 (Contact Email) is a field of the E2E fixture, not of this benchmark recording.
-  assert.deepEqual(by, { L1: 'grounded', L2: 'ungrounded', L3: 'ungrounded' });
+  // L3 (Contact Email) was not used in this recording, but its form lists the field.
+  assert.deepEqual(by, { L1: 'grounded', L2: 'ungrounded', L3: 'grounded' });
   assert.ok(run.gaps.includes('Locator L2 is not in the recording: [data-testid="save-opp"]'));
 });
 
 test('GRD-02 / AUTO-09 a follow-up run adds its grounding to the run it continues', () => {
-  const a = { ...oppRun(), id: 'a', createdAt: 1, files: [{ ...oppRun().files[0], name: 'opportunity.spec.ts' }] };
-  const b = { ...oppRun(), id: 'b', createdAt: 2, files: [{ ...oppRun().files[0], name: 'opportunity.spec.ts' }] };
+  const a = { ...oppRun(), id: 'a', createdAt: 1, files: [{ ...oppRun().files[0], name: 'order.spec.ts' }] };
+  const b = { ...oppRun(), id: 'b', createdAt: 2, files: [{ ...oppRun().files[0], name: 'order.spec.ts' }] };
   const m = mergeRuns(a, b);
   assert.equal(m.grounding.total, 4);
   assert.equal(m.grounding.ungrounded, 2);
@@ -371,11 +371,11 @@ test('GRD-02 / AUTO-09 a follow-up run adds its grounding to the run it continue
 
 test('GRD-02 / AUTO-08 an accepted fix removes the decision 72 TODO and gap and marks the locator fixed', () => {
   const run = oppRun();
-  const fixed = applyLocatorFix(run, { locatorId: 'L2', locator: { strategy: 'testid', value: 'save-opportunity', usedIn: ['tests/opportunity'] }, oldCode: "page.locator('[data-testid=\"save-opp\"]')", newCode: "page.getByTestId('save-opportunity')" });
+  const fixed = applyLocatorFix(run, { locatorId: 'L2', locator: { strategy: 'testid', value: 'save-order', usedIn: ['tests/order'] }, oldCode: "page.locator('[data-testid=\"save-opp\"]')", newCode: "page.getByTestId('save-order')" });
   assert.ok(fixed.ok, fixed.error);
   assert.doesNotMatch(fixed.run.files[0].content, /Locator L2 is not in the recording/);
   assert.match(fixed.run.files[0].content, /URL is not in the recording/, 'other flags stay');
-  assert.deepEqual(fixed.run.gaps, ['URL is not in the recording: https://acme.my.salesforce.com/lightning/page/home']);
+  assert.deepEqual(fixed.run.gaps, ['URL is not in the recording: https://shop.example.test/custom/home']);
   const l2 = fixed.run.grounding.items.find((i) => i.id === 'L2');
   assert.equal(l2.verdict, 'ungrounded');
   assert.ok(l2.fixedAt);
@@ -391,5 +391,5 @@ test('GRD-02 / AUTO-08 Fix with AI is sent the code that uses the locator, not t
 test('GRD-02 the Markdown export lists what is not from the recording', () => {
   const run = { ...oppRun(), frameworkLabel: 'Playwright', caseIds: ['TC-001'] };
   const md = filesToMarkdown(run, run.files);
-  assert.match(md, /## Not from the recording\n\n- L2 `\[data-testid="save-opp"\]`: Not in the recording: "save-opp"\.\n- URL `https:\/\/acme\.my\.salesforce\.com\/lightning\/page\/home`: Not a recorded URL/);
+  assert.match(md, /## Not from the recording\n\n- L2 `\[data-testid="save-opp"\]`: Not in the recording: "save-opp"\.\n- URL `https:\/\/shop\.example\.test\/custom\/home`: Not a recorded URL/);
 });

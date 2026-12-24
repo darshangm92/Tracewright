@@ -1,7 +1,5 @@
-// REC-13 interactions (hover, drag, upload, date pickers) and REC-14 grid edits, SF-06 CPQ named steps and line
-// editor snapshot, SF-07 Revenue Cloud line editor. DOM reading is kept thin; the decisions are pure functions that
-// take plain data, so they are unit-tested in Node. Every selector comes from `sfConfig` (owner decision 20: starting
-// values, NOT YET CONFIRMED).
+// REC-13 interactions (hover, drag, upload, date pickers) and REC-14 grid edits. DOM reading is kept thin; the decisions
+// are pure functions that take plain data, so they are unit-tested in Node. Every selector comes from `siteConfig`.
 //
 // Dual script: no import/export. Runs as a classic content script and as an ES module (shared/dual.js).
 (function (root) {
@@ -43,13 +41,10 @@
     return null;
   }
 
-  // ------------------------------------------------------------------ open shadow roots (SF-06, REC-14)
-  // CONFIRMED 2026-12-12 on a Developer Edition org with CPQ (Sales Console): the CPQ Quote Line Editor uses native
-  // shadow DOM (about 312 open shadow roots). The toolbar actions, the table, its header, every row and every
-  // line-actions menu sit in their own shadow root, so a plain querySelectorAll finds none of them, `matches` cannot see
-  // an ancestor in another tree, and Node.contains is false across a boundary. These helpers walk open shadow roots.
-  // Lightning pages use LWC synthetic shadow, which the isolated-world content script sees as plain DOM: there they
-  // give the same results as querySelectorAll, matches and contains.
+  // ------------------------------------------------------------------ open shadow roots (REC-14)
+  // A grid built from web components can keep its header, every row and every cell in a shadow root of its own. A plain
+  // querySelectorAll finds none of them, `matches` cannot see an ancestor in another tree, and Node.contains is false
+  // across a boundary. These helpers walk open shadow roots; in a page without any they give the plain results.
 
   /** The parent across a shadow boundary: parentElement, else the shadow host (open or closed). */
   function composedParent(node) {
@@ -68,7 +63,7 @@
   /**
    * Split a selector list at top-level commas, and each selector at its top-level descendant combinators: whitespace
    * outside quotes, brackets and parentheses that is not next to `>`, `+` or `~`.
-   * 'sf-line-actions button[name="Clone Line"]' gives [['sf-line-actions', 'button[name="Clone Line"]']].
+   * 'row-actions button[name="Copy row"]' gives [['row-actions', 'button[name="Copy row"]']].
    * @returns {string[][]}
    */
   function selectorParts(sel) {
@@ -107,8 +102,8 @@
   }
 
   /**
-   * Does `el` match `sel`, letting a descendant combinator cross shadow boundaries? 'sf-line-actions button[name=x]'
-   * matches a button inside the shadow root of an sf-line-actions element. Within one tree this is `el.matches(sel)`.
+   * Does `el` match `sel`, letting a descendant combinator cross shadow boundaries? 'row-actions button[name=x]'
+   * matches a button inside the shadow root of a row-actions element. Within one tree this is `el.matches(sel)`.
    */
   function matchesComposed(el, sel) {
     if (!el || el.nodeType !== 1) return false;
@@ -124,12 +119,6 @@
       }
       if (ok) return true;
     }
-    return false;
-  }
-
-  /** SF-06 Is `el`, or an element around it (crossing shadow boundaries), matched by `sel`? For named actions. */
-  function insideMatch(el, sel) {
-    for (let n = el; n; n = composedParent(n)) if (matchesComposed(n, sel)) return true;
     return false;
   }
 
@@ -178,17 +167,6 @@
     return [...found].sort(composedOrder);
   }
 
-  /** Matches of a selector in a list of roots (each searched alone), where descendant combinators may cross roots. */
-  function rootsAll(roots, sel) {
-    const out = [];
-    for (const r of roots || []) {
-      for (const segs of selectorParts(sel)) {
-        for (const n of safeAll(r, segs[segs.length - 1])) if (!out.includes(n) && (segs.length === 1 || matchesComposed(n, sel))) out.push(n);
-      }
-    }
-    return out;
-  }
-
   function textOf(el) {
     if (!el) return '';
     return clean(el.innerText != null ? el.innerText : el.textContent);
@@ -229,30 +207,6 @@
     return { rowKey: '', rowKeyFrom: '', rowKeyColumn: '', rowLabel: '' };
   }
 
-  /**
-   * SF-06 The CPQ named action a clicked control stands for, by exact name (case-insensitive) or configured selector.
-   * An action limited to some screens only matches there.
-   * @param {string} name accessible name of the clicked control
-   * @param {(sel:string)=>boolean} matches selector test on the control
-   * @param {string} screen current screen ('' for the line editor)
-   * @param {{actions:{name:string, labels:string[], selectors:string[], screens?:string[]}[]}} cpqCfg
-   */
-  function matchCpqAction(name, matches, screen, cpqCfg) {
-    const n = lower(name);
-    for (const a of (cpqCfg && cpqCfg.actions) || []) {
-      if (a.screens && a.screens.length && !a.screens.includes(screen)) continue;
-      if ((a.selectors || []).some((s) => { try { return matches(s); } catch { return false; } })) return a.name;
-      if (n && (a.labels || []).some((l) => lower(l) === n)) return a.name;
-    }
-    return '';
-  }
-
-  /** SF-06 Columns of a line editor snapshot that hold a quantity or a price (by header or field, case-insensitive). */
-  function classifyColumns(columns, cpqCfg) {
-    const has = (list, c) => (list || []).some((x) => lower(x) === lower(c.header) || (c.field && lower(x) === lower(c.field)));
-    return columns.map((c) => ({ ...c, quantity: has(cpqCfg.quantityColumns, c), price: has(cpqCfg.priceColumns, c) }));
-  }
-
   /** REC-13 Is a value a hover popup role? */
   function isPopupRole(role) {
     return POPUP_ROLES.includes(lower(role));
@@ -278,7 +232,7 @@
 
   // ------------------------------------------------------------------ DOM reading
 
-  /** REC-13 / A15 The date picker container around an element, or null. */
+  /** REC-13 The date picker container around an element, or null. */
   function datePickerOf(el, cfg) {
     const dp = (cfg && cfg.datePicker) || {};
     return closestAny(el, dp.containers || []);
@@ -324,7 +278,7 @@
 
   /** The header for a cell: same `field`, same `aria-colindex`, else the same position. `heads`: headerCells(grid). */
   function headerFor(cell, row, heads, g) {
-    const attr = g.columnFieldAttr || 'field';
+    const attr = g.columnFieldAttr || 'data-field';
     const field = cell.getAttribute(attr) || '';
     if (field) {
       const h = heads.find((x) => x.getAttribute(attr) === field);
@@ -362,7 +316,7 @@
     const heads = headerCells(grid, g);
     const isHeaderRow = heads.some((h) => composedContains(row, h));
     const cells = cellsOfRow(row, g);
-    const attr = g.columnFieldAttr || 'field';
+    const attr = g.columnFieldAttr || 'data-field';
     const fieldCell = closestAny(el, [`[${attr}]`]);
     const cell = cells.find((c) => composedContains(c, el)) || (fieldCell && composedContains(row, fieldCell) ? fieldCell : null);
     const col = cell ? headerFor(cell, row, heads, g) : { header: '', field: '' };
@@ -390,7 +344,7 @@
     return '';
   }
 
-  /** REC-14 Is this control a grid inline-edit trigger (the pencil button of a datatable cell)? */
+  /** REC-14 Is this control a grid inline-edit trigger (an Edit button in a cell)? */
   function isEditTrigger(el, cfg) {
     return matchesAny(el, ((cfg && cfg.grid) || {}).editTriggers || []);
   }
@@ -408,98 +362,11 @@
     const out = [];
     for (const r of roots) {
       for (const n of safeAll(r, POPUP_ROLES.map((x) => `[role="${x}"]`).join(','))) {
-        if (n.id === 'auraError' || (ownHost && ownHost(n)) || !isVisible(n)) continue;
+        if ((ownHost && ownHost(n)) || !isVisible(n)) continue;
         out.push(n);
       }
     }
     return out;
-  }
-
-  /** SF-06 Is this frame the CPQ Quote Line Editor (URL or Visualforce host marker)? */
-  function isCpqFrame(loc, cfg) {
-    const pages = (cfg && cfg.cpqLineEditorPages) || [];
-    const m = /^\/apex\/([^/?#]+)/i.exec(loc.pathname || '');
-    if (m && pages.some((p) => lower(p) === lower(m[1]))) return true;
-    const marker = cfg && cfg.cpqHostMarker;
-    return !!(marker && lower(loc.host).includes(lower(marker)));
-  }
-
-  /** SF-06 The CPQ screen currently shown: the first screen whose marker is visible, else '' (the line editor). */
-  function cpqScreen(roots, cfg, isVisible) {
-    // Visible markers only: the line editor itself keeps a hidden "Search Products" input (2026-12-12).
-    const screens = (cfg && cfg.cpq && cfg.cpq.screens) || {};
-    for (const [name, markers] of Object.entries(screens)) {
-      for (const sel of markers) if (rootsAll(roots, sel).some((n) => isVisible(n))) return name;
-    }
-    return '';
-  }
-
-  /**
-   * SF-06 / SF-07 Line editor snapshot: visible columns and, per line, the row key and label, quantity and price
-   * fields. Lines are capped (`cpq.maxLines`).
-   * @returns {null|{name:string, columns:{header:string, field:string, quantity:boolean, price:boolean}[],
-   *   lines:{rowKey:string, rowLabel:string, quantity:string, prices:Record<string,string>}[], truncated:boolean}}
-   */
-  function lineSnapshot(grid, cfg, isVisible, opts) {
-    // Decision 131: `opts.masked(cell)` says which values are masked; under "Mask all typed values" the quantity is a typed
-    // value even when the cell shows it as text.
-    const masked = (opts && opts.masked) || (() => false);
-    const typedAll = !!(opts && opts.maskAllTyped);
-    const g = (cfg && cfg.grid) || {};
-    const cpq = (cfg && cfg.cpq) || {};
-    const allHeads = headerCells(grid, g);
-    const heads = allHeads.filter((h) => isVisible(h));
-    const attr = g.columnFieldAttr || 'field';
-    const columns = classifyColumns(heads.map((h) => ({ header: headerText(h), field: h.getAttribute(attr) || '' })).filter((c) => c.header || c.field), cpq);
-    const rows = deepAll(grid, g.rows);
-    const dataRows = rows.filter((r) => isVisible(r) && !heads.some((h) => composedContains(r, h)));
-    const max = cpq.maxLines || 50;
-    const lines = [];
-    for (const row of dataRows.slice(0, max)) {
-      const cells = cellsOfRow(row, g);
-      const plain = cells.map((c) => {
-        const hf = headerFor(c, row, allHeads, g);
-        const ctl = deepAll(c, ['input,select,textarea'])[0];
-        return { header: hf.header, field: hf.field, text: ctl ? controlValue(ctl) : textOf(c), editable: !!ctl || editableCell(c) };
-      });
-      const key = chooseRowKey(plain, row.getAttribute('aria-rowindex'), g, masked);
-      const line = { rowKey: key.rowKey, rowLabel: key.rowLabel, quantity: '', prices: {} };
-      for (const p of plain) {
-        const col = columns.find((c) => (p.field && c.field === p.field) || (p.header && c.header === p.header));
-        if (!col) continue;
-        const v = masked(p) || (typedAll && col.quantity) ? '<MASKED>' : p.text;
-        if (col.quantity) line.quantity = v;
-        else if (col.price) line.prices[col.header || col.field] = v;
-      }
-      lines.push(line);
-    }
-    return { name: gridName(grid), columns, lines, truncated: dataRows.length > max };
-  }
-
-  /** SF-07 A Revenue Cloud line editor grid on the page: visible, and not inside a related-list container. */
-  function revenueCloudGrid(roots, cfg, isVisible) {
-    const rc = (cfg && cfg.revenueCloud) || {};
-    for (const r of roots) {
-      for (const sel of rc.lineEditor || []) {
-        for (const g of safeAll(r, sel)) {
-          if (!isVisible(g) || closestAny(g, rc.notInside || []) || datePickerOf(g, cfg)) continue;
-          return g;
-        }
-      }
-    }
-    return null;
-  }
-
-  /**
-   * SF-06 The line editor grid in a CPQ frame: the first visible grid with `field` cells (the SBQQ API names), else
-   * the first visible grid.
-   */
-  function lineEditorGrid(roots, cfg, isVisible) {
-    const g = (cfg && cfg.grid) || {};
-    const attr = g.columnFieldAttr || 'field';
-    const grids = [];
-    for (const r of roots) for (const sel of g.roots || []) for (const n of safeAll(r, sel)) if (!grids.includes(n) && isVisible(n) && !datePickerOf(n, cfg)) grids.push(n);
-    return grids.find((n) => deepAll(n, [`[${attr}]`]).length) || grids[0] || null;
   }
 
   /**
@@ -512,7 +379,7 @@
    */
   function sensitiveCells(roots, cfg, sensitive, max, within) {
     const g = (cfg && cfg.grid) || {};
-    const attr = g.columnFieldAttr || 'field';
+    const attr = g.columnFieldAttr || 'data-field';
     const grids = [];
     const push = (n) => { if (n && !grids.includes(n) && !datePickerOf(n, cfg)) grids.push(n); };
     if (within) push(gridOf(within, cfg));
@@ -540,11 +407,11 @@
   TW.interactions = {
     HOVER_REST_MS, HOVER_POPUP_MS, POPUP_ROLES, DRAG_MIN_PX,
     // pure
-    chooseRowKey, matchCpqAction, classifyColumns, isPopupRole, distance, controlValue, clean, selectorParts,
+    chooseRowKey, isPopupRole, distance, controlValue, clean, selectorParts,
     // DOM (open shadow roots)
-    composedParent, composedContains, matchesComposed, insideMatch, deepAll, composedOrder,
+    composedParent, composedContains, matchesComposed, deepAll, composedOrder,
     // DOM
     closestAny, datePickerOf, sameDateField, gridOf, gridCellInfo, isEditTrigger, hoverCandidate, visiblePopups,
-    isCpqFrame, cpqScreen, lineSnapshot, revenueCloudGrid, lineEditorGrid, sensitiveCells,
+    sensitiveCells,
   };
 })(globalThis);

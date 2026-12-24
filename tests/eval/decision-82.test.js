@@ -13,7 +13,7 @@ import { startMockGroq } from '../../e2e/mock-groq.mjs';
 
 const KEY = 'gsk_mock_key_for_tests_0001';
 const MODEL = 'openai/gpt-oss-120b';
-const FILE = { path: 'src/test/java/OpportunityTests.java', role: 'spec', content: 'class OpportunityTests { @Test void tc001() {} }\n' };
+const FILE = { path: 'src/test/java/OrderTests.java', role: 'spec', content: 'class OrderTests { @Test void tc001() {} }\n' };
 const noSleep = { sleep: async () => {} };
 
 /** Run `main` in a temporary folder with the key set (or not) and stderr captured. */

@@ -20,7 +20,7 @@ function stamp(d) {
 /**
  * EXP-11 Build an export filename.
  * @param {string} artifact e.g. "testcases"
- * @param {string} objectOrPage e.g. "SBQQ__Quote__c" or "record-view"
+ * @param {string} objectOrPage e.g. "orders-new"
  * @param {string} ext without dot
  * @param {Date} [date]
  */

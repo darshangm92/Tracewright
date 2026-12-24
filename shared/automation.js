@@ -14,6 +14,7 @@ import { findPlaceholderUses, locatorClassLines } from './locator-classes.js';
 import { groundLocators, recoverLocator, applyGrounding, groundingSummary, mergeGrounding, clearGroundingFlag, filesUsing, filesNamed, notFromRecording, citationWarning } from './grounding.js';
 import { nativeFilename, slugPart, exportFilename } from './exporters/filenames.js';
 import { masking } from './dual.js';
+import { pageName } from './pom.js';
 import { safeZipPath } from './zip.js';
 
 // ------------------------------------------------------------------ login steps (AUTO-05)
@@ -26,53 +27,107 @@ function regexList(list) {
   return out;
 }
 
-/** The id from a `#id` selector in the login form config. */
-function idOf(sel) {
-  const m = /^#([\w-]+)$/.exec(String(sel || '').trim());
-  return m ? m[1] : '';
+/** AUTO-05 The path of a page with its hash route, for the login page patterns. */
+function pathWithRoute(url) {
+  try { const u = new URL(String(url || '')); return u.pathname + (/^#!?\//.test(u.hash) ? u.hash : ''); } catch { return ''; }
+}
+
+/** AUTO-05 Is this recorded event on a login page by its address (`login.urlPatterns`)? */
+export function isLoginEvent(event, loginCfg) {
+  const path = event && loginCfg ? pathWithRoute(event.url) : '';
+  return !!path && regexList(loginCfg.urlPatterns).some((re) => re.test(path));
+}
+
+const pageOf = (url) => { try { const u = new URL(url); return u.origin + u.pathname + (/^#!?\//.test(u.hash) ? u.hash : ''); } catch { return ''; } };
+const isPassword = (e) => !!(e && e.target && e.target.inputType === 'password' && e.type === 'change');
+const controlOf = (t) => (t ? [t.name, t.id, t.label, t.accessibleName, t.placeholder].find(Boolean) || '' : '');
+const TEXT_TYPES = new Set(['', 'text', 'email', 'tel']);
+const isTyped = (e) => e.type === 'change' && !!e.target && TEXT_TYPES.has(e.target.inputType || '') && ['input', undefined].includes(e.target.tag);
+/** Steps that can stand between typing the name, typing the password and signing in. */
+const isFormMove = (e) => isTyped(e) || isPassword(e) || e.type === 'check' || (e.type === 'keydown' && e.key === 'Tab') || (e.type === 'observe');
+/** Clicks that choose a value in a form: a drop-down and its options, a day of a date picker, a field, a label. */
+const CHOICE_ROLES = new Set(['option', 'combobox', 'listbox', 'gridcell', 'radio', 'checkbox', 'switch', 'textbox', 'searchbox', 'spinbutton']);
+const isChoiceClick = (e) => e.type === 'click' && !!e.target && (CHOICE_ROLES.has(e.target.role) || ['label', 'select', 'textarea'].includes(e.target.tag));
+const EDITS = new Set(['change', 'select', 'pickDate', 'upload']);
+
+/**
+ * AUTO-05 How many fields other than the password were filled in around the password at `i`, in one go on one page? Clicks
+ * that choose a value do not end the form: a drop-down between two fields must not hide the fields before it. Checkboxes
+ * ("Remember me") do not count.
+ */
+function fieldsAround(events, i) {
+  const page = pageOf(events[i].url);
+  const inForm = (e) => e && e.type !== 'navigate' && pageOf(e.url) === page && (isFormMove(e) || EDITS.has(e.type) || e.type === 'assert' || isChoiceClick(e));
+  let from = i;
+  while (inForm(events[from - 1])) from--;
+  let to = i;
+  while (inForm(events[to + 1])) to++;
+  const fields = new Set();
+  let list = '';
+  for (const e of events.slice(from, to + 1)) {
+    const role = e.target && e.target.role;
+    if (role === 'combobox') list = controlOf(e.target);
+    if (EDITS.has(e.type) && !isPassword(e)) fields.add(controlOf(e.target));
+    else if (e.type === 'click' && role === 'option') fields.add(list || 'list');
+  }
+  return fields.size;
 }
 
 /**
- * AUTO-05 Is this recorded event part of a login? True on a login URL (`login.urlPatterns`), or on a login-form path
- * (`login.formPaths`) when the target is one of the standard login form controls (`login.form`).
- * @param {any} event
- * @param {{urlPatterns?:string[], formPaths?:string[], form?:Record<string,string>}} loginCfg sfConfig.login
+ * AUTO-05 The steps of each login form, wherever it is shown: one password field typed into on a page (a sign-up or a
+ * change of password has two), the text field typed before it, and the click, key or submit after it that signs in.
+ * @returns {{index:Set<number>, form:{username:any, password:any, submit:any}|null}}
  */
-export function isLoginEvent(event, loginCfg) {
-  if (!event || !loginCfg) return false;
-  const url = String(event.url || '');
-  if (regexList(loginCfg.urlPatterns).some((re) => re.test(url))) return true;
-  let path = '';
-  try { path = new URL(url).pathname; } catch { return false; }
-  if (!regexList(loginCfg.formPaths).some((re) => re.test(path))) return false;
-  const ids = new Set(Object.values(loginCfg.form || {}).map(idOf).filter(Boolean));
-  const t = event.target;
-  return !!t && (ids.has(t.id) || ids.has(t.name));
-}
-
-const pageOf = (url) => { try { const u = new URL(url); return u.origin + u.pathname; } catch { return ''; } };
-
-/** AUTO-05 The pages where login steps were recorded (a My Domain root before sign-in). */
-function loginPagesOf(events, loginCfg) {
-  return new Set(events.filter((e) => e.type !== 'navigate' && isLoginEvent(e, loginCfg)).map((e) => pageOf(e.url)).filter(Boolean));
+function loginForms(events) {
+  const index = new Set();
+  let form = null;
+  const passwords = new Map();
+  for (const e of events) {
+    if (!isPassword(e)) continue;
+    const p = pageOf(e.url);
+    passwords.set(p, (passwords.get(p) || new Set()).add(controlOf(e.target)));
+  }
+  events.forEach((e, i) => {
+    if (!isPassword(e) || index.has(i) || passwords.get(pageOf(e.url)).size !== 1) return;
+    const page = pageOf(e.url);
+    let from = i;
+    while (from > 0 && events[from - 1].type !== 'navigate' && pageOf(events[from - 1].url) === page && isFormMove(events[from - 1])) from--;
+    if (fieldsAround(events, i) > 2) return; // a longer form (an order, a profile, a registration)
+    const typed = events.slice(from, i).filter(isTyped);
+    let to = i;
+    let submit = null;
+    for (let j = i + 1; j < events.length && events[j].type !== 'navigate'; j++) {
+      const x = events[j];
+      if (['click', 'submit'].includes(x.type) || (x.type === 'keydown' && x.key === 'Enter')) {
+        submit = submit || (x.type === 'click' ? x : null);
+        to = j;
+        if (!(events[j + 1] && events[j + 1].type === 'submit')) break;
+        continue;
+      }
+      if (!isFormMove(x)) break;
+      to = j;
+    }
+    for (let j = from; j <= to; j++) index.add(j);
+    form = { username: typed.pop() || null, password: e, submit };
+  });
+  return { index, form };
 }
 
 /**
  * Owner decision 159 / decision 17 / AUTO-05 The recording without the page snapshots of login pages, for every request
- * to a model: such a snapshot can hold the username. A login page is a login URL, a page with recorded login steps, or a
- * login form path whose snapshot has a masked field (a form nobody used while recording). The stored recording is not
+ * to a model: such a snapshot can hold the username. A login page is a login address, or a page whose snapshot shows one
+ * password field and is a login form (steps were recorded in it, or it has at most 4 fields). The stored recording is not
  * changed; without such a snapshot it is returned as it is.
  */
 export function withoutLoginSnapshots(recording, loginCfg) {
   const snaps = (recording && recording.snapshots) || [];
   if (!snaps.length || !loginCfg) return recording;
-  const pages = loginPagesOf(recording.events || [], loginCfg);
-  const forms = regexList(loginCfg.formPaths);
+  const events = recording.events || [];
+  const pages = new Set([...loginForms(events).index].map((i) => pageOf(events[i].url)));
   const isLogin = (s) => {
-    if (isLoginEvent({ url: s.url }, loginCfg) || pages.has(pageOf(s.url))) return true;
-    let path = '';
-    try { path = new URL(s.url).pathname; } catch { return false; }
-    return forms.some((re) => re.test(path)) && (s.fields || []).some((f) => f.value === masking.MASKED);
+    if (isLoginEvent({ url: s.url }, loginCfg)) return true;
+    const fields = s.fields || [];
+    return fields.filter((f) => f.password).length === 1 && (pages.has(pageOf(s.url)) || fields.length <= 4);
   };
   const kept = snaps.filter((s) => !isLogin(s));
   return kept.length === snaps.length ? recording : { ...recording, snapshots: kept };
@@ -80,19 +135,34 @@ export function withoutLoginSnapshots(recording, loginCfg) {
 
 /**
  * AUTO-05 Split recorded events into the ones to automate and the login steps the login strategy replaces.
- * Values typed during login (a username) are returned so the code checks can flag them if they leak into code.
+ * Values typed during login (a username) are returned so the code checks can flag them if they leak into code; `form`
+ * holds the recorded steps of the login form (their locators, for the login helper).
  */
 export function splitLoginSteps(events, loginCfg) {
   const all = events || [];
-  // A navigation to a page where login steps happened is part of the login.
-  const loginPages = loginPagesOf(all, loginCfg);
+  const forms = loginForms(all);
+  const isLogin = all.map((e, i) => forms.index.has(i) || isLoginEvent(e, loginCfg));
+  // A navigation to a page where only login steps happened is part of the login.
+  const loginPages = new Set(all.filter((e, i) => isLogin[i]).map((e) => pageOf(e.url)));
+  const usedPages = new Set(all.filter((e, i) => !isLogin[i] && !['navigate', 'observe', 'consoleError', 'netError'].includes(e.type)).map((e) => pageOf(e.url)));
   const kept = [];
   const removed = [];
-  for (const e of all) (isLoginEvent(e, loginCfg) || (e.type === 'navigate' && loginPages.has(pageOf(e.url))) ? removed : kept).push(e);
+  all.forEach((e, i) => {
+    const page = pageOf(e.url);
+    (isLogin[i] || (e.type === 'navigate' && loginPages.has(page) && !usedPages.has(page)) ? removed : kept).push(e);
+  });
   const typed = removed
     .filter((e) => (e.type === 'change' || e.type === 'select') && !e.masked && e.value && String(e.value).length >= 3)
     .map((e) => String(e.value));
-  return { kept, removed, typedValues: [...new Set(typed)] };
+  const removedForm = forms.form || loginFormByAddress(removed);
+  return { kept, removed, typedValues: [...new Set(typed)], form: removedForm };
+}
+
+/** The login form of a login page whose password field was typed into together with a longer form. */
+function loginFormByAddress(removed) {
+  const at = removed.findIndex(isPassword);
+  if (at < 0) return null;
+  return { username: removed.slice(0, at).filter(isTyped).pop() || null, password: removed[at], submit: removed.slice(at).find((e) => e.type === 'click') || null };
 }
 
 // ------------------------------------------------------------------ code checks (decision 13)
@@ -121,8 +191,8 @@ export const CODE_CHECKS = [
   },
   {
     id: 'session',
-    re: /\/secur\/frontdoor\.jsp\?|[?&]sid=[\w!.]/,
-    text: 'contains a session URL. AUTO-05: read SF_FRONTDOOR_URL from the environment.',
+    re: /\beyJ[\w-]{8,}\.[\w-]{8,}\.|\bBearer\s+[\w.~+/-]{12,}|[?&](?:sid|session(?:_?id)?|token|access_token)=[\w!.%-]{6,}/i,
+    text: 'contains a session token. AUTO-05: start from the saved session (APP_STORAGE_STATE) or sign in with APP_USERNAME and APP_PASSWORD.',
   },
   {
     id: 'filepath',
@@ -149,7 +219,7 @@ export function codeIssueLines(run, opts = {}) {
 
 /**
  * Owner decision 13 / AUTO-06 / AUTO-05 Check generated code. Returns one issue per offending line, with the code
- * (decision 157) unless the line holds a login value or a session URL.
+ * (decision 157) unless the line holds a login value or a session token.
  * @param {{name:string, content:string}[]} files
  * @param {{unstablePatterns?:string[], loginValues?:string[]}} opts
  * @returns {{file:string, line:number, check:string, text:string, code?:string}[]}
@@ -639,7 +709,7 @@ export function scriptArchive(run, files, opts = {}) {
   const copies = files.filter((f) => f.recovery && f.recovery.text != null).map((f) => ({ path: `recovered/${entries[files.indexOf(f)].path}.txt`, data: f.recovery.text }));
   const readmeName = taken.has('readme.txt') ? 'TRACEWRIGHT-README.txt' : 'README.txt';
   const original = opts.valueMode === 'original' && run.maskMap && run.maskMap.length;
-  const out = [`Tracewright for Salesforce: ${run.frameworkLabel || run.framework} ${run.language} scripts`, ''];
+  const out = [`Tracewright: ${run.frameworkLabel || run.framework} ${run.language} scripts`, ''];
   if (run.caseIds && run.caseIds.length) out.push(`Cases: ${run.caseIds.join(', ')}`);
   if (run.model) out.push(`Model: ${run.model}`);
   out.push(original
@@ -656,13 +726,13 @@ export function scriptArchive(run, files, opts = {}) {
   section('Files', entries.map((e) => (e.role === 'data'
     ? `${e.path} (test data: values are exact, so a value starting with =, +, - or @ is data; not protected for spreadsheet apps, edit it in a code editor)`
     : `${e.path} (${e.role})`)));
-  if (run.structure === 'pom') out.push('Locators in the page classes are marked NOT YET CONFIRMED. Add a dated CONFIRMED note after running each one on your org.', '');
+  if (run.structure === 'pom') out.push('Locators in the page classes are marked NOT YET CONFIRMED. Add a dated CONFIRMED note after running each one on your site.', '');
   section('Not covered (generate the remaining cases in Tracewright)', run.missingCases);
   section(CODE_CHECK_TITLE, codeIssueLines(run));
   section('Files escaped twice: blocked', recoveryLines(run.files));
   section('Recovered copies (text files, syntax not checked; the original files are unchanged)', copies.map((c) => c.path));
   section('Scripts that depend on a rejected locator (check the locators in the code first)', rejectedLocatorLines(run.files));
-  section('Not from the recording (GRD-02: check these on your org first)', notFromRecording(run));
+  section('Not from the recording (GRD-02: check these on your site first)', notFromRecording(run));
   section('Locators by class (diagnostic)', locatorClassLines(run));
   section('Gaps (each is also a TODO comment in the code)', run.gaps, 'None reported.');
   section('Gaps in the recording', run.recordingGaps);
@@ -673,10 +743,9 @@ export function scriptArchive(run, files, opts = {}) {
   return { entries: [...entries.map(({ path, data }) => ({ path, data })), ...copies, { path: readmeName, data: readme }], readme, renamed };
 }
 
-/** A name for the run's files when the model gives no usable path: the object or page from the context. */
+/** A name for the run's files when the model gives no usable path: the page from the context. */
 export function fallbackScriptName(context) {
-  const c = context || {};
-  return slugPart([c.objectApiName, c.pageType].filter(Boolean).join(' ')) || 'salesforce-flow';
+  return slugPart(pageName(context)) || 'web-flow';
 }
 
 // ------------------------------------------------------------------ AUTO-08 Fix with AI

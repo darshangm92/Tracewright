@@ -54,7 +54,7 @@ function quoted(text) {
  * Owner decision 42 The objective measures of one suite, computed in code.
  * @param {{testCases:any[], warnings?:string[]}} suite
  * @param {{requested:number, coverage:string[], criteria?:string[], corpus:string}} o `corpus` is what the model was
- *   given (masked recording steps, snapshot labels and values, metadata labels), lowercased by this function
+ *   given (masked recording steps, snapshot labels and values), lowercased by this function
  */
 export function suiteMeasures(suite, o) {
   const cases = suite.testCases || [];

@@ -1,6 +1,6 @@
 // ES module bridge to the dual (classic + module) scripts shared with the content script.
-import './sf-config.js';
-import './sf-url.js';
+import './site-config.js';
+import './page-url.js';
 import './masking.js';
 import '../content/locators.js';
 import '../content/observe.js';
@@ -11,8 +11,8 @@ import '../content/verifier.js';
 
 const TW = /** @type {any} */ (globalThis).TW;
 
-export const sfConfig = TW.sfConfig;
-export const sfUrl = TW.sfUrl;
+export const siteConfig = TW.siteConfig;
+export const pageUrl = TW.pageUrl;
 export const masking = TW.masking;
 export const locators = TW.locators;
 export const observe = TW.observe;

@@ -3,7 +3,7 @@
 //
 // Two different things were called "name" before this file:
 // - the recorder's label (content/locators.js: accessibleName, labelText) is for people. It leaves out the marker of a
-//   required field, so steps and test cases read "Opportunity Name".
+//   required field, so steps and test cases read "Order Name".
 // - the automation name is what getByRole(..., { name, exact: true }) compares. It follows the page: a marker counts
 //   when the page exposes it and does not when the page hides it (aria-hidden, aria-label, drawn by CSS elsewhere).
 // Nothing here knows about required fields or asterisks; the page decides.

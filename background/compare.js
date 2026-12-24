@@ -17,7 +17,6 @@ import { suiteFromText } from './parse-suite.js';
 import { getSettings, getLocal, setLocal, cloudModels } from './store.js';
 import { openRun } from './model-call.js';
 import { getRecording } from './recorder.js';
-import { listMetadata } from './metadata.js';
 
 const STOP_CODES = new Set(['auth', 'no_key', 'budget', 'cancelled']);
 /** Decision 78 (H): 2 since the test case and review prompts use the shared persona (PRM-01). */
@@ -38,8 +37,7 @@ export async function runCompare(params, ctx) {
   const available = availableModels(cache, await getLocal(STORAGE_KEYS.localModels), settings, DEFAULT_MODELS, await cloudModels());
   const judge = params.review === false ? { model: null, auto: false, error: '' } : compareJudge(settings.tools.compareJudge, models, available);
   if (params.review !== false && !judge.model) throw new LlmError('judge', judge.error);
-  const metadata = recording.org && recording.org.host ? (await listMetadata(recording.org.host)).entries : [];
-  const plan = buildCompareRequest(settings, recording, metadata, models, judge.model);
+  const plan = buildCompareRequest(settings, recording, models, judge.model);
   const run = await openRun(ctx, { settings, estimate: plan.estimate, approval: params.budget });
   const suites = [];
   let stop = null;
@@ -53,7 +51,7 @@ export async function runCompare(params, ctx) {
     try {
       for (let i = 0; i < req.batches.length; i++) {
         const b = req.batches[i];
-        const msg = i === 0 ? req : buildGenerationRequest(s, recording, { metadata, batchIndex: i, avoidTitles: cases.map((c) => c.title) });
+        const msg = i === 0 ? req : buildGenerationRequest(s, recording, { batchIndex: i, avoidTitles: cases.map((c) => c.title) });
         ctx.progress(`Model ${m + 1} of ${models.length} (${model})${req.batches.length > 1 ? `, batch ${i + 1} of ${req.batches.length}` : ''}: waiting...`);
         const res = await run.call({ task: 'testcases', model, system: msg.system, user: msg.user, json: true, label: `${model}${req.batches.length > 1 ? `, batch ${i + 1}` : ''}` });
         calls.push(res.record);
@@ -84,7 +82,7 @@ export async function runCompare(params, ctx) {
     for (let k = 0; k < order.length; k++) {
       const suite = done.find((x) => x.label === order[k]);
       ctx.progress(`Judge ${judge.model}: suite ${k + 1} of ${order.length}...`);
-      const rr = buildReviewRequest(settings, { testCases: suite.testCases, maskMap: suite.maskMap, createdRecords: suite.createdRecords, recordingId: recording.id, context: suite.context, rtm: { criteria: suite.criteria }, options: suite.options }, recording, judge.model, metadata);
+      const rr = buildReviewRequest(settings, { testCases: suite.testCases, maskMap: suite.maskMap, createdRecords: suite.createdRecords, recordingId: recording.id, context: suite.context, rtm: { criteria: suite.criteria }, options: suite.options }, recording, judge.model);
       try {
         const res = await run.call({ task: 'review', model: judge.model, system: rr.system, user: rr.user, json: true, label: `Judge, suite ${k + 1}` });
         const parsed = parseModelJson(res.text);

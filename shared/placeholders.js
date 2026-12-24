@@ -2,7 +2,7 @@
 // "TODO_SAVE_BUTTON_SELECTOR"). They are honest in a gap or a comment, and they are never evidence: a placeholder is not a
 // grounded locator, and code that runs with one cannot work. Pure: no DOM, no chrome.*. The spellings come from the
 // archived answers. A masked value of SEC-02 (<EMAIL_1>, <MASKED>) and the reference to a created record
-// (<NEW_OPPORTUNITY_ID_1>, decision 100) stand for a known value and are not placeholders here.
+// (<NEW_ORDER_ID_1>, decision 100) stand for a known value and are not placeholders here.
 import { RECORD_REF } from './record-refs.js';
 
 const MARK = '(?:TODO|FIXME|TBD|MISSING|PLACEHOLDER)';
@@ -35,7 +35,7 @@ export function isPlaceholder(text, opts = {}) {
 
 /**
  * Decision 107 The placeholder inside a longer text that runs, or '': a note comment or an unfilled name in a selector,
- * and an unfilled name in a URL (`/lightning/r/Opportunity/<recordId>/view`).
+ * and an unfilled name in a URL (`/orders/<orderId>/edit`).
  * @param {string} text
  * @param {'selector'|'url'} kind
  */

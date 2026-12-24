@@ -4,6 +4,7 @@ import { RECORDING_IMPORT_MAX } from '../../shared/constants.js';
 import { masking } from '../../shared/dual.js';
 import { recordingToJson, recordingToMarkdown } from '../../shared/recording-io.js';
 import { exportFilename } from '../../shared/exporters/filenames.js';
+import { pageName } from '../../shared/pom.js';
 import { h, setChildren, field, message, confirmDialog, announce, downloadText } from '../lib/ui.js';
 import { state, sendMessage } from '../lib/store.js';
 
@@ -124,7 +125,7 @@ function exportHint() {
 function exportRecording(rec, ext) {
   const masker = state.settings.results.keepMaskedInExports ? masking.createMasker({ detectors: state.settings.masking.detectors }) : null;
   const snaps = rec.snapshots || [];
-  const ctx = (rec.contextOverride && rec.contextOverride.objectApiName) || (snaps.length && snaps[snaps.length - 1].context && snaps[snaps.length - 1].context.objectApiName) || rec.name || '';
+  const ctx = (snaps.length && pageName(snaps[snaps.length - 1].context)) || rec.name || '';
   const name = exportFilename('recording', ctx, ext);
   if (ext === 'json') downloadText(name, recordingToJson(rec, { masker }), 'application/json');
   else downloadText(name, recordingToMarkdown(rec, { masker }), 'text/markdown');
@@ -149,9 +150,9 @@ function combineSection() {
 }
 
 function listSection() {
-  const search = h('input', { type: 'search', value: filter, placeholder: 'Name, tag, host or object', on: { input: (e) => { filter = e.target.value; key = ''; render(); const s = els.body.querySelector('input[type=search]'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } } } });
+  const search = h('input', { type: 'search', value: filter, placeholder: 'Name, tag, host or page', on: { input: (e) => { filter = e.target.value; key = ''; render(); const s = els.body.querySelector('input[type=search]'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } } } });
   const q = filter.trim().toLowerCase();
-  const shown = entries.filter((e) => !q || [e.name, e.host, e.object, ...(e.tags || [])].some((x) => String(x || '').toLowerCase().includes(q)));
+  const shown = entries.filter((e) => !q || [e.name, e.host, e.page, ...(e.tags || [])].some((x) => String(x || '').toLowerCase().includes(q)));
   return h('div', {},
     h('h3', { text: `Saved recordings (${entries.length})` }),
     entries.length ? field('Search', search) : h('p', { class: 'hint', text: 'No saved recordings yet.' }),
@@ -159,7 +160,7 @@ function listSection() {
 }
 
 function entryItem(e) {
-  const meta = [e.orgType, e.host, e.object, `${e.steps} steps`, new Date(e.savedAt).toLocaleString()].filter(Boolean).join(' · ');
+  const meta = [e.host, e.page, `${e.steps} steps`, new Date(e.savedAt).toLocaleString()].filter(Boolean).join(' · ');
   if (renaming === e.id) {
     const name = h('input', { type: 'text', value: e.name, maxlength: 120 });
     const tags = h('input', { type: 'text', value: (e.tags || []).join(', ') });
@@ -199,7 +200,7 @@ export async function openEntry(e) {
     if (!ok) return;
   }
   const res = await sendMessage({ type: 'lib:open', id: e.id });
-  setNote(res.ok ? 'ok' : 'error', res.ok ? `Opened "${e.name}". Its story and running user are on the Context tab.` : res.error);
+  setNote(res.ok ? 'ok' : 'error', res.ok ? `Opened "${e.name}". Its story and user role are on the Context tab.` : res.error);
   key = '';
   render();
   if (res.ok) openedHook();

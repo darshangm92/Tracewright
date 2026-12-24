@@ -1,4 +1,4 @@
-// SEC-02 / owner decisions 124 and 125: what the worker does with a masked choice in a Lightning picklist or lookup.
+// SEC-02 / owner decisions 124 and 125: what the worker does with a masked choice in a custom dropdown or lookup.
 // The recorder stores the option click with `<MASKED>` as its name and text, no locator, and the combobox it belongs to
 // (`optionOf`). The event below has that shape; the values in it are invented.
 import { test } from 'node:test';
@@ -13,15 +13,15 @@ import { canEditValue } from '../shared/step-edit.js';
 
 const MASKED = masking.MASKED;
 const maskedOption = {
-  id: 'e1', type: 'click', ts: 1, url: 'https://x.lightning.force.com/lightning/r/Case/500Hn00000AbCdEIAV/edit', frame: { isTop: true }, framePath: [],
+  id: 'e1', type: 'click', ts: 1, url: 'https://shop.example.test/cases/1050/edit', frame: { isTop: true }, framePath: [],
   masked: true, optionOf: { role: 'combobox', name: 'Secret Question' },
-  target: { tag: 'div', role: 'option', accessibleName: MASKED, label: '', ariaLabel: '', placeholder: '', title: '', text: MASKED, name: '', id: '', testAttributes: {}, selectionName: 'sfdc:RecordField.Case.Secret_Question__c', customAncestors: [], inputType: '', checkState: '', visible: true, shadowPath: [], candidates: [], masked: true },
+  target: { tag: 'div', role: 'option', accessibleName: MASKED, label: '', ariaLabel: '', placeholder: '', title: '', text: MASKED, name: '', id: '', testAttributes: {}, customAncestors: [], inputType: '', checkState: '', visible: true, shadowPath: [], candidates: [], masked: true },
 };
 
-test('SEC-02 decision 124 isSensitiveField also reads the field API name', () => {
-  assert.equal(masking.isSensitiveField({ label: 'Hint', apiName: 'Security_Token__c' }), true);
-  assert.equal(masking.isSensitiveField({ label: 'Hint', apiName: 'Hint__c' }), false);
-  assert.equal(masking.isSensitiveField({ label: 'Stage', apiName: 'StageName' }), false);
+test('SEC-02 decision 124 isSensitiveField also reads the text beside a field without a label', () => {
+  assert.equal(masking.isSensitiveField({ name: 'hint', near: 'Security token' }), true);
+  assert.equal(masking.isSensitiveField({ name: 'hint', near: 'Hint' }), false);
+  assert.equal(masking.isSensitiveField({ label: 'Stage', name: 'stage' }), false);
 });
 
 test('SEC-02 decision 124 a masked option says which field it was chosen in, with <MASKED> as the value', () => {

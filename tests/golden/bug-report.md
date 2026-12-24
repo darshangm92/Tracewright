@@ -1,4 +1,4 @@
-# Saving an opportunity shows a server error
+# Saving an order shows a server error
 
 ## Summary
 
@@ -7,27 +7,26 @@
 
 ## Environment
 
-- Org type: Sandbox
-- Host: acme--uat.sandbox.my.salesforce.com
+- Site: shop.example.test
 - Browser: Chrome 131
-- User context: Profile: Sales User; Role: AE; Permission sets: CPQ User
+- User role: Sales manager
 
 ## Identifiers
 
-- Recording: New opportunity (rec-1)
+- Recording: New order (rec-1)
 - Recorded steps 2 to 8 of 8
 - Report: bug-1, created 2026-12-05T09:30:00.000Z; title, expected, actual and severity drafted by openai/gpt-oss-120b
 
 ## Preconditions
 
 1. User is authenticated using the configured login method.
-2. The user has this access: Profile: Sales User; Role: AE; Permission sets: CPQ User.
-3. Start on /lightning/o/Opportunity/new.
+2. The user has this role: Sales manager.
+3. Start on /orders/new.
 
 ## Steps to reproduce
 
-1. Navigate to /lightning/o/Opportunity/new?x=1
-2. Enter "Acme" in textbox "Opportunity Name"
+1. Navigate to /orders/new?x=1
+2. Enter "Acme" in textbox "Order Name"
 3. Enter "<MASKED>" in textbox "Card"
 4. Click button "Save"
 
@@ -45,9 +44,9 @@ Save fails with an error toast.
 
 ## Evidence
 
-- Screenshot after step 4: tracewright-bug-opportunity-20261205-0930-step-04.jpg
+- Screenshot after step 4: tracewright-bug-order-20261205-0930-step-04.jpg
 - Observed after step 4: Toast (error) "We hit a snag."
-- Network error after step 4: POST https://acme/aura returned 500
+- Network error after step 4: POST https://shop.example.test/api/orders returned 500
 
 ## Gaps and known limitations
 

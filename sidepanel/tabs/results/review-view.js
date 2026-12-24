@@ -44,7 +44,7 @@ export function reviewSection(o) {
         choices.length ? `${modelLabel(r.model)} generated these cases and is not offered, nor is the same model through another provider or version (decision 65.3).` : 'Add or refresh models in Settings: only the model that generated these cases (or the same model through another provider) is available.'));
   } else {
     let req = null;
-    try { req = buildReviewRequest(state.settings, r, state.recording, reviewer.model, state.metadata); } catch { req = null; }
+    try { req = buildReviewRequest(state.settings, r, state.recording, reviewer.model); } catch { req = null; }
     parts.push(h('p', { id: 'reviewer-line' },
       // LLM-13: models are named as in the pickers (a Groq id is unchanged; others name their provider).
       'Reviewer: ', h('strong', { text: modelLabel(reviewer.model) }),
@@ -100,7 +100,7 @@ export function caseReviewBlock(stored, o) {
   const e = x.entry;
   const apply = async () => {
     let req;
-    try { req = buildRegenerateRequest(state.settings, r, state.recording, stored.id, e.suggestedFix, { metadata: state.metadata, issues: e.issues }); } catch (err) { announce(String(err && err.message)); return; }
+    try { req = buildRegenerateRequest(state.settings, r, state.recording, stored.id, e.suggestedFix, { issues: e.issues }); } catch (err) { announce(String(err && err.message)); return; }
     const res = await startModelJob('regenerate', { caseId: stored.id, note: e.suggestedFix, mode: 'applyFix' }, req.estimate, `Apply the review fix to ${stored.id} with ${req.model}`);
     announce(res.ok ? `Applying the fix to ${stored.id}.` : res.error || 'The fix could not start.');
   };

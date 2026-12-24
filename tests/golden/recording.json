@@ -5,13 +5,14 @@
   "valuesMasked": true,
   "recording": {
     "id": "rec-1",
-    "name": "Opportunity edit",
+    "name": "Order edit",
     "tags": [
       "smoke"
     ],
-    "org": {
-      "host": "acme--uat.sandbox.lightning.force.com",
-      "orgType": "Sandbox"
+    "site": {
+      "host": "shop.example.test",
+      "origin": "https://shop.example.test",
+      "kind": "site"
     },
     "lang": "en-US",
     "startedAt": 1796376600000,
@@ -20,7 +21,7 @@
       {
         "id": "e1",
         "type": "navigate",
-        "url": "https://acme--uat.sandbox.lightning.force.com/lightning/r/Opportunity/006Hn00000AbCdEIAV/view",
+        "url": "https://shop.example.test/orders/1042",
         "ts": 1,
         "framePath": [],
         "target": null
@@ -70,7 +71,8 @@
         "url": "https://x/a",
         "takenAt": 10,
         "context": {
-          "objectApiName": "Opportunity"
+          "path": "/orders/1042",
+          "heading": "Order"
         },
         "fields": []
       }
@@ -78,15 +80,11 @@
     "warnings": [],
     "dropped": 0,
     "contextOverride": null,
-    "lineSnapshot": null,
-    "detectedProduct": "",
     "story": {
       "text": "As a rep I update contacts.\nAC1: Email is saved"
     },
     "runningUser": {
-      "profile": "Sales User",
-      "permissionSets": "CPQ User",
-      "role": ""
+      "role": "Sales manager"
     }
   }
 }

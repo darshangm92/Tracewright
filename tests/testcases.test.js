@@ -20,13 +20,13 @@ test('LLM-07 Appendix A.1: the sample cases are valid', () => {
 test('GEN-05 normalization fixes enum case, string arrays and step strings without inventing content', () => {
   const c = normalizeTestCase({
     id: 'TC-001', title: 'T', type: 'negative', priority: 'HIGH', tags: 'one', preconditions: null,
-    testData: { Stage: 'Closed Won' }, steps: ['Click "Save"'], expectedResult: 'Saved', automationCandidate: 'yes',
+    testData: { Stage: 'Delivered' }, steps: ['Click "Save"'], expectedResult: 'Saved', automationCandidate: 'yes',
   });
   assert.equal(c.type, 'Negative');
   assert.equal(c.priority, 'High');
   assert.deepEqual(c.tags, ['one']);
   assert.deepEqual(c.preconditions, []);
-  assert.deepEqual(c.testData, ['Stage = Closed Won']);
+  assert.deepEqual(c.testData, ['Stage = Delivered']);
   assert.deepEqual(c.steps, [{ step: 1, action: 'Click "Save"', expected: '' }]);
   assert.deepEqual(c.automationCandidate, { value: true, reason: '' });
   assert.deepEqual(validate(c, TEST_CASE_SCHEMA), []);
@@ -88,10 +88,10 @@ test('GEN-07 duplicate inserts a copy after the source with the next free id', (
 test('GEN-07 filters: search, priority, type, module, object, tag', () => {
   const cases = sampleSuite().testCases;
   assert.equal(filterCases(cases, { search: 'formula' }).length, 1);
-  assert.equal(filterCases(cases, { search: 'opportunity name' }).length, 2);
+  assert.equal(filterCases(cases, { search: 'order name' }).length, 2);
   assert.equal(filterCases(cases, { priority: 'High' }).length, 1);
   assert.equal(filterCases(cases, { type: 'Negative' }).length, 1);
-  assert.equal(filterCases(cases, { module: 'Opportunities', sfObject: 'Opportunity' }).length, 2);
+  assert.equal(filterCases(cases, { module: 'Orders' }).length, 2);
   assert.equal(filterCases(cases, { tag: 'smoke' }).length, 1);
 });
 

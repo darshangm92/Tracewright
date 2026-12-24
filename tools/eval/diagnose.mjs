@@ -65,7 +65,7 @@ function automationUser(c) {
   const s = defaultSettings();
   s.automation.framework = c.expect.framework;
   s.automation.language = c.expect.language;
-  s.automation.loginStrategy = 'frontdoor';
+  s.automation.loginStrategy = 'session';
   const tc = { id: 'TC-001', title: '', steps: [], preconditions: [], testData: [], dataSetup: [], expectedResult: '' };
   return buildAutomationRequest(s, c.recording, { id: 'diagnose', testCases: [tc], maskMap: [], recordingId: c.recording.id, context: null }, ['TC-001']).user;
 }
@@ -108,7 +108,7 @@ function main(argv) {
     return 2;
   }
   const out = [`${result.provider} ${result.model} ${result.startedAt}`];
-  for (const d of diagnose(result, JSON.parse(fs.readFileSync(answersFile, 'utf8')), loadCases(null, result.caseSet))) {
+  for (const d of diagnose(result, JSON.parse(fs.readFileSync(answersFile, 'utf8')), loadCases())) {
     out.push('', d.id);
     if (d.problem) { out.push(`  not diagnosed: ${d.problem}`); continue; }
     const before = out.length;

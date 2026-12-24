@@ -9,20 +9,20 @@ const GREEN = 'background:rgb(0,255,0);color:rgb(0,255,0)';
 const BLUE = 'background:rgb(0,0,255);color:rgb(0,0,255)';
 const BOX = 'display:block;width:180px;height:28px;margin:4px 0;border:0';
 
-/** Sensitive by label, ARIA name, API name, multi-select, open lists, a lookup and its results, shadow roots. */
+/** Sensitive by label, ARIA name, name attribute, multi-select, open lists, a lookup and its results, shadow roots. */
 const SENSITIVE = `
-  <div class="slds-form-element"><span id="sq-l">Secret Question</span>
+  <div class="form-field"><span id="sq-l">Secret Question</span>
     <button role="combobox" aria-labelledby="sq-l" aria-expanded="true" aria-controls="sq-list" style="${BOX};${GREEN}">First pet</button>
     <div id="sq-list" role="listbox" style="display:block;width:180px;${GREEN}"><div role="option" style="height:24px">First pet</div><div role="option" style="height:24px">Street</div></div></div>
-  <div class="slds-form-element"><label for="ch">Card Holder</label>
+  <div class="form-field"><label for="ch">Card Holder</label>
     <input id="ch" role="combobox" aria-expanded="true" aria-controls="ch-list" value="Vandelay" style="${BOX};${GREEN}">
     <div id="ch-list" role="listbox" style="display:block;width:180px;${GREEN}"><div role="option" style="height:24px">Vandelay Industries</div></div></div>
-  <div data-target-selection-name="sfdc:RecordField.Account.Bank_Account_Number__c"><label for="rt">Routing</label><input id="rt" value="12345678" style="${BOX};${GREEN}"></div>
-  <div data-target-selection-name="sfdc:RecordField.Account.Card_Type__c"><span id="ct-l">Kinds</span><button role="combobox" aria-labelledby="ct-l" style="${BOX};${GREEN}">Gold</button></div>
+  <div><label for="rt">Routing</label><input id="rt" name="bankAccountNumber" value="12345678" style="${BOX};${GREEN}"></div>
+  <div><span id="ct-l">Kinds</span><button role="combobox" name="cardType" aria-labelledby="ct-l" style="${BOX};${GREEN}">Gold</button></div>
   <select multiple aria-label="Card types" style="width:180px;height:60px;${GREEN}"><option>Visa</option><option>Amex</option></select>
-  <div data-target-selection-name="sfdc:RecordField.Contact.SSN_Options__c"><div role="group" aria-label="Options">
+  <div><div role="group" aria-label="SSN options">
     <div role="listbox" aria-multiselectable="true" aria-label="Chosen" style="display:block;width:180px;${GREEN}"><div role="option" style="height:24px">Option A</div></div></div></div>
-  <div data-target-selection-name="sfdc:RecordField.Contact.Secret_Notes__c"><div contenteditable="true" aria-label="Notes" style="${BOX};${GREEN}">rich text</div></div>
+  <div><div contenteditable="true" aria-label="Secret notes" style="${BOX};${GREEN}">rich text</div></div>
   <x-open-field></x-open-field><x-closed-field></x-closed-field>
   <button id="go" style="display:block;margin-top:8px">Go</button>
   <label for="plain">Description</label><input id="plain" value="visible" style="${BOX};${BLUE}">
@@ -83,7 +83,7 @@ async function captureAfterGo(context, sw, extensionId, consoleErrors, tabId, pa
 test.describe('with access to all sites', () => {
   test.use({ allUrls: true });
 
-  test('REC-09 SEC-02 decision 130 picklists, open lists, lookups, API names, multi-selects, rich text and shadow roots are blacked out; the rest is not', async ({ context, sw, extensionId, consoleErrors }) => {
+  test('REC-09 SEC-02 decision 130 picklists, open lists, lookups, name attributes, multi-selects, rich text and shadow roots are blacked out; the rest is not', async ({ context, sw, extensionId, consoleErrors }) => {
     const { page, tabId } = await openFixture(context, sw, '/errors');
     await page.evaluate((h) => { document.body.innerHTML = h; }, SENSITIVE);
     await page.evaluate(addShadow, GREEN);
@@ -174,12 +174,8 @@ test.describe('with access to all sites', () => {
   });
 
   test('REC-09 decision 130 a drawn frame the recorder is not in: no screenshot, and the reason is shown', async ({ context, sw, extensionId, consoleErrors }) => {
-    // A site outside the manifest's matches (127.0.0.2 is not localhost or 127.0.0.1). With access to all sites the worker
-    // registers the recorder for every site (SEC-05), but only for pages loaded afterwards: a frame that was already there,
-    // for example when screenshots are turned on mid-session, has no recorder, so its fields cannot be checked. The test
-    // takes that registration away before the frame loads. (srcdoc, about:blank and data: frames get the recorder.)
-    await expect.poll(() => sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts({ ids: ['tw-all-urls'] })).length)).toBe(1);
-    await sw.evaluate(() => chrome.scripting.unregisterContentScripts({ ids: ['tw-all-urls'] }));
+    // A site the user has not allowed (127.0.0.2 is not localhost or 127.0.0.1): the recorder is not in its frame, so the
+    // fields there cannot be checked. (srcdoc, about:blank and data: frames get the recorder.)
     const other = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<label for="s">Note</label><input id="s" value="x">'); });
     await new Promise((r) => other.listen(4341, '127.0.0.2', r));
     try {

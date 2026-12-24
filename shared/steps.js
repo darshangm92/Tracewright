@@ -30,7 +30,6 @@ function baseLocatorText(c) {
     case 'role': return `role=${c.role}[name=${q(c.name)}${c.exact ? ', exact' : ''}]`;
     case 'attr': return c.ancestor ? `css=${c.css} >> ${c.inner}` : `css=${c.css}`;
     case 'label': return `label=${q(c.value)}`;
-    case 'sfField': return `sfField=${q(c.value)} >> ${c.inner}`;
     case 'name': return `css=${c.css}`;
     case 'id': return `css=${c.css}`;
     case 'placeholder': return `placeholder=${q(c.value)}`;
@@ -51,7 +50,7 @@ export function describeEvent(e) {
   switch (e.type) {
     case 'navigate': return `Navigate to ${pathOf(e.url)}`;
     // SEC-02 decision 124: a masked choice names the combobox it was made in.
-    case 'click': return e.cpqAction ? `CPQ: ${e.cpqAction}${t ? ` (${t})` : ''}` : `Click ${t}${e.optionOf ? ` in ${targetLabel({ role: e.optionOf.role, accessibleName: e.optionOf.name })}` : ''}`;
+    case 'click': return `Click ${t}${e.optionOf ? ` in ${targetLabel({ role: e.optionOf.role, accessibleName: e.optionOf.name })}` : ''}`;
     case 'dblclick': return `Double-click ${t}`;
     case 'hover': return `Hover over ${t}${e.popup ? ` (${e.popup} opens)` : ''}`;
     case 'drag': return `Drag ${t} to ${targetLabel(e.dropTarget) || 'the drop target'}`;

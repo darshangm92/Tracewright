@@ -5,7 +5,7 @@
 // A locator is
 // - grounded: the same as a recorded candidate of a step (the verifier's comparison, candidateMatches), the form the
 //   locator hint wrote for a step (decision 78 C), a recorded observation's selector, text or dialog title, a
-//   page-snapshot field's label or API name, or a Salesforce selector from sf-config.js that the prompt supplied;
+//   page-snapshot field's label or name, or a selector from site-config.js that the prompt supplied;
 // - derived: not one of those, but every literal in it (quoted text, attribute values, ids, classes) comes from the
 //   recorded data (decision 78 D); the reason names the parts;
 // - ungrounded: anything else, or an invented frame or shadow host.
@@ -124,7 +124,7 @@ function stepParts(e, framework, language) {
       if (c.css) addCss(c.css, what);
       if (c.scope) { addCss(c.scope.selector, 'scope'); add(c.scope.name, 'scope'); }
     }
-    for (const k of ['accessibleName', 'ariaLabel', 'label', 'name', 'placeholder', 'title', 'text', 'id', 'selectionName', 'role']) add(t[k], k === 'accessibleName' || k === 'ariaLabel' ? 'name' : k);
+    for (const k of ['accessibleName', 'ariaLabel', 'label', 'name', 'placeholder', 'title', 'text', 'id', 'role']) add(t[k], k === 'accessibleName' || k === 'ariaLabel' ? 'name' : k);
     for (const v of Object.values(t.testAttributes || {})) add(v, 'test id');
     for (const s of t.shadowPath || []) { addCss(s.host, 'shadow host'); add(s.tag, 'shadow host'); }
   };
@@ -159,8 +159,8 @@ function stepParts(e, framework, language) {
   return parts;
 }
 
-/** String leaves of the Salesforce config that the prompt contains (selectors the prompt supplied). */
-function promptSelectors(sfConfig, promptText) {
+/** String leaves of the site config that the prompt contains (selectors the prompt supplied). */
+function promptSelectors(siteConfig, promptText) {
   const out = new Set();
   const text = String(promptText || '');
   const walk = (v) => {
@@ -168,27 +168,27 @@ function promptSelectors(sfConfig, promptText) {
     if (Array.isArray(v)) { v.forEach(walk); return; }
     if (v && typeof v === 'object') Object.values(v).forEach(walk);
   };
-  walk(sfConfig || {});
+  walk(siteConfig || {});
   return out;
 }
 
 /**
  * GRD-02 / decision 78 (E) The evidence a run is checked against, from the automation request: the prompt's numbered
- * steps (step n is `steps[n - 1]`), the snapshot the prompt listed, the prompt text, the Salesforce config and the
+ * steps (step n is `steps[n - 1]`), the snapshot the prompt listed, the prompt text, the site config and the
  * masking map (the model sees placeholders; the recording holds the values).
- * @param {{steps:object[], snapshot?:object|null, promptText?:string, sfConfig?:any, maskMap?:any[],
+ * @param {{steps:object[], snapshot?:object|null, promptText?:string, siteConfig?:any, maskMap?:any[],
  *   framework:string, language:string}} input
  */
 export function groundingEvidence(input) {
   const steps = input.steps || [];
   const perStep = steps.map((e) => stepParts(e, input.framework, input.language));
-  const fields = ((input.snapshot && input.snapshot.fields) || []).filter((f) => f && (f.label || f.apiName));
-  const sel = promptSelectors(input.sfConfig, input.promptText);
+  const fields = ((input.snapshot && input.snapshot.fields) || []).filter((f) => f && (f.label || f.name));
+  const sel = promptSelectors(input.siteConfig, input.promptText);
   // Decision 157: only a recorded step makes an origin known; the prompt text also holds the test cases a model wrote.
   const stepUrls = new Set(steps.flatMap((e) => [e.url, e.fromUrl, e.frame && e.frame.url]).filter(Boolean).map(String));
   const urls = new Set(stepUrls);
   for (const m of String(input.promptText || '').matchAll(/https?:\/\/[^\s'"`<>)\]]+/g)) urls.add(m[0].replace(/[.,;:]+$/, ''));
-  return { steps, perStep, fields, selectors: sel, urls, stepUrls, routes: urlRoutes(urls, input.sfConfig), maskMap: input.maskMap || [], framework: input.framework, language: input.language };
+  return { steps, perStep, fields, selectors: sel, urls, stepUrls, routes: urlRoutes(urls), maskMap: input.maskMap || [], framework: input.framework, language: input.language };
 }
 
 // ------------------------------------------------------------------ locators
@@ -227,10 +227,10 @@ function exactAt(loc, e, parts) {
 }
 
 function exactOther(loc, ev) {
-  if (ev.selectors.has(loc.value) && (loc.strategy === 'css' || loc.strategy === 'xpath')) return 'a Salesforce selector the prompt gave';
+  if (ev.selectors.has(loc.value) && (loc.strategy === 'css' || loc.strategy === 'xpath')) return 'a selector the prompt gave';
   for (const f of ev.fields) {
     if (f.label && ((['label', 'text', 'placeholder'].includes(loc.strategy) && loc.value === f.label) || (loc.strategy === 'role' && loc.name === f.label))) return `the page field "${f.label}"`;
-    if (f.apiName && loc.value === f.apiName) return `the API name of page field "${f.label || f.apiName}"`;
+    if (f.name && loc.value === f.name) return `the name of page field "${f.label || f.name}"`;
   }
   return '';
 }
@@ -247,7 +247,7 @@ function findPart(text, ev, order, kinds) {
   if (kinds) return null;
   for (const f of ev.fields) {
     if (f.label === text) return { text, what: 'page field' };
-    if (f.apiName === text) return { text, what: 'field API name' };
+    if (f.name === text) return { text, what: 'field name' };
   }
   for (const s of ev.selectors) if (s === text || cssLiterals(s).includes(text)) return { text, what: 'prompt selector' };
   return null;
@@ -393,7 +393,7 @@ const NAV_CALL = /(?:^|\.)(?:goto|gotoAsync|goToUrl|goToUrlAsync|navigateTo|wind
 const NAV_GET = /(?:driver|browser|page|navigate|navigation|request)\w*(?:\(\))?\.(?:get|to)$/i;
 const MATCH_CALL = /(?:contains|match(?:es)?|regexp?)$/i;
 const URL_WORDS = new Set(['url', 'uri', 'href', 'host', 'hostname', 'origin', 'domain', 'endpoint']);
-const BASE_WORDS = new Set(['base', 'instance', 'site', 'server', 'org', 'lightning', 'salesforce', 'sf']);
+const BASE_WORDS = new Set(['base', 'instance', 'site', 'server', 'app']);
 
 /** Does a variable or function name say "URL"? Any URL word, or a base word at the end (BASE_URL, loginUrl, base). */
 function urlName(name) {
@@ -418,8 +418,8 @@ export function openCalls(code) {
 /**
  * Decision 82 (2) Does the code say that a string built from parts is a URL? One of: it is an argument of a
  * navigation or URL call; it is stored in a variable with a URL name, or in one that a navigation call takes; the
- * part before the path has a URL name or was set from one; the path starts with a route of the recorded pages or of
- * sf-config.js (`/lightning`, `/apex`). Without any of these it is ordinary text, such as a formatted date.
+ * part before the path has a URL name or was set from one; the path starts with a route of the
+ * recorded pages. Without any of these it is ordinary text, such as a formatted date.
  * A plain quoted path (`joined` false) counts only as the argument of a navigation call or stored in a URL property.
  * @param {{joined:boolean, base:string, path:string, before:string, content:string, routes:Set<string>}} x
  */
@@ -441,10 +441,10 @@ function isUrlExpression({ joined, base, path, before, content, routes }) {
   return [...content.matchAll(new RegExp(`([\\w$.]+(?:\\(\\)[\\w$.]+)*)\\(\\s*(?:[\\w$]+\\.)?${word(target)}\\b`, 'g'))].some((m) => NAV_CALL.test(m[1]) || NAV_GET.test(m[1]));
 }
 
-/** The first path segments of the recorded URLs and of the sf-config.js URL patterns. */
-function urlRoutes(urls, sfConfig) {
+/** The first path segments of the recorded URLs. */
+function urlRoutes(urls) {
   const first = (p) => (/^\^?\/([\w-]+)/.exec(String(p || '')) || [])[1];
-  const out = new Set([...recordedPaths(urls).map(first), ...((sfConfig && sfConfig.urlPatterns) || []).map((p) => first(p && p.pattern))]);
+  const out = new Set(recordedPaths(urls).map(first));
   out.delete(undefined);
   return out;
 }
@@ -471,7 +471,7 @@ function joinedPath(path, after) {
   return { path: open ? path.replace(/\$\{[^}]*\}$/, '') : path, open };
 }
 
-// Decision 148 (item 2): a record reference (`<NEW_OPPORTUNITY_ID_1>`, decision 104) stands for one path segment, like
+// Decision 148 (item 2): a record reference (`<NEW_ORDER_ID_1>`, decision 104) stands for one path segment, like
 // an interpolated part. It is reported once, by the decision 104 check, and never again as a URL not in the recording.
 const ONE_REF = new RegExp(RECORD_REF.source);
 const SEGMENT_PART = new RegExp(`\\$\\{[^}]*\\}|\\{[^}]*\\}|%s|${RECORD_REF.source}`);

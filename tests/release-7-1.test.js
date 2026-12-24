@@ -2,60 +2,41 @@
 // step, UX-04 key pill and "Key rejected" state, UX-05 option chips. Owner decisions 58 to 63.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  readyLine, isLocalTestPage, checklistState, showChecklist, initialMilestones, withMilestone, LOCAL_TEST_ORIGINS,
-} from '../shared/onboarding.js';
+import { readyLine, checklistState, showChecklist, initialMilestones, withMilestone } from '../shared/onboarding.js';
+import { pageUrl } from '../shared/dual.js';
 import { tabIndicators, nextSteps, keyPill, optionChips, optionsOpen } from '../shared/workflow.js';
 import { INITIAL_KEY_STATE, keySaved, authOutcome, afterRequest } from '../shared/key-state.js';
 import { defaultSettings, mergeSettings } from '../shared/settings.js';
 
-const sf = (orgType, host = 'acme--uat.sandbox.my.salesforce.com') => ({ isSalesforce: true, orgType, host });
-const notSf = (host) => ({ isSalesforce: false, orgType: 'Not Salesforce', host });
-const ok = { blocked: false, overridden: false };
-
 // ------------------------------------------------------------------ UX-01
 
-test('UX-01 decision 58 ready line on a Salesforce page where recording can start', () => {
-  const url = 'https://acme--uat.sandbox.lightning.force.com/lightning/o/Opportunity/list';
-  assert.deepEqual(readyLine({ url, org: sf('Sandbox', 'acme--uat.sandbox.lightning.force.com'), guard: ok, active: false }),
-    { text: 'Ready to record · Sandbox org · acme--uat.sandbox.lightning.force.com', hint: 'Steps appear below as you work.' });
-  assert.equal(readyLine({ url, org: sf('Developer', 'x.develop.my.salesforce.com'), guard: ok, active: false }).text, 'Ready to record · Developer org · x.develop.my.salesforce.com');
-  // An allowlisted Production org can record (with the orange bar); a blocked one is not ready.
-  assert.equal(readyLine({ url, org: sf('Production', 'acme.my.salesforce.com'), guard: { blocked: false, overridden: true }, active: false }).text, 'Ready to record · Production org · acme.my.salesforce.com');
-  assert.equal(readyLine({ url, org: sf('Production', 'acme.my.salesforce.com'), guard: { blocked: true, overridden: false }, active: false }), null);
-  // Not while recording, and not on a page that is not http(s).
-  assert.equal(readyLine({ url, org: sf('Sandbox'), guard: ok, active: true }), null);
-  assert.equal(readyLine({ url: 'chrome://extensions', org: notSf(''), guard: ok, active: false }), null);
-});
-
-test('UX-01 decision 58 local test pages are recognized explicitly; other sites are never ready', () => {
-  for (const origin of LOCAL_TEST_ORIGINS) assert.equal(isLocalTestPage(`${origin}/lightning/o/Opportunity/new`), true, origin);
-  assert.deepEqual(readyLine({ url: 'http://localhost:4310/lightning/o/Opportunity/new', org: notSf('localhost'), guard: ok, active: false }),
-    { text: 'Ready · Local test page', hint: 'Steps appear below as you work.' });
-  for (const url of ['http://localhost:3000/', 'http://localhost/', 'https://localhost:4310/', 'http://127.0.0.2:4310/', 'http://example.com/', 'http://localhost.example.com:4310/', 'not a url']) {
-    assert.equal(isLocalTestPage(url), false, url);
-    assert.equal(readyLine({ url, org: notSf('x'), guard: ok, active: false }), null, url);
-  }
+test('UX-01 decision 58 decision 163 the ready line: only where recording can start', () => {
+  const site = (url) => pageUrl.detectSite(url);
+  assert.deepEqual(readyLine({ site: site('https://shop.example.test/orders'), allowed: true, active: false }),
+    { text: 'Ready to record · Test site · shop.example.test', hint: 'Steps appear below as you work.' });
+  assert.equal(readyLine({ site: site('http://localhost:4310/orders/new'), allowed: true, active: false }).text, 'Ready to record · Local page · localhost');
+  // Not on a site that is not allowed yet, not while recording, and not on a page that is no web page.
+  assert.equal(readyLine({ site: site('https://shop.example.test/orders'), allowed: false, active: false }), null);
+  assert.equal(readyLine({ site: site('https://shop.example.test/orders'), allowed: true, active: true }), null);
+  assert.equal(readyLine({ site: site('chrome://extensions'), allowed: true, active: false }), null);
+  assert.equal(readyLine({ site: null, allowed: true, active: false }), null);
 });
 
 // ------------------------------------------------------------------ UX-02
 
 test('UX-02 decision 60 each tick follows real state; steps 2 and 4 come only from durable milestones', () => {
-  const none = checklistState({ orgType: 'Not Salesforce', milestones: initialMilestones({ recordingSteps: 0, resultCases: 0, libraryCount: 0, historyCount: 0, usageCalls: 0 }), keySaved: false, localReady: false });
-  assert.deepEqual(none.steps.map((s) => [s.id, s.done]), [['org', false], ['recorded', false], ['provider', false], ['generated', false]]);
+  const none = checklistState({ siteReady: false, milestones: initialMilestones({ recordingSteps: 0, resultCases: 0, libraryCount: 0, historyCount: 0, usageCalls: 0 }), keySaved: false, localReady: false });
+  assert.deepEqual(none.steps.map((s) => [s.id, s.done]), [['site', false], ['recorded', false], ['provider', false], ['generated', false]]);
   assert.equal(none.doneCount, 0);
   assert.deepEqual(none.toStore, []);
-  for (const t of ['Sandbox', 'Developer', 'Scratch', 'Trailhead']) {
-    assert.equal(checklistState({ orgType: t, milestones: null, keySaved: false, localReady: false }).steps[0].done, true, t);
-  }
-  assert.equal(checklistState({ orgType: 'Production', milestones: null, keySaved: false, localReady: false }).steps[0].done, false);
+  assert.equal(checklistState({ siteReady: true, milestones: null, keySaved: false, localReady: false }).steps[0].done, true);
   // Step 3: a saved key, or a ready local model; the live state asks the worker to store the milestone.
-  const key = checklistState({ orgType: 'Sandbox', milestones: { done: {} }, keySaved: true, localReady: false });
+  const key = checklistState({ siteReady: true, milestones: { done: {} }, keySaved: true, localReady: false });
   assert.equal(key.steps[2].done, true);
-  assert.deepEqual(key.toStore, ['org', 'provider']);
-  assert.equal(checklistState({ orgType: '', milestones: { done: {} }, keySaved: false, localReady: true }).steps[2].done, true);
+  assert.deepEqual(key.toStore, ['site', 'provider']);
+  assert.equal(checklistState({ siteReady: false, milestones: { done: {} }, keySaved: false, localReady: true }).steps[2].done, true);
   // Durable: stored milestones stay ticked when the live state is gone (recording cleared, results removed, key removed).
-  const all = checklistState({ orgType: 'Not Salesforce', milestones: { done: { org: 1, recorded: 2, provider: 3, generated: 4 } }, keySaved: false, localReady: false });
+  const all = checklistState({ siteReady: false, milestones: { done: { site: 1, recorded: 2, provider: 3, generated: 4 } }, keySaved: false, localReady: false });
   assert.equal(all.allDone, true);
   assert.deepEqual(all.toStore, []);
 });
@@ -104,23 +85,21 @@ test('UX-02 decision 60 milestones: first time wins, unknown ids ignored, nothin
 // ------------------------------------------------------------------ UX-03
 
 test('UX-03 decision 61 tab indicators and their accessible names', () => {
-  const empty = tabIndicators({ recording: null, results: null, automation: null, metadataCount: 0 });
+  const empty = tabIndicators({ recording: null, results: null, automation: null });
   assert.deepEqual(empty.record, { text: '', label: 'Record, no steps yet' });
-  assert.deepEqual(empty.context, { text: '•', label: 'Context, no user story or field metadata yet' });
+  assert.deepEqual(empty.context, { text: '•', label: 'Context, no user story yet' });
   assert.deepEqual(empty.results, { text: '', label: 'Results, no cases yet' });
   assert.deepEqual(empty.automation, { text: '•', label: 'Automation, no scripts yet' });
   for (const t of ['generate', 'tools', 'settings']) assert.equal(empty[t].text, '', t);
   const rec = { events: new Array(12).fill({}), story: { text: '  ' } };
-  const full = tabIndicators({ recording: rec, results: { testCases: new Array(25).fill({}) }, automation: { files: [{}, {}, {}] }, metadataCount: 0 });
+  const full = tabIndicators({ recording: rec, results: { testCases: new Array(25).fill({}) }, automation: { files: [{}, {}, {}] } });
   assert.deepEqual(full.record, { text: '12', label: 'Record, 12 steps' });
   assert.deepEqual(full.results, { text: '25', label: 'Results, 25 cases' });
   assert.deepEqual(full.automation, { text: '3', label: 'Automation, 3 script files' });
-  // The default pack alone (and a blank story) never marks Context complete; a story or imported metadata does.
+  // The default pack alone (and a blank story) never marks Context complete; a story does.
   assert.equal(full.context.text, '•');
-  assert.deepEqual(tabIndicators({ recording: { events: [{}], story: { text: 'As a rep...' } }, metadataCount: 0 }).context, { text: '✓', label: 'Context, user story added' });
-  assert.deepEqual(tabIndicators({ recording: null, metadataCount: 2 }).context, { text: '✓', label: 'Context, field metadata added' });
-  assert.equal(tabIndicators({ recording: { events: [{}], story: { text: 'x' } }, metadataCount: 1 }).context.label, 'Context, user story and field metadata added');
-  assert.deepEqual(tabIndicators({ recording: { events: [{}] }, results: { testCases: [{}] }, automation: { files: [{}] }, metadataCount: 0 }).results, { text: '1', label: 'Results, 1 case' });
+  assert.deepEqual(tabIndicators({ recording: { events: [{}], story: { text: 'As a rep...' } } }).context, { text: '✓', label: 'Context, user story added' });
+  assert.deepEqual(tabIndicators({ recording: { events: [{}] }, results: { testCases: [{}] }, automation: { files: [{}] } }).results, { text: '1', label: 'Results, 1 case' });
 });
 
 test('UX-03 Next step: Record after stopping, Context, Results with cases', () => {

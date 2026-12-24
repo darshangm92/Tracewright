@@ -19,7 +19,7 @@ function recording(id) {
 
 const CASE = { id: 'TC-001', title: 'Edit the name', type: 'Functional', priority: 'High', steps: [{ step: 1, action: 'Edit it', expected: 'Saved' }], expectedResult: 'Saved' };
 
-/** The automation request the extension builds for the validation-error journey (it creates one Opportunity). */
+/** The automation request the extension builds for the validation-error journey (it creates one Order). */
 function request(framework, language) {
   const s = defaultSettings();
   s.automation = { ...s.automation, framework, language };
@@ -27,8 +27,8 @@ function request(framework, language) {
 }
 
 const CS = request('playwright', 'C#');
-const role = (value, name) => groundLocator({ id: 'L1', strategy: 'role', value, name, steps: [5], framePath: [], shadowPath: [], usedIn: ['Tests/OpportunityTests.cs'] }, CS.grounding);
-const urls = (content, path = 'Tests/OpportunityTests.cs') => groundUrls([{ path, content }], CS.grounding).map((u) => u.value);
+const role = (value, name) => groundLocator({ id: 'L1', strategy: 'role', value, name, steps: [5], framePath: [], shadowPath: [], usedIn: ['Tests/OrderTests.cs'] }, CS.grounding);
+const urls = (content, path = 'Tests/OrderTests.cs') => groundUrls([{ path, content }], CS.grounding).map((u) => u.value);
 const strip = ({ value: _v, ...rest }) => rest;
 
 // ------------------------------------------------------------------ item 7: role words
@@ -69,19 +69,19 @@ test('GRD-02 decision 148: another host, port or scheme, and an unrecorded path 
   assert.deepEqual(urls('var baseUrl = "http://localhost:4311";'), ['http://localhost:4311']);
   assert.deepEqual(urls('var baseUrl = "https://localhost:4310";'), ['https://localhost:4310']);
   assert.deepEqual(urls('var baseUrl = "http://example.test";'), ['http://example.test']);
-  assert.deepEqual(urls('await Page.GotoAsync("http://localhost:4310/lightning/o/Account/list");'), ['http://localhost:4310/lightning/o/Account/list']);
+  assert.deepEqual(urls('await Page.GotoAsync("http://localhost:4310/customers");'), ['http://localhost:4310/customers']);
 });
 
 test('GRD-02 decision 148: a recorded path joined to a variable behaves as before', () => {
-  assert.deepEqual(urls('await Page.GotoAsync(baseUrl + "/lightning/o/Opportunity/new");'), []);
-  assert.deepEqual(urls('await Page.GotoAsync($"{BaseUrl}/lightning/o/Opportunity/list");'), []);
-  assert.deepEqual(urls('await Page.GotoAsync(baseUrl + "/lightning/o/Account/new");'), ['/lightning/o/Account/new']);
-  assert.deepEqual(urls('await Page.GotoAsync($"{BaseUrl}/lightning/o/Case/new");'), ['/lightning/o/Case/new']);
+  assert.deepEqual(urls('await Page.GotoAsync(baseUrl + "/orders/new");'), []);
+  assert.deepEqual(urls('await Page.GotoAsync($"{BaseUrl}/orders");'), []);
+  assert.deepEqual(urls('await Page.GotoAsync(baseUrl + "/customers/new");'), ['/customers/new']);
+  assert.deepEqual(urls('await Page.GotoAsync($"{BaseUrl}/cases/new");'), ['/cases/new']);
 });
 
 // ------------------------------------------------------------------ item 2: a reference inside a URL
 
-const file = (line) => ({ path: 'Tests/OpportunityTests.cs', role: 'spec', content: `using Microsoft.Playwright;\n\npublic class OpportunityTests\n{\n    public async Task TC_001_EditName()\n    {\n        ${line}\n    }\n}\n` });
+const file = (line) => ({ path: 'Tests/OrderTests.cs', role: 'spec', content: `using Microsoft.Playwright;\n\npublic class OrderTests\n{\n    public async Task TC_001_EditName()\n    {\n        ${line}\n    }\n}\n` });
 const processed = (line) => ({
   framework: 'playwright',
   language: 'C#',
@@ -93,28 +93,28 @@ const findings = (r) => [
 ];
 
 test('GRD-02 decision 148: the D100 validation-error line gives exactly one finding, the reference, and stays blocked', () => {
-  const r = processed('await Page.GotoAsync("http://localhost:4310/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view");');
-  assert.deepEqual(findings(r), ['reference <NEW_OPPORTUNITY_ID_1>']);
+  const r = processed('await Page.GotoAsync("http://localhost:4310/orders/<NEW_ORDER_ID_1>");');
+  assert.deepEqual(findings(r), ['reference <NEW_ORDER_ID_1>']);
   assert.equal(executionReadiness(r).overall, 'blocked');
 });
 
 test('GRD-02 decision 148: the same reference on a base URL, or in another spelling, is one finding too', () => {
   for (const line of [
-    'await Page.GotoAsync($"{BaseUrl}/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view");',
-    'await Page.GotoAsync(baseUrl + "/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view");',
-    'await Page.GotoAsync("http://localhost:4310/lightning/r/Opportunity/%3CNEW_OPPORTUNITY_ID_1%3E/view");',
+    'await Page.GotoAsync($"{BaseUrl}/orders/<NEW_ORDER_ID_1>");',
+    'await Page.GotoAsync(baseUrl + "/orders/<NEW_ORDER_ID_1>");',
+    'await Page.GotoAsync("http://localhost:4310/orders/%3CNEW_ORDER_ID_1%3E");',
   ]) {
     const r = processed(line);
-    assert.deepEqual(findings(r), ['reference <NEW_OPPORTUNITY_ID_1>'], line);
+    assert.deepEqual(findings(r), ['reference <NEW_ORDER_ID_1>'], line);
     assert.equal(executionReadiness(r).overall, 'blocked', line);
   }
 });
 
 test('GRD-02 decision 148: a reference the request never gave is one finding; the rest of its URL is still checked', () => {
-  assert.deepEqual(findings(processed('await Page.GotoAsync("http://localhost:4310/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_2>/view");')), ['reference <NEW_OPPORTUNITY_ID_2>']);
-  assert.deepEqual(findings(processed('await Page.GotoAsync($"{BaseUrl}/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_2>/view");')), ['reference <NEW_OPPORTUNITY_ID_2>']);
-  const other = processed('await Page.GotoAsync("http://localhost:4311/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view");');
-  assert.deepEqual(findings(other), ['url http://localhost:4311/lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view', 'reference <NEW_OPPORTUNITY_ID_1>'], 'another host is its own fault');
-  const path = processed('await Page.GotoAsync("http://localhost:4310/lightning/r/Account/<NEW_OPPORTUNITY_ID_1>/view");');
+  assert.deepEqual(findings(processed('await Page.GotoAsync("http://localhost:4310/orders/<NEW_ORDER_ID_2>");')), ['reference <NEW_ORDER_ID_2>']);
+  assert.deepEqual(findings(processed('await Page.GotoAsync($"{BaseUrl}/orders/<NEW_ORDER_ID_2>");')), ['reference <NEW_ORDER_ID_2>']);
+  const other = processed('await Page.GotoAsync("http://localhost:4311/orders/<NEW_ORDER_ID_1>");');
+  assert.deepEqual(findings(other), ['url http://localhost:4311/orders/<NEW_ORDER_ID_1>', 'reference <NEW_ORDER_ID_1>'], 'another host is its own fault');
+  const path = processed('await Page.GotoAsync("http://localhost:4310/customers/<NEW_ORDER_ID_1>");');
   assert.equal(findings(path).length, 2, 'a path that no recorded URL has is its own fault');
 });

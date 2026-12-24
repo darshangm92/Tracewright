@@ -1,67 +1,42 @@
 // Release 7.1 first run (SPEC section 18): UX-01 ready line (owner decision 58) and UX-02 getting-started checklist
 // (owner decisions 59 and 60). Pure module: the panel renders it, the worker stores the milestones.
 
-/**
- * Owner decision 58: the local test pages Tracewright recognizes as ready, explicitly: the fixture server of this
- * repository (`npm run fixtures`, TEST-02) on its two ports. Nothing else that is not Salesforce is ever "ready".
- */
-export const LOCAL_TEST_ORIGINS = Object.freeze([
-  'http://localhost:4310', 'http://localhost:4311', 'http://127.0.0.1:4310', 'http://127.0.0.1:4311',
-]);
-
-/** UX-02 step 1: the org types a user may start with (never Production). */
-export const SUPPORTED_ORG_TYPES = Object.freeze(['Sandbox', 'Developer', 'Scratch', 'Trailhead']);
-
 /** UX-02 / owner decision 60: the durable milestones, one per checklist step. */
-export const MILESTONES = Object.freeze(['org', 'recorded', 'provider', 'generated']);
+export const MILESTONES = Object.freeze(['site', 'recorded', 'provider', 'generated']);
 
 /** UX-02 step 2: a stopped recording counts once it has at least this many steps. */
 export const MIN_RECORDED_STEPS = 3;
 
-/** UX-01 / owner decision 58 Is this URL one of the approved local test pages? */
-export function isLocalTestPage(url) {
-  let u;
-  try { u = new URL(String(url || '')); } catch { return false; }
-  return LOCAL_TEST_ORIGINS.includes(u.origin);
-}
-
 /**
  * UX-01 / owner decision 58 The compact ready line of the Record tab, or null when the page is not ready (another
- * message explains why) or a recording runs.
- * - A Salesforce page where recording can start: `Ready to record · <Org type> org · <host>`.
- * - An approved local test page: `Ready · Local test page`.
- * - Any other page: null (never labeled ready because Start happens to be enabled).
- * @param {{url:string, org:{isSalesforce:boolean, orgType:string, host:string}, guard:{blocked:boolean}, active:boolean}} o
+ * message explains why) or a recording runs. A page is ready only when Start would work: a local page, or a test site
+ * the user allowed (decision 163).
+ * @param {{site:{kind:string, host:string}, allowed:boolean, active:boolean}} o
  * @returns {{text:string, hint:string}|null}
  */
 export function readyLine(o) {
-  if (o.active || !/^https?:/.test(o.url || '')) return null;
-  const hint = 'Steps appear below as you work.';
-  if (o.org.isSalesforce) {
-    if (o.guard.blocked) return null;
-    return { text: `Ready to record · ${o.org.orgType} org · ${o.org.host}`, hint };
-  }
-  return isLocalTestPage(o.url) ? { text: 'Ready · Local test page', hint } : null;
+  if (o.active || !o.allowed || !o.site || o.site.kind === 'none') return null;
+  return { text: `Ready to record · ${o.site.kind === 'local' ? 'Local page' : 'Test site'} · ${o.site.host}`, hint: 'Steps appear below as you work.' };
 }
 
 /**
  * UX-02 / owner decision 60 The checklist from real state. A step is done when its durable milestone is stored, or,
  * for steps 1 and 3, when the live state shows it now (the panel then asks the worker to store the milestone).
  * Steps 2 and 4 come from milestones only: clearing the recording or the results never unticks them.
- * @param {{orgType:string, milestones:any, keySaved:boolean, localReady:boolean}} s
+ * @param {{siteReady:boolean, milestones:any, keySaved:boolean, localReady:boolean}} s
  */
 export function checklistState(s) {
   const m = (s.milestones && s.milestones.done) || {};
-  const live = { org: SUPPORTED_ORG_TYPES.includes(s.orgType), provider: !!s.keySaved || !!s.localReady };
+  const live = { site: !!s.siteReady, provider: !!s.keySaved || !!s.localReady };
   const steps = [
-    { id: 'org', title: 'Open a Salesforce sandbox, Developer, scratch or Trailhead page', done: !!m.org || live.org },
+    { id: 'site', title: 'Open the web app you want to test', done: !!m.site || live.site },
     { id: 'recorded', title: 'Record a short flow', done: !!m.recorded },
     { id: 'provider', title: 'Choose how to generate', done: !!m.provider || live.provider },
     { id: 'generated', title: 'Generate test cases', done: !!m.generated },
   ];
   const doneCount = steps.filter((x) => x.done).length;
   // Live states not stored yet: the panel asks the worker to store them (the worker checks them again).
-  const toStore = ['org', 'provider'].filter((id) => live[id] && !m[id]);
+  const toStore = ['site', 'provider'].filter((id) => live[id] && !m[id]);
   return { steps, doneCount, allDone: doneCount === steps.length, toStore };
 }
 

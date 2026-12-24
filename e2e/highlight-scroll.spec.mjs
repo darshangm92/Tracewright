@@ -1,9 +1,8 @@
 // AUTO-08 owner decision 135: Highlight's outlines sit on their elements after Highlight scrolls to the target, and keep
-// sitting there while the page or a scroll container scrolls and while the window or the element is resized. Found on a
-// real org (decision 132, T6): in the New Opportunity dialog, whose body scrolls inside itself, the solid outline stayed
-// where the element had been. Alignment is measured on rendered pixels: the outline's colour must be drawn in its 3 px
+// sitting there while the page or a scroll container scrolls and while the window or the element is resized. In a
+// dialog whose body scrolls inside itself, the solid outline once stayed where the element had been. Alignment is measured on rendered pixels: the outline's colour must be drawn in its 3 px
 // border on all four sides of the element's own box. Decision 129's counts, boxes and target are unchanged.
-// All markup here is INVENTED and lives in this test (never in test-pages/ or test-pages-org/).
+// All markup here is INVENTED and lives in this test (never in test-pages/).
 import { test, expect, openFixture } from './fixtures.mjs';
 
 /** The outline colour of a solid box (#b42318), as in content/verifier.js. */

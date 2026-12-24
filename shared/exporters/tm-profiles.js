@@ -16,7 +16,6 @@ export const SOURCES = {
   id: 'Case ID',
   title: 'Title',
   module: 'Module',
-  sfObject: 'Salesforce object',
   type: 'Type',
   priority: 'Priority',
   priorityNumber: 'Priority as a number (High 1, Medium 2, Low 3)',
@@ -140,7 +139,6 @@ function caseValue(c, source, extra) {
     case 'id': return c.id;
     case 'title': return c.title;
     case 'module': return c.module;
-    case 'sfObject': return c.sfObject;
     case 'type': return c.type;
     case 'priority': return c.priority;
     case 'priorityNumber': return PRIORITY_NUMBER[c.priority] || '';
@@ -241,7 +239,7 @@ export function mappingGuide(profile, o) {
   ];
   if (profile.tool === 'xray-cloud') {
     lines.push('', 'Xray Cloud: Test Case Importer > CSV. Map Issue Id, Summary and Test Type (required). Rows with the same Issue Id become one test; the Action, Data and Result columns are its manual steps. Preconditions are in the Description; they do not create Precondition issues.',
-      'Record the mapping that worked in docs/sandbox-validation.md (section I) so this profile can be marked tenant-confirmed.');
+      'When the import works, keep the mapping with your team: this profile has not been confirmed on a real Xray tenant yet.');
   }
   if (profile.tool === 'zephyr-scale') {
     // Owner decision 139: what the Zephyr Scale Cloud wizard did with this file.

@@ -11,7 +11,7 @@ import { mergeVerification } from '../../../shared/execution-readiness.js';
 import { masking } from '../../../shared/dual.js';
 import { buildFixRequest } from '../../../background/fix-input.js';
 import { h, setChildren, message, copyText, announce } from '../../lib/ui.js';
-import { state, sendMessage, jobRunning, setLocal, effectiveSfConfig, keyBlock } from '../../lib/store.js';
+import { state, sendMessage, jobRunning, setLocal, effectiveSiteConfig, keyBlock } from '../../lib/store.js';
 import { startModelJob } from '../../lib/budget.js';
 import { unpricedNote } from '../../../background/llm/usage.js';
 
@@ -124,7 +124,7 @@ export async function verifyOnly(ids) {
   const list = ((run && run.locators) || []).filter((l) => ids.includes(l.id));
   if (!list.length || ui.busy || jobRunning()) return;
   if (state.tab.id == null) {
-    setMsg('error', 'No page to check: open the recorded Salesforce page in this tab, then verify.');
+    setMsg('error', 'No page to check: open the recorded page in this tab, then verify.');
     refresh();
     return;
   }
@@ -185,7 +185,7 @@ function pendingView(run) {
       : p.occurrences === 0 ? 'The code to replace was not found in the files that use this locator.' : '';
   const accept = async () => {
     if (!acceptable) return; // decisions 33 and 36: never patch the code without a confirmed live check
-    const cfg = effectiveSfConfig();
+    const cfg = effectiveSiteConfig();
     const out = applyLocatorFix(run, { locatorId: p.locatorId, locator: p.locator, oldCode: p.oldCode, newCode: p.newCode }, { unstablePatterns: cfg.unstablePatterns });
     if (!out.ok) { setMsg('error', out.error); refresh(); return; }
     await saveRun({ ...out.run, pendingFix: undefined });

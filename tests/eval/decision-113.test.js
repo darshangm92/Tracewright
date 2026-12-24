@@ -16,8 +16,8 @@ test('decision 113 locators of every framework and language are read from the co
   [['frame', 'iframe[name="sb"]'], ['role', 'button', 'Calculate'], ['xpath', "//a[.='x']"], ['label', 'Amount']]);
   assert.deepEqual(uses('page.get_by_role("option", name="Web", exact=True).click()\nvisible_unique(driver, (By.CSS_SELECTOR, "#f > input"))\ndriver.find_element(By.XPATH, "//b")', 'Python'),
     [['role', 'option', 'Web'], ['css', '#f > input'], ['xpath', '//b']]);
-  assert.deepEqual(uses('var d = Page.GetByRole(AriaRole.Dialog, new() { Name = "New Opportunity", Exact = true });\nVisibleUnique(driver, By.CssSelector("nav[role=\'navigation\']"));', 'C#'),
-    [['role', 'dialog', 'New Opportunity'], ['css', "nav[role='navigation']"]]);
+  assert.deepEqual(uses('var d = Page.GetByRole(AriaRole.Dialog, new() { Name = "New Order", Exact = true });\nVisibleUnique(driver, By.CssSelector("nav[role=\'navigation\']"));', 'C#'),
+    [['role', 'dialog', 'New Order'], ['css', "nav[role='navigation']"]]);
   assert.deepEqual(uses('page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Save").setExact(true)).click();\nd.findElements(By.cssSelector("[data-testid=\\"save\\"]"));', 'Java'),
     [['role', 'button', 'Save'], ['css', '[data-testid="save"]']]);
 });
@@ -51,17 +51,17 @@ test('decision 113 the four groups: used, not used, not listed, unresolved', () 
   const loc = (strategy, value, name = '', framePath = []) => ({ strategy, value, name, framePath, shadowPath: [] });
   const declared = [
     { id: 'L1', locator: loc('role', 'button', 'Save') },
-    { id: 'L2', locator: loc('role', 'textbox', 'Close Date') },
+    { id: 'L2', locator: loc('role', 'textbox', 'Delivery Date') },
     { id: 'L3', locator: loc('css', '/* TODO: Amount locator */') },
     { id: 'L4', locator: null, rejected: 'no value' },
     { id: 'L5', locator: loc('role', 'button', 'Calculate', [{ selector: '#sb' }]) },
-    { id: 'L6', locator: loc('css', 'lightning-spinner', '', [{ selector: '#sb' }]) },
+    { id: 'L6', locator: loc('css', 'c-spinner', '', [{ selector: '#sb' }]) },
   ];
   const src = `page.getByRole('button', { name: 'Save', exact: true });
-// page.getByRole('textbox', { name: 'Close Date' })
+// page.getByRole('textbox', { name: 'Delivery Date' })
 page.locator('/* TODO: Amount locator */');
 page.frameLocator('#sb').getByRole('button', { name: 'Calculate' });
-page.locator('lightning-spinner');
+page.locator('c-spinner');
 page.getByRole('button', { name: 'Edit' }); page.getByRole('button', { name: 'Edit' });
 page.locator(selector);`;
   const r = reconcile(declared, [{ file: 'a.spec.ts', uses: locatorUses(src, 'TypeScript'), commented: commentedUses(src, 'TypeScript') }]);

@@ -10,7 +10,7 @@ let root = null;
 
 function label(r) {
   if (r.name) return r.name;
-  const what = r.context && (r.context.objectApiName || r.context.pageType);
+  const what = r.context && (r.context.heading || r.context.path);
   return `${what || 'Run'}, ${new Date(r.createdAt).toLocaleString()}`;
 }
 

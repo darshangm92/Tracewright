@@ -12,9 +12,8 @@ function suiteWithOutline() {
     ...s.testCases[0],
     id: 'TC-003',
     title: 'Discount above the approval threshold',
-    module: 'Quote Line Editor',
-    sfObject: 'SBQQ__Quote__c',
-    type: 'Pricing & Calculation',
+    module: 'Cart editor',
+    type: 'Calculation',
     acceptanceCriteria: ['AC-1', 'AC-2'],
     testData: ['Additional Disc. (%) = 10', 'Additional Disc. (%) = 60', 'Product Code = WID-100'],
     steps: [
@@ -29,15 +28,15 @@ function suiteWithOutline() {
 test('EXP-05 decision 25: a repeated test data field makes an Outline; tags and cells are escaped', () => {
   assert.equal(outlineExamples(['A = 1', 'B = 2']), null);
   assert.deepEqual(outlineExamples(['A = 1', 'A = 2', 'B = x', 'B = y', 'B = z']), { columns: ['A', 'B'], rows: [['1', 'x'], ['2', 'y'], ['', 'z']] });
-  assert.equal(tag('Permissions & Sharing'), '@Permissions-Sharing');
+  assert.equal(tag('Permissions'), '@Permissions');
   assert.equal(tag('Edge Case'), '@Edge-Case');
   assert.equal(tableCell('a|b\\c'), 'a\\|b\\\\c');
 });
 
 test('EXP-05 decision 24: one feature file per module (golden)', () => {
   const files = testCasesToGherkin(suiteWithOutline().testCases);
-  assert.deepEqual(files.map((f) => f.filename), ['opportunities.feature', 'quote-line-editor.feature']);
-  assert.match(files[0].text, /^Feature: Opportunities\n/);
+  assert.deepEqual(files.map((f) => f.filename), ['orders.feature', 'cart-editor.feature']);
+  assert.match(files[0].text, /^Feature: Orders\n/);
   assert.match(files[1].text, /Scenario Outline: Discount above/);
   assert.match(files[1].text, /When Enter "<Additional Disc\. \(%\)>" in/);
   golden('testcases.feature.txt', gherkinToText(files));
@@ -57,20 +56,20 @@ test('EXP-06 RTM as CSV matrix and Markdown list (golden)', () => {
 
 function sampleRecording() {
   return {
-    id: 'rec-1', name: 'Opportunity edit', tags: ['smoke'], active: false, tabId: 7,
-    org: { host: 'acme--uat.sandbox.lightning.force.com', orgType: 'Sandbox' }, lang: 'en-US',
+    id: 'rec-1', name: 'Order edit', tags: ['smoke'], active: false, tabId: 7,
+    site: { host: 'shop.example.test', origin: 'https://shop.example.test', kind: 'site' }, lang: 'en-US',
     startedAt: Date.UTC(2026, 11, 4, 9, 30), stoppedAt: Date.UTC(2026, 11, 4, 9, 35),
     events: [
-      { id: 'e1', type: 'navigate', url: 'https://acme--uat.sandbox.lightning.force.com/lightning/r/Opportunity/006Hn00000AbCdEIAV/view', ts: 1, framePath: [], target: null },
+      { id: 'e1', type: 'navigate', url: 'https://shop.example.test/orders/1042', ts: 1, framePath: [], target: null },
       { id: 'e2', type: 'change', value: 'jane.doe@example.com', target: { tag: 'input', label: 'Email', candidates: [] }, ts: 2, comment: 'use a new contact' },
       { id: 'e3', type: 'change', value: '<MASKED>', masked: true, target: { tag: 'input', label: 'Password' }, ts: 3 },
       { id: 'e4', type: 'note', text: 'Ask the approver by phone 555-201-3344', ts: 4 },
       { id: 'e5', type: 'click', target: { role: 'button', accessibleName: 'Save' }, ts: 5, ignored: true },
     ],
-    snapshots: [{ url: 'https://x/a', takenAt: 10, context: { objectApiName: 'Opportunity' }, fields: [] }],
+    snapshots: [{ url: 'https://x/a', takenAt: 10, context: { path: '/orders/1042', heading: 'Order' }, fields: [] }],
     warnings: [],
     story: { text: 'As a rep I update contacts.\nAC1: Email is saved' },
-    runningUser: { profile: 'Sales User', permissionSets: 'CPQ User', role: '' },
+    runningUser: { role: 'Sales manager' },
   };
 }
 
@@ -98,7 +97,7 @@ test('REC-08 import validates the file and drops unknown step types', () => {
   const ok = recordingFromJson(recordingToJson(sampleRecording(), { exportedAt: 'x' }));
   assert.equal(ok.ok, true);
   assert.equal(ok.recording.events.length, 5);
-  assert.equal(ok.recording.runningUser.profile, 'Sales User');
+  assert.equal(ok.recording.runningUser.role, 'Sales manager');
   const bad = JSON.parse(recordingToJson(sampleRecording(), { exportedAt: 'x' }));
   bad.recording.events.push({ id: 'z', type: 'teleport' });
   const r = recordingFromJson(JSON.stringify(bad));
@@ -109,20 +108,20 @@ test('REC-08 import validates the file and drops unknown step types', () => {
   assert.match(recordingFromJson(JSON.stringify({ format: 'tracewright-recording', version: 2 })).error, /version 2/);
 });
 
-test('REC-08 combine appends B with new ids, merges snapshots and warns on different orgs', () => {
+test('REC-08 combine appends B with new ids, merges snapshots and warns on different sites', () => {
   const a = sampleRecording();
-  const b = { ...sampleRecording(), name: 'Quote', org: { host: 'other.sandbox.lightning.force.com', orgType: 'Sandbox' }, story: { text: '' },
-    snapshots: [{ url: 'https://x/a', takenAt: 20, context: { objectApiName: 'Quote' } }, { url: 'https://x/b', takenAt: 15, context: {} }] };
+  const b = { ...sampleRecording(), name: 'Quote', site: { host: 'other.example.test', origin: 'https://other.example.test', kind: 'site' }, story: { text: '' },
+    snapshots: [{ url: 'https://x/a', takenAt: 20, context: { path: '/quotes/7' } }, { url: 'https://x/b', takenAt: 15, context: {} }] };
   let n = 0;
   const c = combineRecordings(a, b, () => `new-${++n}`);
   assert.equal(c.events.length, 10);
   assert.equal(c.events[5].id, 'new-1');
   assert.equal(c.id, 'new-6');
-  assert.equal(c.name, 'Opportunity edit + Quote');
+  assert.equal(c.name, 'Order edit + Quote');
   assert.deepEqual(c.snapshots.map((s) => [s.url, s.takenAt]), [['https://x/b', 15], ['https://x/a', 20]]);
-  assert.match(c.warnings[0], /different orgs/);
+  assert.match(c.warnings[0], /different sites/);
   assert.equal(c.story.text, a.story.text);
   const e = libraryEntry(c, 123);
-  assert.equal(e.object, 'Quote');
+  assert.deepEqual([e.host, e.page], ['shop.example.test', '/quotes/7']);
   assert.equal(e.steps, 10);
 });

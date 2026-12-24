@@ -4,13 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { groundingEvidence, groundUrls } from '../shared/grounding.js';
 import { codeIssues, codeIssueLines, scriptArchive, CODE_CHECK_TITLE } from '../shared/automation.js';
-import { sfConfig } from '../shared/dual.js';
+import { siteConfig } from '../shared/dual.js';
 
 const evidence = (extra = {}) => groundingEvidence({
-  steps: [{ type: 'navigate', url: 'https://acme--qa.sandbox.my.salesforce.com/lightning/o/Opportunity/list' }],
+  steps: [{ type: 'navigate', url: 'https://shop.example.test/orders' }],
   framework: 'playwright',
   language: 'TypeScript',
-  sfConfig,
+  siteConfig,
   ...extra,
 });
 const urls = (code, ev) => groundUrls([{ path: 'a.spec.ts', content: code }], ev).map((u) => u.value);
@@ -18,24 +18,24 @@ const urls = (code, ev) => groundUrls([{ path: 'a.spec.ts', content: code }], ev
 test('GRD-02 decision 157: an origin that appears only in the prompt text is reported; a recorded one is not', () => {
   const ev = evidence({ promptText: 'TC-001 Open https://invented.example.com/start and sign in.' });
   assert.deepEqual(urls("const BASE = 'https://invented.example.com';", ev), ['https://invented.example.com']);
-  assert.deepEqual(urls("const BASE = 'https://acme--qa.sandbox.my.salesforce.com';", ev), []);
+  assert.deepEqual(urls("const BASE = 'https://shop.example.test';", ev), []);
 });
 
 test('GRD-02 decision 157: a full URL the prompt gave stays known, and so does the origin of a frame', () => {
   const ev = evidence({
     promptText: 'Open https://invented.example.com/start now.',
-    steps: [{ type: 'click', url: 'https://a.example.com/x', frame: { url: 'https://frame.example.com/apex/sb' } }],
+    steps: [{ type: 'click', url: 'https://a.example.com/x', frame: { url: 'https://frame.example.com/cart-nested' } }],
   });
   assert.deepEqual(urls("await page.goto('https://invented.example.com/start');", ev), []);
   assert.deepEqual(urls("const F = 'https://frame.example.com';", ev), []);
 });
 
 test('AUTO-06 decision 157: a finding names the file and line, says what to change and shows the code', () => {
-  const code = ['export class OpportunityListPage {', "  newButton = this.page.getByRole('button', { name: 'New', exact: true }).first();", '}'].join('\n');
-  const issues = codeIssues([{ name: 'OpportunityListPage.ts', content: code }]);
+  const code = ['export class OrderListPage {', "  newButton = this.page.getByRole('button', { name: 'New', exact: true }).first();", '}'].join('\n');
+  const issues = codeIssues([{ name: 'OrderListPage.ts', content: code }]);
   assert.equal(issues.length, 1);
   const [line] = codeIssueLines({ issues });
-  assert.match(line, /^OpportunityListPage\.ts line 2: takes the first, last or n-th match/);
+  assert.match(line, /^OrderListPage\.ts line 2: takes the first, last or n-th match/);
   assert.match(line, /Remove the \.first\(\), \.last\(\) or \.nth\(\) part/);
   assert.doesNotMatch(line, /Decision \d/);
   assert.ok(line.endsWith("Code: newButton = this.page.getByRole('button', { name: 'New', exact: true }).first();"), line);
@@ -44,7 +44,7 @@ test('AUTO-06 decision 157: a finding names the file and line, says what to chan
 test('AUTO-05 decision 157: a line with a login value or a session URL is reported without its code', () => {
   const issues = codeIssues([{ name: 'a.spec.ts', content: [
     "await page.locator('.user').first().fill('qa.user@acme.com');",
-    "await page.goto('https://x.my.salesforce.com/secur/frontdoor.jsp?sid=00D'); await page.locator('.x').first().click();",
+    "await page.goto('https://shop.example.test/start?sid=8f3a9c21d7'); await page.locator('.x').first().click();",
   ].join('\n') }], { loginValues: ['qa.user@acme.com'] });
   assert.deepEqual(issues.map((i) => i.check).sort(), ['credential', 'first', 'first', 'session']);
   for (const l of codeIssueLines({ issues })) assert.doesNotMatch(l, /Code:|qa\.user|sid=/);

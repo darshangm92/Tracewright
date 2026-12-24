@@ -17,14 +17,12 @@ test('CON-01 Manifest V3, minimum Chrome 116, module service worker', () => {
 
 test('SEC-05 LLM-10 LLM-13 exact permission list and narrow host permissions', () => {
   assert.deepEqual([...manifest.permissions].sort(), ['activeTab', 'scripting', 'sidePanel', 'storage', 'tabs', 'unlimitedStorage', 'webRequest']);
-  assert.deepEqual(manifest.host_permissions, [
-    'https://api.groq.com/*', 'https://*.force.com/*', 'https://*.salesforce.com/*', 'https://*.salesforce-setup.com/*',
-    'https://*.visualforce.com/*', 'https://*.site.com/*', 'http://localhost/*', 'http://127.0.0.1/*',
-  ]);
+  assert.deepEqual(manifest.host_permissions, ['https://api.groq.com/*', 'http://localhost/*', 'http://127.0.0.1/*']);
+  // Decision 163 (item 10): no site is granted at install. Each one is asked for by its own origin when the user allows it.
   // LLM-10 / owner decision 50: the IPv6 loopback for a local model is optional, asked for only when the user enters it.
   // LLM-13 / decision 65: each added cloud provider's host is optional, asked for when its key is saved.
   assert.deepEqual(manifest.optional_host_permissions, [
-    '<all_urls>', 'http://[::1]/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*',
+    '<all_urls>', 'https://*/*', 'http://*/*', 'http://[::1]/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*',
     'https://generativelanguage.googleapis.com/*', 'https://openrouter.ai/*',
   ]);
 });
@@ -34,6 +32,7 @@ test('REC-02 content scripts run in every frame, in the order the worker injects
   assert.equal(cs.all_frames, true);
   assert.equal(cs.match_origin_as_fallback, true);
   assert.deepEqual(cs.js, CONTENT_FILES);
+  assert.deepEqual(cs.matches, ['http://localhost/*', 'http://127.0.0.1/*'], 'other sites get the scripts when the user allows them');
   for (const f of CONTENT_FILES) assert.ok(statSync(path.join(root, f)).isFile(), f);
 });
 
@@ -72,14 +71,14 @@ test('SEC-07 / CON-05 LLM-10 LLM-13 extension code calls no hosts other than the
       const p = path.join(d, e.name);
       if (e.isDirectory()) walk(p);
       else if (e.name.endsWith('.js')) {
-        for (const m of readFileSync(p, 'utf8').matchAll(/https?:\/\/([a-z0-9.-]+)/gi)) hosts.add(m[1].toLowerCase().replace(/\.+$/, ''));
+        for (const m of readFileSync(p, 'utf8').matchAll(/https?:\/\/([a-z0-9][a-z0-9.-]*)/gi)) hosts.add(m[1].toLowerCase().replace(/\.+$/, ''));
       }
     }
   };
   ['background', 'content', 'shared', 'sidepanel'].forEach((d) => walk(path.join(root, d)));
   // localhost and 127.0.0.1: fixtures, LLM-12 and the LLM-10 local model (owner decision 50: loopback only).
   // LLM-13 / decision 65: the cloud model providers (each optional host permission is granted at runtime).
-  const allowed = new Set(['api.groq.com', 'api.anthropic.com', 'api.openai.com', 'generativelanguage.googleapis.com', 'openrouter.ai', 'localhost', '127.0.0.1', 'x.force.com']);
+  const allowed = new Set(['api.groq.com', 'api.anthropic.com', 'api.openai.com', 'generativelanguage.googleapis.com', 'openrouter.ai', 'localhost', '127.0.0.1', 'shop.example.test', 'test.example.com']);
   for (const h of hosts) assert.ok(allowed.has(h), `unexpected host in extension code: ${h}`);
 });
 

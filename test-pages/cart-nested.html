@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Line editor fixture (nested shadow roots)</title>
+  <style>body { font: 14px/1.4 system-ui, sans-serif; margin: 8px; }</style>
+</head>
+<body>
+  <!-- TEST-02 second cart fixture, served at /cart-nested?frame=1: every part sits in its own open shadow root, so a plain
+       querySelectorAll from the document finds none of it. The table's rows and cells have no table roles. -->
+  <cart-fixture-app></cart-fixture-app>
+  <script>
+  (function () {
+    'use strict';
+    const PRODUCTS = [
+      { code: 'WID-100', name: 'Widget Standard', price: 100 },
+      { code: 'WID-300', name: 'Widget Lite', price: 60 },
+      { code: 'HUB-500', name: 'Controller Hub', price: 500, bundle: true },
+    ];
+    const lines = [
+      { code: 'WID-100', name: 'Widget Standard', qty: 10, price: 100 },
+      { code: 'WID-200', name: 'Widget Premium', qty: 5, price: 250 },
+      { code: 'HUB-500', name: 'Controller Hub', qty: 1, price: 500, bundle: true },
+    ];
+    const COLS = [
+      ['productCode', 'Product Code'], ['productName', 'Product Name'], ['quantity', 'Quantity'],
+      ['netTotal', 'Net Total'],
+    ];
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    const net = (l) => (l.qty * l.price).toFixed(2);
+    const BTN_CSS = 'c-button { display: inline-block; border: 1px solid #98a2b3; border-radius: 4px; padding: 3px 10px; cursor: pointer; }';
+    const pb = (id, label) => `<c-button role="button" tabindex="0" id="${id}">${esc(label)}</c-button>`;
+
+    function shadow(el, html) {
+      const root = el.shadowRoot || el.attachShadow({ mode: 'open' });
+      root.innerHTML = html;
+      return root;
+    }
+    function fire(el, name, detail) {
+      el.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+    }
+
+    customElements.define('cart-custom-action', class extends HTMLElement {
+      connectedCallback() {
+        const name = this.getAttribute('name') || '';
+        if (name === 'Separator') { shadow(this, '<span style="display:inline-block;width:1px;height:20px;background:#d0d5dd"></span>'); return; }
+        const root = shadow(this, `<style>${BTN_CSS}</style>${pb('mainButton', name)}`);
+        root.getElementById('mainButton').addEventListener('click', () => fire(this, 'cart-action', name));
+      }
+    });
+
+    customElements.define('cart-line-actions', class extends HTMLElement {
+      connectedCallback() {
+        const names = (this.getAttribute('actions') || '').split('|').filter(Boolean);
+        shadow(this, names.map((n, i) => `<button type="button" id="actionButton${i}" name="${esc(n)}">&#8942;</button>`).join(''));
+      }
+    });
+
+    customElements.define('cart-table-header', class extends HTMLElement {
+      connectedCallback() {
+        shadow(this, `<style>:host { display: table-row; } .th { display: table-cell; font-weight: 600; padding: 4px 8px; text-transform: uppercase; }</style>`
+          + COLS.map(([f, l]) => `<div class="th" role="columnheader" data-field="${f}">${l}</div>`).join('') + '<div class="th" role="columnheader"></div>');
+      }
+    });
+
+    customElements.define('cart-table-row', class extends HTMLElement {
+      connectedCallback() {
+        const l = lines[Number(this.dataset.index)];
+        const actions = l.bundle ? 'Reconfigure Line|Clone Line|Delete Line' : 'Add To Favorites|Clone Line|Delete Line|View Rate Card';
+        const root = shadow(this, `<style>:host { display: table-row; } .td { display: table-cell; border: 1px solid #d0d5dd; padding: 4px 8px; } input { width: 70px; }</style>
+          <div class="td" role="gridcell" data-field="productCode">${esc(l.code)}</div>
+          <div class="td" role="gridcell" data-field="productName">${esc(l.name)}</div>
+          <div class="td" role="gridcell" data-field="quantity"><input type="number" aria-label="Quantity" value="${l.qty}"></div>
+          <div class="td" role="gridcell" data-field="netTotal">${net(l)}</div>
+          <div class="td" role="gridcell"><cart-line-actions actions="${actions}"></cart-line-actions></div>`);
+        root.querySelector('input').addEventListener('change', (e) => { l.qty = Number(e.target.value); });
+      }
+    });
+
+    customElements.define('cart-table', class extends HTMLElement {
+      connectedCallback() { this.render(); }
+      render() {
+        shadow(this, `<style>:host { display: table; border-collapse: collapse; }</style><cart-table-header role="row"></cart-table-header>`
+          + lines.map((_, i) => `<cart-table-row role="row" data-index="${i}"></cart-table-row>`).join(''));
+      }
+    });
+
+    customElements.define('cart-fixture-app', class extends HTMLElement {
+      connectedCallback() {
+        if (this.shadowRoot) return;
+        this.attachShadow({ mode: 'open' });
+        this.addEventListener('cart-action', (e) => this.action(e.detail));
+        this.screen = 'lines';
+        this.render();
+      }
+
+      action(name) {
+        if (name === 'Calculate') this.calculate();
+        if (name === 'Add Products') { this.screen = 'select'; this.render(); }
+      }
+
+      render() {
+        const root = this.shadowRoot;
+        const css = `<style>${BTN_CSS} .toolbar { display: flex; gap: 6px; margin-bottom: 8px; align-items: center; }
+          .spinner { position: fixed; inset: 0; background: rgba(255,255,255,.6); }</style>`;
+        if (this.screen === 'lines') {
+          root.innerHTML = css + `
+            <div class="toolbar">${['Add Group', 'Ungroup', 'Separator', 'Delete Lines', 'Quick Save', 'Calculate', 'Cancel', 'Save']
+              .map((n) => `<cart-custom-action name="${n}"></cart-custom-action>`).join('')}</div>
+            <input type="search" placeholder="Search Products" style="display:none">
+            <cart-table role="grid" aria-label="Cart lines"></cart-table>
+            <div class="toolbar"><cart-custom-action name="Add Products"></cart-custom-action></div>`;
+        } else if (this.screen === 'select') {
+          root.innerHTML = css + `<cart-product-lookup></cart-product-lookup>`;
+          const lookup = root.querySelector('cart-product-lookup');
+          const lr = shadow(lookup, `<style>${BTN_CSS}</style>
+            <input type="search" placeholder="Search Products" aria-label="Search Products">
+            ${PRODUCTS.map((p) => `<cart-table-row name="${esc(p.name)}"><label><input type="checkbox" aria-label="Select ${p.code}" data-code="${p.code}"> ${esc(p.code)} ${esc(p.name)}</label></cart-table-row>`).join('')}
+            <div class="toolbar">${pb('plSelect', 'Select')}${pb('plSelectMore', 'Select & Add More')}${pb('plCancel', 'Cancel')}</div>`);
+          lr.getElementById('plSelect').addEventListener('click', () => {
+            const picked = [...lr.querySelectorAll('input[type=checkbox]:checked')].map((c) => PRODUCTS.find((p) => p.code === c.dataset.code));
+            this.pendingBundle = picked.find((p) => p.bundle) || null;
+            for (const p of picked.filter((x) => !x.bundle)) lines.push({ code: p.code, name: p.name, qty: 1, price: p.price });
+            this.screen = this.pendingBundle ? 'configure' : 'lines';
+            this.render();
+          });
+        } else {
+          root.innerHTML = css + `<cart-product-config></cart-product-config>`;
+          const config = root.querySelector('cart-product-config');
+          const cr = shadow(config, `<style>${BTN_CSS}</style>
+            <h2>Configure Products: Controller Hub</h2>
+            <cart-custom-actions></cart-custom-actions>
+            <cart-product-feature name="Panels">
+              <cart-table-row name="Panel A"><cart-table-cell-select><c-checkbox id="checkbox" role="checkbox" aria-checked="false" aria-label="Panel A" tabindex="0">&#9744;</c-checkbox></cart-table-cell-select>
+                <cart-option-cell item="record.quantity"><input type="number" aria-label="Quantity" value="1"></cart-option-cell></cart-table-row>
+            </cart-product-feature>
+            <cart-attribute-item label="Color"><label for="color">Color</label> <select id="color"><option>Blue</option><option>Green</option></select></cart-attribute-item>
+            <div class="toolbar">${pb('pcSave', 'Save')}${pb('pcCancel', 'Cancel')}</div>`);
+          shadow(cr.querySelector('cart-custom-actions'), `<style>${BTN_CSS}</style>${pb('firstItem', 'Apply Rules')}`);
+          cr.getElementById('checkbox').addEventListener('click', (e) => {
+            const c = e.currentTarget;
+            c.setAttribute('aria-checked', c.getAttribute('aria-checked') === 'true' ? 'false' : 'true');
+          });
+          cr.getElementById('pcSave').addEventListener('click', () => {
+            const p = this.pendingBundle;
+            lines.push({ code: p.code, name: p.name, qty: 1, price: p.price, bundle: true });
+            this.screen = 'lines';
+            this.render();
+          });
+        }
+      }
+
+      calculate() {
+        const s = document.createElement('div');
+        s.className = 'spinner spinner';
+        this.shadowRoot.appendChild(s);
+        setTimeout(() => {
+          s.remove();
+          const table = this.shadowRoot.querySelector('cart-table');
+          if (table) table.render();
+        }, 400);
+      }
+    });
+  })();
+  </script>
+</body>
+</html>

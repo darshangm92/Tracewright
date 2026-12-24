@@ -7,7 +7,7 @@ import { describeEvent, targetLabel, formatSize } from '../../shared/steps.js';
 import { formatContext } from './testcases.js';
 import { persona } from './persona.js';
 import { hasFakePath } from '../../shared/fake-path.js';
-import { pageClasses, pageFilePath } from '../../shared/pom.js';
+import { pageClasses, pageFilePath, pageName } from '../../shared/pom.js';
 import { dataDrivenGroups } from '../../shared/data-driven.js';
 
 /** AUTO-04 The idiomatic parameterization per framework and language. */
@@ -138,23 +138,29 @@ const ASSERTIONS = {
   ],
 };
 
-/** AUTO-05 login strategy instructions per framework. */
-function loginRules(strategy, framework, language, loginCfg, hasReference) {
-  const form = (loginCfg && loginCfg.form) || {};
-  const formLine = `Salesforce login form (starting values, verify): username ${form.username || '?'}, password ${form.password || '?'}, submit ${form.submit || '?'}.`;
+/** AUTO-05 login strategy instructions per framework. The recorded login form itself is in the user message. */
+function loginRules(strategy, framework, language, hasReference) {
   const lines = [
     '- Never replay recorded login steps. They were removed from the recorded steps; the login below replaces them.',
-    '- Credentials and session URLs never appear in code: read them from environment variables and fail with a clear message when one is missing.',
+    '- User names, passwords, tokens and cookies never appear in code: read them from environment variables.',
   ];
   if (strategy === 'reference' && hasReference) {
     lines.push('- Strategy: keep the reference script\'s existing authentication exactly as it is.');
     return lines;
   }
-  const frontdoor = strategy !== 'credentials';
-  const how = frontdoor
-    ? 'opens SF_FRONTDOOR_URL (produced by `sf org open --url-only --target-org <alias>`; recommended when MFA applies)'
-    : 'opens SF_LOGIN_URL and signs in with SF_USERNAME and SF_PASSWORD';
-  if (strategy === 'reference') lines.push('- No reference script was given, so the reference\'s authentication cannot be used: use the frontdoor strategy below and say so in assumptions.');
+  if (strategy === 'reference') lines.push('- No reference script was given, so the reference\'s authentication cannot be used: use the saved session strategy below and say so in assumptions.');
+  if (strategy !== 'credentials') {
+    if (framework === 'playwright') {
+      lines.push('- Strategy: a saved browser session. When the environment variable APP_STORAGE_STATE is set, every test\'s browser context loads the Playwright storage state file it names; when it is not set, the tests run without a session. Write no sign-in code.');
+      lines.push('- Say in "assumptions" that an application with a sign-in needs APP_STORAGE_STATE, and that `npx playwright codegen --save-storage=<file> <address>` creates the file after signing in by hand.');
+    } else {
+      lines.push('- Strategy: a saved browser session. A helper in the spec file, called before each test, opens the base URL. When the environment variable APP_STORAGE_STATE is set, it reads the JSON file it names ({"cookies": [{"name", "value", "domain", "path", ...}], "origins": [{"origin", "localStorage": [{"name", "value"}]}]}), adds the cookies of this site, sets the localStorage entries of this origin with a script, and opens the page again. Write no sign-in code.');
+      if (language === 'Java') lines.push('- Read that file with org.openqa.selenium.json.Json, which comes with Selenium.');
+      lines.push('- Say in "assumptions" that an application with a sign-in needs APP_STORAGE_STATE, a file in the Playwright storage state format.');
+    }
+    return lines;
+  }
+  const how = 'opens the login page, signs in with APP_USERNAME and APP_PASSWORD (it fails with a clear message when one is not set), and waits until the login form is gone';
   if (framework === 'playwright') {
     const where = {
       TypeScript: 'a global setup file (role "setup", for example global-setup.ts) that',
@@ -165,10 +171,46 @@ function loginRules(strategy, framework, language, loginCfg, hasReference) {
     }[language];
     lines.push(`- Strategy: ${where} ${how}, then saves the context's storageState to a file. Every test's context loads that storageState. Note in assumptions how to wire it up (for example globalSetup and use.storageState in playwright.config).`);
   } else {
-    lines.push(`- Strategy: a login helper in the spec file, called before each test, that ${how}. Wait for the Lightning home page after signing in; no fixed sleeps.`);
+    lines.push(`- Strategy: a login helper in the spec file, called before each test, that ${how}. No fixed sleeps.`);
   }
-  if (!frontdoor) lines.push(`- ${formLine}`);
+  lines.push('- Use the locators under "Login form" in the user message. A part with a GAP there gets a TODO and a gap, never a guessed locator.');
   return lines;
+}
+
+/**
+ * AUTO-05 The recorded login form for the credentials strategy: its page and the locators of its three parts. A part
+ * that was not recorded is a gap.
+ * @param {{username:any, password:any, submit:any}|null} form from `splitLoginSteps`
+ * @returns {{lines:string[], gaps:string[]}}
+ */
+export function loginFormLines(form, framework, language) {
+  const lines = [];
+  const gaps = [];
+  const page = form && (form.password || form.username || form.submit);
+  let path = '';
+  try { path = page ? new URL(page.url).pathname : ''; } catch { path = ''; }
+  if (path) lines.push(`- Login page: ${path}`);
+  for (const [key, label] of [['username', 'User name field'], ['password', 'Password field'], ['submit', 'Sign-in button']]) {
+    const e = form && form[key];
+    const hint = e ? locatorHint(e, framework, language) : null;
+    if (hint && hint.code && !hint.gaps.length) {
+      lines.push(`- ${label}: ${hint.code}`);
+      for (const s of hint.setup) lines.push(`  before: ${s}`);
+      continue;
+    }
+    const why = e ? (hint && hint.gaps[0]) || 'No locator was recorded for this element.' : 'It was not recorded. Record the sign-in once, or add its locator by hand.';
+    lines.push(`- ${label}: GAP: ${why}`);
+    gaps.push(`Login (${label.toLowerCase()}): ${why}`);
+  }
+  return { lines, gaps };
+}
+
+/** The address the recording started on, or '' (an imported recording can have none). */
+function recordedOrigin(events) {
+  for (const e of events) {
+    try { const u = new URL(e.url); if (/^https?:$/.test(u.protocol)) return u.origin; } catch { /* no address */ }
+  }
+  return '';
 }
 
 /** REC-12 How a tab step becomes code. Tabs are numbered from 1. */
@@ -186,18 +228,19 @@ function tabRule(e, framework) {
 }
 
 /** REC-06 How an observation becomes a wait or an assertion (AUTO-06). */
-function observationRule(e, sfCfg) {
-  const obs = (sfCfg && sfCfg.observe) || {};
+function observationRule(e, siteCfg) {
+  const obs = (siteCfg && siteCfg.observe) || {};
   const q = (s) => JSON.stringify(String(s || ''));
   switch (e.kind) {
     case 'toast': {
-      const variant = e.variant && obs.toastSelectors && obs.toastSelectors[e.variant] ? `; variant ${e.variant}: ${obs.toastSelectors[e.variant].join(' or ')} on or inside the toast` : '';
-      return `wait for the toast (${e.selector || (obs.toast || []).join(', ')}) and assert its message equals ${q(e.text)}${variant}. Apply the dynamic-value rule if the text holds a value the test does not set.`;
+      return `wait for the message (${e.selector || (obs.toast || []).join(', ')}) and assert its text equals ${q(e.text)}. Apply the dynamic-value rule if the text holds a value the test does not set.`;
     }
     case 'spinner': return `wait until the spinner (${e.selector || (obs.spinner || []).join(', ')}) is hidden or gone (it showed for ${e.durationMs} ms while recording). Never a fixed sleep.`;
     case 'modal': return `wait for the dialog ${q(e.title)} (role dialog with that exact name; ${e.selector || ''}).`;
     case 'errorSummary': return `assert the page-level error (${e.selector || (obs.errorSummarySelectors || []).join(', ')}) shows ${q(e.text)}.`;
-    case 'fieldError': return `assert the field error${e.field ? ` of ${q(e.field)}` : ''} (${e.selector || (obs.fieldError || []).join(', ')}) shows ${q(e.text)}.`;
+    case 'fieldError': return e.selector
+      ? `assert the field error${e.field ? ` of ${q(e.field)}` : ''} (${e.selector}) shows ${q(e.text)}.`
+      : `assert the field error${e.field ? ` of ${q(e.field)}` : ''} is visible, found by its exact text ${q(e.text)}: it has no selector to use.`;
     default: return 'informational only.';
   }
 }
@@ -206,12 +249,12 @@ function observationRule(e, sfCfg) {
  * AUTO-06 One recorded step with its locator hint, frame setup, check state, notes and gaps.
  * @returns {{text:string, gaps:string[]}}
  */
-export function formatAutomationStep(e, n, framework, language, sfCfg) {
+export function formatAutomationStep(e, n, framework, language, siteCfg) {
   const lines = [`${n}. ${describeEvent(e)}${e.masked ? ' (value masked)' : ''}${e.comment ? ` // tester note: ${e.comment}` : ''}`];
   const gaps = [];
   if (e.type === 'navigate') lines.push(`   url: ${e.url}`);
   if (e.type === 'observe') {
-    lines.push(`   wait/assert: ${observationRule(e, sfCfg)}`);
+    lines.push(`   wait/assert: ${observationRule(e, siteCfg)}`);
     return { text: lines.join('\n'), gaps };
   }
   // REC-10 errors are evidence of what happened while recording, not steps; tests cannot read the console in Selenium.
@@ -248,7 +291,7 @@ export function formatAutomationStep(e, n, framework, language, sfCfg) {
       }
     }
   }
-  for (const extra of interactionLines(e, framework, language)) {
+  for (const extra of interactionLines(e, framework, language, siteCfg)) {
     if (extra.gap) gap(extra.gap);
     else lines.push(`   ${extra.line}`);
   }
@@ -256,27 +299,30 @@ export function formatAutomationStep(e, n, framework, language, sfCfg) {
 }
 
 /**
- * REC-13 / REC-14 / SF-06 What a step does beyond its locator: the row and cell of a grid edit, the action, a drop
- * target, an upload's missing file, a CPQ named step. Each item is a line or a gap.
+ * REC-13 / REC-14 What a step does beyond its locator: the row and cell of a grid edit, the action, a drop
+ * target, an upload's missing file. Each item is a line or a gap.
  * @returns {{line?:string, gap?:string}[]}
  */
-export function interactionLines(e, framework, language) {
+export function interactionLines(e, framework, language, siteCfg) {
   const out = [];
   if (e.rowKey !== undefined && ['gridEdit', 'check', 'click'].includes(e.type) && (e.rowKey || e.type === 'gridEdit')) {
     if (e.rowKeyFrom === 'column') {
       out.push({ line: `row: the row of ${e.gridName ? `grid ${q(e.gridName)}` : 'the grid'} whose ${q(e.rowKeyColumn || 'key')} cell is exactly ${q(e.rowKey)}${e.rowLabel ? ` (${e.rowLabel})` : ''}. Scope to it first, then match.` });
     } else {
-      out.push({ gap: `Line known only by its position (${e.rowKey || 'no key'}): no Product Code or name cell was recorded, and row positions change. Find a stable key for this line.` });
+      out.push({ gap: `Line known only by its position (${e.rowKey || 'no key'}): no key or name cell was recorded, and row positions change. Find a stable key for this line.` });
     }
   }
   switch (e.type) {
     case 'gridEdit': {
-      const cell = e.columnField ? `the [field="${e.columnField}"] cell of that row` : `the ${q(e.column)} cell of that row (by its column header or the control's exact accessible name, never by column position)`;
+      const cell = e.columnField ? `the [${((siteCfg || {}).grid || {}).columnFieldAttr || 'data-field'}="${e.columnField}"] cell of that row` : `the ${q(e.column)} cell of that row (by its column header or the control's exact accessible name, never by column position)`;
       out.push({ line: `cell: ${cell}` });
       const isBox = e.newValue === 'checked' || e.newValue === 'unchecked';
       out.push({ line: `action: ${isBox ? `${e.newValue === 'checked' ? 'check' : 'uncheck'} it` : `set it to ${q(e.newValue)}`} (was ${q(e.oldValue)}); a cell may need a click or its edit button before the input appears.` });
       break;
     }
+    case 'select':
+      if (e.target && e.target.tag === 'select') out.push({ line: 'action: a native select element: choose the option by this visible text.' });
+      break;
     case 'pickDate': out.push({ line: `action: fill the date input with ${q(e.value)} (recorded locale format); do not click through the calendar.` }); break;
     case 'dblclick': out.push({ line: 'action: double-click.' }); break;
     case 'hover': out.push({ line: `action: hover, then wait until the ${e.popup || 'popup'} is visible.` }); break;
@@ -294,8 +340,6 @@ export function interactionLines(e, framework, language) {
     case 'note': out.push({ line: 'note: a tester note, not an action. Write it as a comment where it applies.' }); break;
     default: break;
   }
-  if (e.cpqAction) out.push({ line: `note: CPQ named step "${e.cpqAction}"${e.cpqScreen ? ` on ${e.cpqScreen}` : ''}.` });
-  else if (e.cpqScreen) out.push({ line: `note: on the CPQ ${e.cpqScreen} screen.` });
   return out;
 }
 
@@ -309,8 +353,8 @@ function interactionRules(events, framework) {
   const out = [];
   if (rows) {
     out.push(pw
-      ? '- Grid rows (REC-14): locate the row by its key cell, then the cell inside it: rows = grid.locator(\'[role="row"], tr\'); row = rows.filter({ has: <grid or frame>.getByText(<key>, { exact: true }) }); cell = row.locator(\'[field="<API name>"]\') when a field is given, else the control by role and exact name inside the row. Never nth() or a column index.'
-      : '- Grid rows (REC-14): in the light DOM, find the row with XPath //*[@role=\'row\' or self::tr][.//*[normalize-space(.)=\'<key>\']] through visibleUnique, then the cell inside it by CSS [field=\'<API name>\'] or the control\'s aria-label. Inside shadow roots (no XPath): findElements on the row CSS through shadowPath, keep the one whose key cell getText() equals the key, and fail when it is not exactly one. Never a column index.');
+      ? '- Grid rows (REC-14): locate the row by its key cell, then the cell inside it: rows = grid.locator(\'[role="row"], tr\'); row = rows.filter({ has: <grid or frame>.getByText(<key>, { exact: true }) }); cell = row.locator(\'[data-field="<field>"]\') when a field is given, else the control by role and exact name inside the row. Never nth() or a column index.'
+      : '- Grid rows (REC-14): in the light DOM, find the row with XPath //*[@role=\'row\' or self::tr][.//*[normalize-space(.)=\'<key>\']] through visibleUnique, then the cell inside it by CSS [data-field=\'<field>\'] or the control\'s aria-label. Inside shadow roots (no XPath): findElements on the row CSS through shadowPath, keep the one whose key cell getText() equals the key, and fail when it is not exactly one. Never a column index.');
   }
   if (has('hover')) out.push(pw ? '- Hover: locator.hover(), then wait for the menu, tooltip or dialog.' : '- Hover: new Actions(driver).moveToElement(element).perform(), then wait for the menu, tooltip or dialog.');
   if (has('dblclick')) out.push(pw ? '- Double-click: locator.dblclick().' : '- Double-click: new Actions(driver).doubleClick(element).perform().');
@@ -342,17 +386,18 @@ export function formatCases(cases) {
   }).join('\n\n');
 }
 
-/** SF-05 The latest snapshot's fields, for labels, API names and recorded values. */
+/** SF-05 The fields of the latest page that has any, for labels, name attributes and recorded values. */
 function formatFields(snap) {
   if (!snap || !snap.fields || !snap.fields.length) return '';
-  return snap.fields.map((f) => `- ${f.label || '?'} | ${f.apiName || '?'} | ${f.required ? 'required' : 'optional'} | ${f.readOnly ? 'read-only' : 'editable'} | ${f.value ?? ''}`).join('\n');
+  return snap.fields.map((f) => `- ${f.label || '?'} | ${f.name || '?'} | ${f.required ? 'required' : 'optional'} | ${f.readOnly ? 'read-only' : 'editable'} | ${f.value ?? ''}`).join('\n');
 }
 
 /**
  * Appendix B.4 Build the automation system and user messages.
  * @param {{
  *   framework:'playwright'|'selenium', language:string, cases:object[], events:object[], loginStepsRemoved?:number,
- *   context:object|null, snapshot?:object|null, reference?:string, loginStrategy:string, sfConfig:any,
+ *   context:object|null, snapshot?:object|null, reference?:string, loginStrategy:string, siteConfig:any,
+ *   loginForm?:{username:any, password:any, submit:any}|null,
  *   structure?:'single'|'pom', dataDriven?:boolean, recordedOn?:string,
  * }} input
  * AUTO-03 / AUTO-04: the page-object and data-driven rules are added only when chosen, so a single-file prompt is
@@ -362,7 +407,7 @@ export function buildAutomationPrompt(input) {
   const { framework, language } = input;
   const fw = FRAMEWORKS[framework];
   if (!fw || !fw.languages.includes(language)) throw new Error(`Unsupported framework and language: ${framework} ${language}`);
-  const sfCfg = input.sfConfig || {};
+  const siteCfg = input.siteConfig || {};
   const comment = LANGUAGE_INFO[language].comment;
   const reference = String(input.reference || '').trim().slice(0, REFERENCE_MAX);
   const hasReference = !!reference;
@@ -371,10 +416,10 @@ export function buildAutomationPrompt(input) {
   const events = allEvents.slice(0, MAX_EVENTS_FOR_GENERATION);
   const excluded = allEvents.length - events.length;
   const pom = input.structure === 'pom';
-  const pages = pom ? pageClasses(events, sfCfg) : [];
+  const pages = pom ? pageClasses(events, siteCfg) : [];
   const dd = !!input.dataDriven;
   const groups = dd ? dataDrivenGroups(input.cases) : [];
-  const dataName = (input.context && input.context.objectApiName ? String(input.context.objectApiName) : 'cases').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'cases';
+  const dataName = (pageName(input.context) || 'cases').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'cases';
   const recordedOn = input.recordedOn || 'the recording date';
 
   const styleRules = hasReference
@@ -412,8 +457,8 @@ export function buildAutomationPrompt(input) {
     persona('automation', { framework: fw.label, language }), // PRM-01
     '',
     '# Instruction',
-    `Write one automated test for each selected test case (${ids.join(', ')}), using the recorded steps, their locators and observations, and the Salesforce context in the user message.`,
-    '- Put the case ID in each test\'s name (for example "TC-001 Create an opportunity"; where a name cannot hold a hyphen, tc_001).',
+    `Write one automated test for each selected test case (${ids.join(', ')}), using the recorded steps, their locators and observations, and the page context in the user message.`,
+    '- Put the case ID in each test\'s name (for example "TC-001 Create an order"; where a name cannot hold a hyphen, tc_001).',
     pom
       ? `- Output structure: Page Object Model (AUTO-03). Write exactly the page classes listed in the user message, one file each with "role": "page" at the path given there, plus one spec file ("role": "spec") with every test. When the reference script uses page objects, follow its pattern for the classes. Add a separate setup file only when the login strategy needs one.`
       : '- Output structure: a single spec file with every test. Add a separate setup file only when the login strategy needs one.',
@@ -423,21 +468,21 @@ export function buildAutomationPrompt(input) {
     '- Every locator, URL and value must come from the inputs. Never invent a field, button, URL or value.',
     `- When something needed is not in the inputs, or a step is marked GAP, write a TODO comment (${comment} TODO: ...) where it applies and add the same sentence to "gaps".`,
     '- Values such as <EMAIL_1> are masked placeholders: keep them exactly as they are, as string literals. <MASKED> is a secret with no known value: read it from an environment variable, and add a TODO and a gap that name the variable.',
-    '- No fixed sleeps anywhere: wait for the outcome (an element, a spinner gone, a toast).',
+    '- No fixed sleeps anywhere: wait for the outcome (an element, a spinner gone, a message).',
+    '- Base URL: read the environment variable APP_URL; when it is not set, use the default given under "Target". Build every page address from it and the recorded path. Never open the address of a record created while recording: reach it through the page.',
     '',
     ...styleRules,
     '',
     '# Login (AUTO-05)',
-    ...loginRules(input.loginStrategy, framework, language, sfCfg.login, hasReference),
+    ...loginRules(input.loginStrategy, framework, language, hasReference),
     '',
     '# Locator rules (AUTO-06, owner decision 7)',
     ...locatorRules,
     '- Exactly one match in every state the test reaches. When a step\'s locator is marked not unique or has a GAP, write a TODO and a gap; never narrow it by position.',
-    `- Never use a value that matches these unstable patterns (generated ids): ${(sfCfg.unstablePatterns || []).join('   ')}`,
-    '- Comboboxes: click the combobox by its label, then the role=option with the value. Lookups: type, then pick the role=option by its name.',
+    `- Never use a value that matches these unstable patterns (generated ids): ${(siteCfg.unstablePatterns || []).join('   ')}`,
+    '- Dropdowns: a native select element takes the option by its visible text. A custom combobox: click it by its label, then the role=option with the value. A search field with suggestions: type, then pick the role=option by its name.',
     '- Dates: fill the input with the recorded value, in the recorded locale format.',
-    '- Record page fields: use the data-target-selection-name container when it was recorded.',
-    '- After Save or Calculate: wait until the spinner is gone, then assert the toast from the observations.',
+    '- After an action that saves or loads: wait until the recorded spinner is gone, then assert the message from the observations.',
     '- Read a checkbox state the way the step\'s "check state" says.',
     '- A structural CSS or XPath locator gets a comment stating why nothing better was unique.',
     '- Elements inside closed shadow roots cannot be reached: TODO and gap.',
@@ -462,10 +507,10 @@ export function buildAutomationPrompt(input) {
     `Assert types in ${fw.label}${framework === 'playwright' ? ` (use the ${language} names of these calls)` : ''}:`,
     ...ASSERTIONS[framework].map((x) => `- ${x}`),
     'Observations: each "wait/assert" line says what to wait for and what to assert.',
-    'Dynamic values (owner decision 19): when an expected toast or message text holds a value the test does not set itself and cannot know (a name or number Salesforce generates, a date), never guess it. Assert the fixed part only, write these two comment lines above the assertion, and add the first line, without "TODO:", to "gaps":',
+    'Dynamic values (owner decision 19): when an expected toast or message text holds a value the test does not set itself and cannot know (a name or number the application generates, a date), never guess it. Assert the fixed part only, write these two comment lines above the assertion, and add the first line, without "TODO:", to "gaps":',
     `${comment} TODO: Dynamic value omitted from assertion. Dynamic record name not available in recording.`,
-    `${comment} Verify toast message manually.`,
-    'Name the kind of value instead of "record name" when it is something else (for example "quote number"). When the test sets the value itself (it typed the record name), build the expected text from that value and assert all of it.',
+    `${comment} Verify the message manually.`,
+    'Name the kind of value instead of "record name" when it is something else (for example "order number"). When the test sets the value itself (it typed the record name), build the expected text from that value and assert all of it.',
     '',
     '# Output (Appendix A.2)',
     'Return one JSON object only: no prose, no markdown, no code fences. Shape:',
@@ -481,11 +526,13 @@ export function buildAutomationPrompt(input) {
   user.push('## Target');
   user.push(`- Framework: ${fw.label}`, `- Language: ${language}`, pom ? '- Output structure: page objects' : '- Output structure: single file');
   if (dd) user.push('- Data-driven: yes');
-  user.push(`- Login strategy: ${input.loginStrategy}${input.loginStrategy === 'reference' && !hasReference ? ' (no reference script: use frontdoor)' : ''}`, '');
+  user.push(`- Login strategy: ${input.loginStrategy}${input.loginStrategy === 'reference' && !hasReference ? ' (no reference script: use the saved session)' : ''}`);
+  const origin = recordedOrigin(events);
+  user.push(`- Base URL (APP_URL), default: ${origin || 'not recorded; stop with a clear message when APP_URL is not set'}`, '');
   // AUTO-03 the page classes, computed from the recording.
   if (pom) {
     user.push('## Page classes (computed from the recording; use these names and paths)');
-    for (const pg of pages) user.push(`- ${pg.className} (${pg.pageType}${pg.object ? `, ${pg.object}` : ''}): ${pageFilePath(pg.className, language)}; owns recorded steps ${pg.steps.join(', ')}`);
+    for (const pg of pages) user.push(`- ${pg.className} (${pg.route}): ${pageFilePath(pg.className, language)}; owns recorded steps ${pg.steps.join(', ')}`);
     user.push('');
   }
   // AUTO-04 / owner decision 32 the groups that may be consolidated.
@@ -494,16 +541,19 @@ export function buildAutomationPrompt(input) {
     user.push(groups.length ? groups.map((g) => `- ${g.id}: ${g.caseIds.join(', ')}`).join('\n') : 'None: every case is a separate test.');
     user.push('');
   }
-  user.push('## Salesforce context', formatContext(input.context), '');
+  user.push('## Page context', formatContext(input.context), '');
+  // AUTO-05 the recorded login form, for the credentials strategy only.
+  const loginForm = input.loginStrategy === 'credentials' ? loginFormLines(input.loginForm || null, framework, language) : null;
+  if (loginForm) user.push('## Login form (recorded; its steps are not replayed)', ...loginForm.lines, '');
   user.push(`## Selected test cases (${ids.length})`, formatCases(input.cases), '');
   const notes = [];
   if (input.loginStepsRemoved) notes.push(`${input.loginStepsRemoved} login step(s) removed`);
   if (excluded) notes.push(`${excluded} later step(s) excluded by the ${MAX_EVENTS_FOR_GENERATION}-step limit`);
   user.push(`## Recorded steps (${events.length}${notes.length ? `; ${notes.join('; ')}` : ''})`);
-  const stepGaps = [];
+  const stepGaps = loginForm ? [...loginForm.gaps] : [];
   if (events.length) {
     events.forEach((e, i) => {
-      const s = formatAutomationStep(e, i + 1, framework, language, sfCfg);
+      const s = formatAutomationStep(e, i + 1, framework, language, siteCfg);
       user.push(s.text);
       stepGaps.push(...s.gaps);
     });
@@ -512,7 +562,7 @@ export function buildAutomationPrompt(input) {
   }
   user.push('');
   const fields = formatFields(input.snapshot);
-  if (fields) user.push('## Page fields (latest snapshot: label | API name | required | read-only | value)', fields, '');
+  if (fields) user.push('## Page fields (latest page with fields: label | name attribute | required | read-only | value)', fields, '');
   const external = externalFiles(events);
   if (external.length) user.push('## External files (not in the recording: only the name and size are known)', ...external, '');
   if (hasReference) {

@@ -19,7 +19,7 @@ export const OUTPUT_LIMITS = [3000, 3500, 4000, 4500, 5000, 5500, 6000, 8000];
  * Decision 95 The requests of a finished run with the provider's own token counts, in the order they were answered.
  * `prompt` says whether the current code still builds the same request; the parts are known only then.
  */
-export async function archivedRequests(result, archive, cases = loadCases(null, result.caseSet)) {
+export async function archivedRequests(result, archive, cases = loadCases()) {
   const pairs = matchAnswers(result, archive);
   const out = [];
   for (const [id, pair] of pairs) {

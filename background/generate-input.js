@@ -2,7 +2,7 @@
 import { MAX_CASES_MIN, MAX_CASES_MAX } from '../shared/constants.js';
 import { masking } from '../shared/dual.js';
 import { withoutFakePaths } from '../shared/fake-path.js';
-import { effectiveSfConfig } from '../shared/settings.js';
+import { effectiveSiteConfig } from '../shared/settings.js';
 import { splitLoginSteps, withoutLoginSnapshots } from '../shared/automation.js';
 import { recordIdEvidence } from '../shared/record-ids.js';
 import { recordRefs, sendableText, withoutCreatedIds } from '../shared/record-refs.js';
@@ -10,73 +10,22 @@ import { buildTestCasePrompt } from './prompts/testcases.js';
 import { effectivePacks } from './prompts/packs/index.js';
 import { estimateRun } from './llm/usage.js';
 import { parseStory } from '../shared/criteria.js';
-import { formatMetadataBlock, observedFields } from '../shared/metadata.js';
 import { computeDistribution } from '../shared/distribution.js';
 import { planBatches } from '../shared/batching.js';
 import { traceability } from '../shared/criteria.js';
 import { nextId } from '../shared/testcases.js';
 import { AVOID_TITLES_MAX } from '../shared/constants.js';
 
-/**
- * SF-04 Context used for generation: newest snapshot context, org type, then the user's corrections.
- * SF-06 / SF-07: `product` is "cpq" when the Quote Line Editor was recorded, "revenue-cloud" when a snapshot found its
- * line editor; the user's choice on the Context tab wins ("core" means neither).
- */
+/** SF-04 Context used for generation: the newest snapshot's context and page title, then the user's corrections. */
 export function generationContext(recording) {
   if (!recording) return null;
   const snaps = recording.snapshots || [];
   const snap = snaps[snaps.length - 1];
-  const detected = recording.detectedProduct || [...snaps].reverse().map((s) => s.context && s.context.product).find(Boolean) || '';
-  const ctx = {
-    ...(snap ? snap.context : {}),
-    orgType: recording.org ? recording.org.orgType : '',
+  return {
+    ...(snap ? { ...snap.context, pageTitle: snap.title || '' } : {}),
     lang: recording.lang || (snap && snap.context && snap.context.lang) || '',
-    product: detected,
     ...(recording.contextOverride || {}),
   };
-  if (ctx.product === 'core') ctx.product = '';
-  return ctx;
-}
-
-/** SF-06 / SF-07 The newest line editor snapshot: the CPQ frame's, or a Revenue Cloud page's. */
-export function latestLineEditor(recording) {
-  if (!recording) return null;
-  const cpq = recording.lineSnapshot || null;
-  const rc = [...(recording.snapshots || [])].reverse().find((s) => s.lineEditor && s.lineEditor.lines && s.lineEditor.lines.length);
-  if (cpq && (!rc || (cpq.takenAt || 0) >= (rc.takenAt || 0))) return cpq;
-  return rc ? { ...rc.lineEditor, product: 'revenue-cloud' } : null;
-}
-
-/** SF-08 Object API names a recording touches: snapshot contexts and the user's correction. */
-export function recordingObjects(recording) {
-  const out = new Set();
-  for (const s of (recording && recording.snapshots) || []) if (s.context && s.context.objectApiName) out.add(s.context.objectApiName);
-  if (recording && recording.contextOverride && recording.contextOverride.objectApiName) out.add(recording.contextOverride.objectApiName);
-  return out;
-}
-
-/**
- * SF-08 / owner decision 23 Metadata blocks for the prompt: objects in the recording, plus objects where the user
- * selected fields. Each block holds observed, then required, then selected fields, at most 120.
- * @param {any} recording
- * @param {any[]} entries stored metadata for the recording's org host
- * @returns {{blocks:string[], summary:{object:string, sent:number, total:number, dropped:string[]}[]}}
- */
-export function metadataForRecording(recording, entries) {
-  const objects = recordingObjects(recording);
-  const blocks = [];
-  const summary = [];
-  for (const m of entries || []) {
-    const name = m.object && m.object.name;
-    if (!name) continue;
-    const lowerObjects = new Set([...objects].map((o) => o.toLowerCase()));
-    if (!lowerObjects.has(name.toLowerCase()) && !(m.selected && m.selected.length)) continue;
-    const seen = observedFields(recording, name);
-    const b = formatMetadataBlock(m, { observedNames: seen.names, observedLabels: seen.labels, selected: m.selected || [] });
-    blocks.push(b.text);
-    summary.push({ object: name, sent: b.sent, total: m.fields.length, dropped: b.dropped });
-  }
-  return { blocks, summary };
 }
 
 /** GEN-02 options with bounds applied. */
@@ -95,18 +44,18 @@ export function generationOptions(settings) {
  * GEN-01 / GEN-04 / SEC-02 / LLM-08 / owner decision 17 Build the masked messages and the pre-flight estimate.
  * Recorded login steps are removed before anything is sent, as for scripts (AUTO-05); the prompt states that every
  * case starts authenticated.
- * GEN-10 / SF-08 / SF-10: the recording's story, running user and the stored field metadata are added.
+ * GEN-10 / SF-10: the recording's story and the user's role are added.
  * @param {any} settings merged settings
  * @param {any} stored current recording
  * GEN-06: the run is split into batches (`batches[]`, each with its own messages and estimate; `estimate` is the
  * total). `extras.batchIndex` picks the batch whose messages are returned as `system` and `user`, and
  * `extras.avoidTitles` lists the titles generated so far for batch 2 onward. GEN-03: `settings.generation.sections`
- * removes the snapshot, metadata or prompt pack sections.
- * @param {{metadata?:any[], focus?:{criteria:string[], avoidTitles:string[], startId:number}, sections?:object,
+ * removes the snapshot, errors or prompt pack sections.
+ * @param {{focus?:{criteria:string[], avoidTitles:string[], startId:number}, sections?:object,
  *          maskSeed?:{placeholder:string, value:string}[]|null, batchIndex?:number, avoidTitles?:string[]}} [extras]
  */
 export function buildGenerationRequest(settings, stored, extras = {}) {
-  const recording = withoutLoginSnapshots(stored, effectiveSfConfig(settings).login); // decision 159
+  const recording = withoutLoginSnapshots(stored, effectiveSiteConfig(settings).login); // decision 159
   const context = generationContext(recording);
   const selected = new Set(settings.packs.selected || []);
   const packs = effectivePacks(settings.packs.overrides, settings.packs.custom).filter((p) => selected.has(p.id));
@@ -115,8 +64,7 @@ export function buildGenerationRequest(settings, stored, extras = {}) {
   // GEN-10 uncovered-criteria run: one case per uncovered criterion (plan assumption 15).
   if (focus) options.maxCases = Math.min(MAX_CASES_MAX, Math.max(1, focus.criteria.length));
   const story = parseStory(recording && recording.story ? recording.story.text : '');
-  const meta = metadataForRecording(recording, extras.metadata || []);
-  const login = splitLoginSteps(recording ? recording.events : [], effectiveSfConfig(settings).login);
+  const login = splitLoginSteps(recording ? recording.events : [], effectiveSiteConfig(settings).login);
   const sections = { ...((settings.generation && settings.generation.sections) || {}), ...(extras.sections || {}) };
   const startId = focus ? focus.startId : 1;
   const fullDist = computeDistribution(options.maxCases, options.coverage, options.priorities);
@@ -139,8 +87,6 @@ export function buildGenerationRequest(settings, stored, extras = {}) {
     options,
     story,
     runningUser: recording ? recording.runningUser : null,
-    lineEditor: latestLineEditor(recording),
-    metadataBlocks: meta.blocks,
     focus: focus ? { criteria: focus.criteria, avoidTitles: focus.avoidTitles || [] } : null,
     startId: b.firstId,
     sections,
@@ -154,7 +100,7 @@ export function buildGenerationRequest(settings, stored, extras = {}) {
   // Owner decision 11: an appended run reuses the earlier run's placeholders (seed), like automation does.
   const masker = masking.createMasker({ detectors: settings.masking.detectors, seed: extras.maskSeed || [] });
   // Decision 100: the IDs of records this recording created are replaced in the finished messages.
-  const createdRecords = recordIdEvidence((recording && recording.events) || [], effectiveSfConfig(settings)).created;
+  const createdRecords = recordIdEvidence((recording && recording.events) || [], effectiveSiteConfig(settings)).created;
   const refs = recordRefs(createdRecords);
   const sendable = (prompt) => {
     const user = masker.maskText(sendableText(withoutFakePaths(prompt.user), refs)); // decisions 86 and 100
@@ -210,13 +156,12 @@ export function buildGenerationRequest(settings, stored, extras = {}) {
     excludedEvents: chosen.prompt.excludedEvents,
     loginStepsRemoved: login.removed.length,
     criteria: story.criteria,
-    metadata: meta.summary,
     startId,
     estimate,
     batchEstimate: chosen.estimate,
     batch: { index: chosen.index, firstId: chosen.firstId, count: chosen.count, byType: chosen.byType, byPriority: chosen.byPriority },
     batches: batches.map((b) => ({ index: b.index, firstId: b.firstId, count: b.count, byType: b.byType, byPriority: b.byPriority, system: b.system, user: b.user, estimate: b.estimate })),
-    sections: { snapshot: sections.snapshot !== false, metadata: sections.metadata !== false, packs: sections.packs !== false, errors: sections.errors !== false },
+    sections: { snapshot: sections.snapshot !== false, packs: sections.packs !== false, errors: sections.errors !== false },
     maskedValues: masker.entries().length,
     // Owner decision 11: kept locally with the results to restore values; never sent.
     maskMap: masker.mapping(),

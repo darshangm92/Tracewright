@@ -23,7 +23,7 @@ test('Phase 6 zip export: CRC-32 matches the check value and Node zlib', () => {
 test('Phase 6 zip export: paths cannot leave the archive folder or break on Windows', () => {
   const NUL = String.fromCharCode(0);
   const cases = [
-    ['tests/opportunity.spec.ts', 'tests/opportunity.spec.ts'],
+    ['tests/order.spec.ts', 'tests/order.spec.ts'],
     ['../../etc/passwd', 'etc/passwd'],
     ['..\\..\\Windows\\x.ts', 'Windows/x.ts'],
     ['C:\\Users\\me\\x.ts', 'Users/me/x.ts'],
@@ -42,14 +42,14 @@ test('Phase 6 zip export: paths cannot leave the archive folder or break on Wind
 
 test('Phase 6 zip export: entries, folders, UTF-8 names and DOS time read back exactly', () => {
   const zip = zipFiles([
-    { path: 'tests/opportunity.spec.ts', data: "test('x', () => {});\n" },
+    { path: 'tests/order.spec.ts', data: "test('x', () => {});\n" },
     { path: 'pages/sub/Page.ts', data: 'export class Page {}\n' },
     { path: 'données/é.txt', data: 'café ✓\n' },
     { path: 'bin.dat', data: new Uint8Array([0, 255, 10, 13]) },
     { path: 'README.txt', data: '' },
   ], { date: DATE });
   const entries = readZip(zip);
-  assert.deepEqual(entries.map((e) => e.path), ['tests/', 'tests/opportunity.spec.ts', 'pages/', 'pages/sub/', 'pages/sub/Page.ts', 'données/', 'données/é.txt', 'bin.dat', 'README.txt']);
+  assert.deepEqual(entries.map((e) => e.path), ['tests/', 'tests/order.spec.ts', 'pages/', 'pages/sub/', 'pages/sub/Page.ts', 'données/', 'données/é.txt', 'bin.dat', 'README.txt']);
   for (const e of entries) {
     assert.equal(e.flags, 0x0800, `${e.path} UTF-8 flag`);
     assert.equal(e.method, 0);
@@ -84,16 +84,16 @@ function pomRun() {
     caseIds: ['TC-001', 'TC-002', 'TC-003'],
     missingCases: ['TC-003'],
     files: [
-      { path: 'tests/opportunity.spec.ts', name: 'opportunity.spec.ts', role: 'spec', content: "// TODO: The Stage picklist values were not recorded\nawait page.getByLabel('Contact Email', { exact: true }).fill('<EMAIL_1>');\n" },
-      { path: 'pages/OpportunityNewPage.ts', name: 'OpportunityNewPage.ts', role: 'page', content: 'export class OpportunityNewPage {}\n' },
-      { path: 'data/opportunity-g1.json', name: 'opportunity-g1.json', role: 'data', content: '[{"caseId":"TC-001","discount":"-5 discount","formula":"=SUM(1,2)","note":"@home, \\"quoted\\"\\nline 2"}]\n' },
+      { path: 'tests/order.spec.ts', name: 'order.spec.ts', role: 'spec', content: "// TODO: The Stage picklist values were not recorded\nawait page.getByLabel('Contact Email', { exact: true }).fill('<EMAIL_1>');\n" },
+      { path: 'pages/OrderNewPage.ts', name: 'OrderNewPage.ts', role: 'page', content: 'export class OrderNewPage {}\n' },
+      { path: 'data/order-g1.json', name: 'order-g1.json', role: 'data', content: '[{"caseId":"TC-001","discount":"-5 discount","formula":"=SUM(1,2)","note":"@home, \\"quoted\\"\\nline 2"}]\n' },
       { path: '../../evil/helper.ts', name: 'helper.ts', role: 'setup', content: 'export const x = 1;\n' },
     ],
     gaps: ['The Stage picklist values were not recorded'],
     recordingGaps: ['Step 4: the Save button is in a closed shadow root'],
-    assumptions: ['The user is logged in through SF_FRONTDOOR_URL'],
+    assumptions: ['The user is logged in through APP_STORAGE_STATE'],
     deviations: [],
-    issues: [{ file: 'opportunity.spec.ts', line: 2, text: 'fixed sleep' }],
+    issues: [{ file: 'order.spec.ts', line: 2, text: 'fixed sleep' }],
     maskMap: [{ placeholder: '<EMAIL_1>', value: 'jane.doe@example.com' }],
   };
 }
@@ -101,7 +101,7 @@ function pomRun() {
 test('Phase 6 zip export AUTO-03 AUTO-10 EXP-07 decision 16 decision 35: folders from the paths, native names, exact data, README', () => {
   const run = pomRun();
   const masked = scriptArchive(run, filesForMode(run, 'masked'), { valueMode: 'masked' });
-  assert.deepEqual(masked.entries.map((e) => e.path), ['tests/opportunity.spec.ts', 'pages/OpportunityNewPage.ts', 'data/opportunity-g1.json', 'evil/helper.ts', 'README.txt']);
+  assert.deepEqual(masked.entries.map((e) => e.path), ['tests/order.spec.ts', 'pages/OrderNewPage.ts', 'data/order-g1.json', 'evil/helper.ts', 'README.txt']);
   assert.deepEqual(masked.renamed, ['../../evil/helper.ts -> evil/helper.ts']);
   // Decision 35: the data file is byte-for-byte the run's file (no spreadsheet prefix, no re-encoding).
   assert.equal(masked.entries[2].data, run.files[2].content);
@@ -121,12 +121,12 @@ test('Phase 6 zip export AUTO-03 AUTO-10 EXP-07 decision 16 decision 35: folders
 
 test('Phase 6 zip export: Python native names keep the folder; a run README is not overwritten; no gaps is stated', () => {
   const run = { framework: 'selenium', language: 'Python', files: [
-    { path: 'tests/opportunity.py', name: 'test_opportunity.py', role: 'spec', content: 'def test_x():\n    pass\n' },
+    { path: 'tests/order.py', name: 'test_order.py', role: 'spec', content: 'def test_x():\n    pass\n' },
     { path: 'README.txt', name: 'README.txt', role: 'setup', content: 'own readme\n' },
-    { path: 'tests/Opportunity.py', name: 'test_opportunity.py', role: 'spec', content: '# same name\n' },
+    { path: 'tests/Order.py', name: 'test_order.py', role: 'spec', content: '# same name\n' },
   ], gaps: [] };
   const a = scriptArchive(run, run.files);
-  assert.deepEqual(a.entries.map((e) => e.path), ['tests/test_opportunity.py', 'README.txt', 'tests/test_opportunity-2.py', 'TRACEWRIGHT-README.txt']);
+  assert.deepEqual(a.entries.map((e) => e.path), ['tests/test_order.py', 'README.txt', 'tests/test_order-2.py', 'TRACEWRIGHT-README.txt']);
   assert.match(a.readme, /Gaps \(each is also a TODO comment in the code\)\n- None reported\./);
   assert.doesNotThrow(() => zipFiles(a.entries));
 });

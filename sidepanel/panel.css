@@ -1,4 +1,4 @@
-/* Tracewright for Salesforce side panel. CON-07: WCAG 2.2 AA, keyboard operable, visible focus, works at 360 px. */
+/* Tracewright side panel. CON-07: WCAG 2.2 AA, keyboard operable, visible focus, works at 360 px. */
 :root {
   color-scheme: light;
   --bg: #ffffff;
@@ -53,12 +53,9 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
   display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px;
   border: 1px solid transparent; white-space: nowrap;
 }
-.badge-sandbox { color: #054f31; background: var(--success-soft); border-color: #75e0a7; }
-.badge-developer { color: #1849a9; background: #eff8ff; border-color: #84caff; }
-.badge-scratch { color: #5925dc; background: #f4f3ff; border-color: #bdb4fe; }
-.badge-trailhead { color: #0b4a6f; background: #ecfdff; border-color: #67e3f9; }
-.badge-production { color: #fff; background: var(--danger); }
-.badge-production-allowed { color: var(--warning-text); background: var(--warning-soft); border-color: var(--warning-border); }
+.badge-local { color: #1849a9; background: #eff8ff; border-color: #84caff; }
+.badge-site { color: #054f31; background: var(--success-soft); border-color: #75e0a7; }
+.badge-unallowed { color: var(--warning-text); background: var(--warning-soft); border-color: var(--warning-border); }
 .badge-none { color: var(--muted); background: var(--surface-2); border-color: var(--border); }
 
 .pill {
@@ -71,7 +68,6 @@ code, .mono { font-family: var(--mono); font-size: 12px; }
 .pill.pill-error { border-color: #fda29b; background: var(--danger-soft); color: var(--danger); }
 
 .bar { display: flex; align-items: center; gap: 8px; padding: 6px 12px; font-size: 13px; }
-.bar-warning { background: #fef0c7; color: var(--warning-text); border-bottom: 2px solid var(--warning-border); font-weight: 600; }
 .bar-job { background: var(--primary-soft); color: var(--text); border-bottom: 1px solid var(--border); }
 .bar-job #job-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
@@ -234,10 +230,8 @@ textarea.reference { font-family: var(--mono); font-size: 12px; min-height: 140p
 .lib-item { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; margin-bottom: 6px; }
 .lib-item .row { flex-wrap: wrap; margin-top: 4px; }
 .lib-current, .lib-combine { margin-bottom: 10px; }
-/* GEN-10 criteria, SF-08 metadata */
+/* GEN-10 criteria */
 .criteria { margin: 6px 0 0; padding-left: 20px; font-size: 13px; }
-.meta-entry { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 8px; margin-top: 8px; }
-.meta-entry summary { cursor: pointer; font-weight: 600; }
 /* GEN-10 RTM view */
 .rtm-scroll { overflow-x: auto; max-width: 100%; }
 .rtm-table { border-collapse: collapse; font-size: 12.5px; }

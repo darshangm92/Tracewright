@@ -4,7 +4,7 @@ import { APP_NAME } from '../shared/constants.js';
 import { tabIndicators, nextSteps, keyPill } from '../shared/workflow.js';
 import { checklistState } from '../shared/onboarding.js';
 import { h, setChildren } from './lib/ui.js';
-import { state, init, subscribe, orgInfo, savePanel, cancelJob, jobRunning, localReady, nav, sendMessage, anyKeySaved, keySig } from './lib/store.js';
+import { state, init, subscribe, siteInfo, savePanel, cancelJob, jobRunning, localReady, nav, sendMessage, anyKeySaved, keySig } from './lib/store.js';
 import * as recordTab from './tabs/record.js';
 import * as contextTab from './tabs/context.js';
 import * as generateTab from './tabs/generate.js';
@@ -17,32 +17,19 @@ const TABS = [recordTab, contextTab, generateTab, resultsTab, automationTab, too
 const mounted = new Map();
 let current = 'record';
 
-function badgeClass(org, guard) {
-  switch (org.orgType) {
-    case 'Sandbox': return 'badge-sandbox';
-    case 'Developer': return 'badge-developer';
-    case 'Scratch': return 'badge-scratch';
-    case 'Trailhead': return 'badge-trailhead';
-    case 'Production': return guard.overridden ? 'badge-production-allowed' : 'badge-production';
-    default: return 'badge-none';
-  }
+function badgeClass(site, allowed) {
+  if (site.kind === 'none') return 'badge-none';
+  if (site.kind === 'local') return 'badge-local';
+  return allowed ? 'badge-site' : 'badge-unallowed';
 }
 
-/** Section 5.1 header: org badge (SF-01), key pill, job indicator; SF-02 orange bar for overridden production. */
+/** Section 5.1 header: site badge (SEC-05), key pill, job indicator. */
 function renderHeader() {
-  const { org, guard, label } = orgInfo();
-  const badge = document.getElementById('org-badge');
+  const { site, allowed, label } = siteInfo();
+  const badge = document.getElementById('site-badge');
   badge.textContent = label;
-  badge.className = `badge ${badgeClass(org, guard)}`;
-  badge.title = org.host ? `${label}: ${org.host}` : label;
-
-  const bar = document.getElementById('prod-bar');
-  if (org.orgType === 'Production' && guard.overridden) {
-    bar.hidden = false;
-    bar.textContent = `Production org allowed by your override (${org.host}). Recording here can change real data.`;
-  } else {
-    bar.hidden = true;
-  }
+  badge.className = `badge ${badgeClass(site, allowed)}`;
+  badge.title = site.host ? `${label}: ${site.host}` : label;
 
   // UX-04 / owner decision 62 (SEC-01: an encrypted key not unlocked in this browser session reads "locked").
   const pill = document.getElementById('key-pill');
@@ -138,7 +125,7 @@ function buildTabs() {
 
 /** UX-03 / owner decision 61 The count or state on each flow tab; the tab's accessible name spells it out. */
 function renderCounts() {
-  const ind = tabIndicators({ recording: state.recording, results: state.results, automation: state.automation, metadataCount: (state.metadata || []).length });
+  const ind = tabIndicators({ recording: state.recording, results: state.results, automation: state.automation });
   for (const t of TABS) {
     const x = ind[t.id];
     const el = document.getElementById(`count-${t.id}`);
@@ -177,8 +164,7 @@ function renderNext(id) {
 const markTried = new Set();
 function markMilestones() {
   if (!state.milestones) return;
-  const { org } = orgInfo();
-  const c = checklistState({ orgType: org.orgType, milestones: state.milestones, keySaved: anyKeySaved(), localReady: localReady() });
+  const c = checklistState({ siteReady: siteInfo().allowed, milestones: state.milestones, keySaved: anyKeySaved(), localReady: localReady() });
   for (const id of c.toStore) {
     const sig = `${id}|${state.tab.id}|${state.tab.url}|${keySig()}|${localReady()}`;
     if (markTried.has(sig)) continue;

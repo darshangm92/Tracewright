@@ -20,26 +20,21 @@ function stamp(d) {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`;
 }
 
-/** EXP-08 / EXP-11 The file name of a screenshot in a bug report: tracewright-bug-<object>-<stamp>-step-04.jpg. */
-export function shotFileName(objectName, stepNumber, date) {
-  return `tracewright-bug-${slugPart(objectName) || 'page'}-${stamp(date)}-step-${String(stepNumber).padStart(2, '0')}.jpg`;
+/** EXP-08 / EXP-11 The file name of a screenshot in a bug report: tracewright-bug-<page>-<stamp>-step-04.jpg. */
+export function shotFileName(pageName, stepNumber, date) {
+  return `tracewright-bug-${slugPart(pageName) || 'page'}-${stamp(date)}-step-${String(stepNumber).padStart(2, '0')}.jpg`;
 }
 
-/** SF-10 user context in one line, or ''. */
+/** SF-10 The user role in one line, or ''. */
 export function userContextText(u) {
-  if (!u) return '';
-  const parts = [];
-  if (u.profile) parts.push(`Profile: ${u.profile}`);
-  if (u.role) parts.push(`Role: ${u.role}`);
-  if (u.permissionSets) parts.push(`Permission sets: ${u.permissionSets}`);
-  return parts.join('; ');
+  return (u && u.role) || '';
 }
 
 /**
  * TOOL-02 / owner decision 41 The factual part of a bug report, from the recording only.
  * @param {any} recording
  * @param {{from:number, to:number, shotIds?:string[], errorIds?:string[], browser?:string, loginIds?:string[],
- *          objectName?:string, date?:Date}} o `from` and `to` are recorded step numbers (1-based, inclusive);
+ *          pageName?:string, date?:Date}} o `from` and `to` are recorded step numbers (1-based, inclusive);
  *          `loginIds` are the login steps that are never listed (owner decision 17)
  */
 export function bugFacts(recording, o) {
@@ -62,7 +57,7 @@ export function bugFacts(recording, o) {
     const n = i + 1;
     if (e.tab != null) tabs.add(e.tab);
     // Evidence is numbered by the report's own steps: "after step 4" is the 4th step listed (0: before the first).
-    const shot = () => { if (shots.has(e.id)) evidence.push({ kind: 'screenshot', step: steps.length, recorded: n, file: shotFileName(o.objectName, steps.length, date), eventId: e.id }); };
+    const shot = () => { if (shots.has(e.id)) evidence.push({ kind: 'screenshot', step: steps.length, recorded: n, file: shotFileName(o.pageName, steps.length, date), eventId: e.id }); };
     if (e.type === 'observe') { evidence.push({ kind: 'observation', step: steps.length, recorded: n, text: describeObservation(e) }); shot(); continue; }
     if (e.type === 'consoleError' || e.type === 'netError') {
       if (errs.has(e.id)) evidence.push({ kind: e.type, step: steps.length, recorded: n, text: describeEvent(e) });
@@ -82,7 +77,7 @@ export function bugFacts(recording, o) {
   const first = events[from - 1];
   const preconditions = ['User is authenticated using the configured login method.'];
   const user = userContextText(recording && recording.runningUser);
-  if (user) preconditions.push(`The user has this access: ${user}.`);
+  if (user) preconditions.push(`The user has this role: ${user}.`);
   const startUrl = first && (first.url || (first.frame && first.frame.url));
   if (startUrl) preconditions.push(`Start on ${pathOf(startUrl) || startUrl}.`);
   if (from > 1) gaps.push(`The report starts at recorded step ${from}; ${from === 2 ? 'step 1 is' : `steps 1 to ${from - 1} are`} not included, so the starting state may need setup.`);
@@ -96,10 +91,9 @@ export function bugFacts(recording, o) {
   return {
     ids: { recordingId: (recording && recording.id) || '', recordingName: (recording && recording.name) || '', libraryId: (recording && recording.libraryId) || '' },
     range: { from, to, total: events.length },
-    object: o.objectName || '',
+    page: o.pageName || '',
     environment: {
-      orgType: (recording && recording.org && recording.org.orgType) || '',
-      host: (recording && recording.org && recording.org.host) || '',
+      host: (recording && recording.site && recording.site.host) || '',
       browser: o.browser || '',
       userContext: user || 'Not recorded',
     },
@@ -157,7 +151,7 @@ function sections(r) {
   const env = r.facts.environment;
   return [
     ['Summary', [`Severity: ${d.severity.value}${d.severity.reason ? `. ${d.severity.reason}` : ''}`, `Status: ${r.reviewed ? 'reviewed by the tester' : 'draft, not reviewed'}`]],
-    ['Environment', [`Org type: ${env.orgType || 'unknown'}`, `Host: ${env.host || 'unknown'}`, `Browser: ${env.browser || 'unknown'}`, `User context: ${env.userContext}`]],
+    ['Environment', [`Site: ${env.host || 'unknown'}`, `Browser: ${env.browser || 'unknown'}`, `User role: ${env.userContext}`]],
     ['Identifiers', [
       `Recording: ${r.facts.ids.recordingName || 'Untitled'} (${r.facts.ids.recordingId})`,
       `Recorded steps ${r.facts.range.from} to ${r.facts.range.to} of ${r.facts.range.total}`,

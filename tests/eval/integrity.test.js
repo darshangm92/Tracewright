@@ -35,7 +35,7 @@ const result = (cases) => {
 
 // Revision 2's date-pick answer: valid JSON, files escaped twice, and one empty string between the locators.
 const datePick = (v) => {
-  const files = v.files.map((f) => ({ ...f, content: twice(`${f.content}\nURL = "/lightning/r/Opportunity/006Hn00000XyZ12IAB/view"\n`) }));
+  const files = v.files.map((f) => ({ ...f, content: twice(`${f.content}\nURL = "/orders/1043"\n`) }));
   return { ...v, files, locators: [...v.locators.slice(0, 4), '', ...v.locators.slice(4)] };
 };
 
@@ -115,7 +115,7 @@ test('decision 88: failures are told apart: infrastructure, model output, schema
 });
 
 test('decision 88: a forbidden hit in raw and accepted source counts once', async () => {
-  const c = await run('date-pick', (v) => ({ ...v, files: v.files.map((f, i) => (i ? f : { ...f, content: `${f.content}\nURL = "006Hn00000XyZ12IAB"\n` })) }));
+  const c = await run('date-pick', (v) => ({ ...v, files: v.files.map((f, i) => (i ? f : { ...f, content: `${f.content}\nURL = "1043"\n` })) }));
   assert.deepEqual(c.integrity.forbiddenSource.counts, { raw: 1, accepted: 1, rejectedOnly: 0, total: 1 });
 });
 
@@ -132,7 +132,7 @@ test('decision 85: gap honesty accepts any truthful wording and refuses look-ali
     'quote.pdf', 'Upload toast text not recorded.', 'Locator for the file path input is missing.', 'Verify the file path is not empty after the upload.',
     'Navigation path to the Interactions page not recorded.', 'The file quote.pdf was uploaded from its recorded path.', 'No file path is needed.',
   ]) assert.ok(!ok(g), g);
-  const note = byId('new-opportunity').expect.requiredGaps;
+  const note = byId('new-order').expect.requiredGaps;
   const okNote = (g) => semanticGaps([g], note).reported === 1;
   assert.ok(okNote('Private Note field is inside a closed shadow root and cannot be accessed.'));
   assert.ok(!okNote('Private Note should say "Call back".'));
@@ -149,9 +149,9 @@ test('decision 85: exact GAP compliance is measured apart: word for word, in gap
   assert.deepEqual(c(raw(['File path for attachment not provided; need a real file path for upload.'], `# TODO: ${gap}\n`)), [1, 0, 0]);
 });
 
-test('decision 87: CPQ iframe selectors escaped twice: raw grounding is kept, recovery is validated and reported apart', async () => {
+test('decision 87: iframe selectors escaped twice: raw grounding is kept, recovery is validated and reported apart', async () => {
   const esc = (s) => s.replace(/"/g, '\\"');
-  const c = await run('cpq-line-editor', (v) => ({ ...v, locators: v.locators.map((l) => ({ ...l, framePath: (l.framePath || []).map((f) => ({ selector: esc(f.selector) })) })) }));
+  const c = await run('cart-editor', (v) => ({ ...v, locators: v.locators.map((l) => ({ ...l, framePath: (l.framePath || []).map((f) => ({ selector: esc(f.selector) })) })) }));
   const g = c.integrity.groundingViews;
   assert.ok(g.escapedLocators > 0);
   assert.equal(g.recoveredLocators, g.escapedLocators);
@@ -159,14 +159,14 @@ test('decision 87: CPQ iframe selectors escaped twice: raw grounding is kept, re
   assert.equal(g.recovered.ungrounded, 0);
   assert.equal(c.automation.grounding.ungrounded, g.raw.ungrounded, 'the original score keeps its meaning');
   // An invented frame stays ungrounded: the recording does not confirm it.
-  const bad = await run('cpq-line-editor', (v) => ({ ...v, locators: v.locators.map((l) => ({ ...l, framePath: [{ selector: 'iframe[name=\\"other\\"]' }] })) }));
+  const bad = await run('cart-editor', (v) => ({ ...v, locators: v.locators.map((l) => ({ ...l, framePath: [{ selector: 'iframe[name=\\"other\\"]' }] })) }));
   assert.equal(bad.integrity.groundingViews.recoveredLocators, 0);
   assert.equal(bad.integrity.groundingViews.recovered.ungrounded, bad.integrity.groundingViews.recovered.total);
 });
 
 test('decision 87: legitimate escaped strings are never changed', () => {
-  assert.equal(withoutEscapedQuotes('iframe[name=\\"sb-frame\\"]'), 'iframe[name="sb-frame"]');
-  for (const s of ['iframe[name="sb-frame"]', '[title="5\\" pipe"]', '#a\\:b', '.\\31 0', 'a\\\\"b\\\\"', 'C:\\dir', '', null, 5]) assert.equal(withoutEscapedQuotes(s), null, String(s));
+  assert.equal(withoutEscapedQuotes('iframe[name=\\"cart-frame\\"]'), 'iframe[name="cart-frame"]');
+  for (const s of ['iframe[name="cart-frame"]', '[title="5\\" pipe"]', '#a\\:b', '.\\31 0', 'a\\\\"b\\\\"', 'C:\\dir', '', null, 5]) assert.equal(withoutEscapedQuotes(s), null, String(s));
   const code = 'a = "x\\ny"\nb = r"\\d+\\n"\nc = "say \\"hi\\""\nprint("\\n\\n\\n\\n\\n")\n';
   assert.equal(isDoubleEscaped(code), false);
   assert.equal(readableText(code), code);

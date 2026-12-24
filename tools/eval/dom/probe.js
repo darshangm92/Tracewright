@@ -30,7 +30,7 @@
       && L.roleOf(el) === (t.role || '') && L.accessibleName(el) === (t.accessibleName || '')
       && (!t.id || el.id === t.id) && (!t.name || el.getAttribute('name') === t.name)
       && Object.entries(t.testAttributes || {}).every(([k, v]) => el.getAttribute(k) === v));
-    if (e.rowKey && els.length) els = els.filter((el) => { const g = I.gridCellInfo(el, TW.sfConfig); return g && g.rowKey === e.rowKey && (!e.column || g.column === e.column); });
+    if (e.rowKey && els.length) els = els.filter((el) => { const g = I.gridCellInfo(el, TW.siteConfig); return g && g.rowKey === e.rowKey && (!e.column || g.column === e.column); });
     const scope = (t.candidates || []).map((c) => c.scope).find((s) => s && s.name);
     if (els.length > 1 && scope) els = els.filter((el) => { const c = L.closestDeep(el, scope.selector); return c && L.containerName(c).name === scope.name; });
     return { el: els.length === 1 ? els[0] : null, count: els.length };
@@ -84,7 +84,7 @@
     return {
       tag: el.tagName.toLowerCase(), role: L.roleOf(el), name: short(L.accessibleName(el)), label: short(L.labelText(el)),
       text: short(el.innerText != null ? el.innerText : el.textContent), visible: L.isVisible(el), closed: inClosedRoot(el),
-      shadow: !!el.getRootNode().host, dialog: !!L.closestDeep(el, '[role="dialog"]:not(#auraError),.slds-modal:not(#auraError)'),
+      shadow: !!el.getRootNode().host, dialog: !!L.closestDeep(el, '[role="dialog"],[role="alertdialog"],dialog[open]'),
       disabled: isDisabled(el), readOnly: !!el.readOnly, ...(act && L.isVisible(el) ? { receivesEvents: receivesEvents(el) } : {}),
     };
   }

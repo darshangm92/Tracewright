@@ -1,4 +1,4 @@
-Tracewright for Salesforce: Playwright TypeScript scripts
+Tracewright: Playwright TypeScript scripts
 
 Cases: TC-001, TC-002, TC-003
 Model: openai/gpt-oss-120b
@@ -21,18 +21,18 @@ Still open
 - 1 code check finding
 
 Files
-- tests/opportunity.spec.ts (spec)
-- pages/OpportunityNewPage.ts (page)
-- data/opportunity-g1.json (test data: values are exact, so a value starting with =, +, - or @ is data; not protected for spreadsheet apps, edit it in a code editor)
+- tests/order.spec.ts (spec)
+- pages/OrderNewPage.ts (page)
+- data/order-g1.json (test data: values are exact, so a value starting with =, +, - or @ is data; not protected for spreadsheet apps, edit it in a code editor)
 - evil/helper.ts (setup)
 
-Locators in the page classes are marked NOT YET CONFIRMED. Add a dated CONFIRMED note after running each one on your org.
+Locators in the page classes are marked NOT YET CONFIRMED. Add a dated CONFIRMED note after running each one on your site.
 
 Not covered (generate the remaining cases in Tracewright)
 - TC-003
 
 Code checks: the scripts were generated, but correct these lines before you run them
-- opportunity.spec.ts line 2: fixed sleep
+- order.spec.ts line 2: fixed sleep
 
 Gaps (each is also a TODO comment in the code)
 - The Stage picklist values were not recorded
@@ -41,7 +41,7 @@ Gaps in the recording
 - Step 4: the Save button is in a closed shadow root
 
 Assumptions
-- The user is logged in through SF_FRONTDOOR_URL
+- The user is logged in through APP_STORAGE_STATE
 
 Folders changed so every file stays inside the archive
 - ../../evil/helper.ts -> evil/helper.ts

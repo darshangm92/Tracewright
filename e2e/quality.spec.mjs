@@ -5,25 +5,25 @@ import { test, expect, openFixture, openPanel, storage, waitForStorage, MOCK_BAS
 
 /** A stopped recording with a snapshot, stored directly (these tests are about generation, not the recorder). */
 function seededRecording(tabId) {
-  const url = 'http://localhost:4310/lightning/o/Opportunity/new';
+  const url = 'http://localhost:4310/orders/new';
   const target = { tag: 'button', role: 'button', accessibleName: 'Save', candidates: [{ strategy: 'role', role: 'button', name: 'Save', exact: true, value: 'button', score: 95, matchCount: 1, totalCount: 1 }], shadowPath: [] };
   const input = { tag: 'input', role: 'textbox', accessibleName: 'Contact Email', label: 'Contact Email', candidates: [{ strategy: 'label', label: 'Contact Email', exact: true, value: 'Contact Email', score: 75, matchCount: 1, totalCount: 1 }], shadowPath: [] };
   return {
     id: 'rec-quality', active: false, tabId, windowId: 1, startedAt: Date.now() - 60_000, stoppedAt: Date.now(),
-    org: { host: 'localhost', orgType: 'Not Salesforce', overridden: false }, lang: 'en', options: { maskAllTyped: false },
+    site: { host: 'localhost', origin: 'http://localhost:4310', kind: 'local' }, lang: 'en', options: { maskAllTyped: false },
     events: [
       { id: 'e1', type: 'navigate', ts: Date.now() - 50_000, url, fromUrl: '', frame: { isTop: true, frameId: 0 }, framePath: [], target: null },
       { id: 'e2', type: 'change', ts: Date.now() - 45_000, url, frame: { isTop: true }, framePath: [], target: input, value: 'jane.doe@example.com' },
       { id: 'e3', type: 'click', ts: Date.now() - 40_000, url, frame: { isTop: true }, framePath: [], target },
     ],
-    snapshots: [{ takenAt: Date.now() - 30_000, context: { pageType: 'new-record', objectApiName: 'Opportunity' }, fields: [{ label: 'Close Date', apiName: 'CloseDate', required: true, readOnly: false, value: '' }], buttons: ['Save'], links: [] }],
+    snapshots: [{ takenAt: Date.now() - 30_000, context: { path: '/orders/new', heading: 'New Order' }, fields: [{ label: 'Delivery Date', name: 'DeliveryDate', required: true, readOnly: false, value: '' }], buttons: ['Save'], links: [] }],
     warnings: [], dropped: 0, contextOverride: null,
   };
 }
 
 async function setup(context, sw, extensionId, consoleErrors, settings = {}) {
   await mockReset();
-  const { tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { tabId } = await openFixture(context, sw, '/orders/new');
   await sw.evaluate(async ([rec, s]) => chrome.storage.local.set({ recording: rec, settings: s }), [seededRecording(tabId), settings]);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await panel.getByRole('tab', { name: 'Settings' }).click();
@@ -57,7 +57,7 @@ test('GEN-03 GEN-06 GEN-12 preview with toggles; 25 cases in 3 batches, a failed
   await expect(user).toContainText('<EMAIL_1>'); // exactly what is sent: masked
   await expect(user).not.toContainText('jane.doe@example.com');
   await expect(system).toContainText('This is batch 1 of 3 of one suite');
-  await dlg.getByLabel('Page snapshot and line editor').uncheck();
+  await dlg.getByLabel('Page snapshot').uncheck();
   await expect(user).not.toContainText('## Page snapshot');
   await expect.poll(async () => (await storage(sw, 'settings')).generation.sections.snapshot).toBe(false);
   await dlg.getByLabel('Batch').selectOption('1');
@@ -170,14 +170,14 @@ test('GEN-07 GEN-08 GEN-09 GEN-13 inline edit and undo, review scores, Apply fix
   await tab.getByRole('button', { name: /TC-001/ }).click();
   await tab.getByRole('button', { name: 'Edit TC-001' }).click();
   const editor = tab.getByRole('group', { name: 'Edit TC-001' });
-  await editor.getByLabel('Title', { exact: true }).fill('Create an opportunity and check the toast');
+  await editor.getByLabel('Title', { exact: true }).fill('Create an order and check the toast');
   await editor.getByRole('button', { name: 'Add step' }).click();
   await editor.getByLabel('Step 3 action').fill('Send a copy to jane.doe@example.com');
   await editor.getByLabel('Step 3 expected result').fill('The copy is sent');
   await editor.getByRole('button', { name: 'Move step 3 up' }).click();
   await editor.getByRole('button', { name: 'Save' }).click();
   const edited = await waitForStorage(sw, 'results', (r) => r.testCases[0].edited === true);
-  expect(edited.testCases[0].title).toBe('Create an opportunity and check the toast');
+  expect(edited.testCases[0].title).toBe('Create an order and check the toast');
   expect(edited.testCases[0].steps.map((s) => s.action)[1]).toBe('Send a copy to <EMAIL_1>');
   await expect(tab.getByRole('button', { name: /TC-001 · Functional · edited/ })).toBeVisible();
   await tab.getByRole('button', { name: 'Undo last change' }).click();
@@ -193,7 +193,7 @@ test('GEN-07 GEN-08 GEN-09 GEN-13 inline edit and undo, review scores, Apply fix
   expect(reviewed.review.cases['TC-001'].score).toBe(4.2);
   expect(reviewed.review.overallScore).toBe(4.6);
   await expect(review.locator('#overall-score')).toHaveText('4.6 / 5');
-  await expect(review).toContainText('Close Date');
+  await expect(review).toContainText('Delivery Date');
   await expect(review).toContainText('120-character limit');
   await expect(tab.getByRole('listitem').filter({ hasText: 'TC-001' }).getByText('Score 4.2 / 5', { exact: true })).toBeVisible();
 
@@ -248,17 +248,17 @@ test('GEN-07 GEN-08 GEN-09 GEN-13 inline edit and undo, review scores, Apply fix
   await tab.getByRole('button', { name: 'Compare', exact: true }).click();
   const cmp = tab.getByRole('region', { name: 'Run comparison' });
   await expect(cmp).toContainText('0 added, 0 removed, 1 title changed');
-  await expect(cmp).toContainText('TC-001: "Create an opportunity with the recorded values (TC-001) (revised)" to "Create an opportunity with the recorded values (TC-001)"');
+  await expect(cmp).toContainText('TC-001: "Create an order with the recorded values (TC-001) (revised)" to "Create an order with the recorded values (TC-001)"');
   await items.filter({ hasNotText: 'current' }).getByRole('button', { name: /^Open / }).click();
   await panel.getByRole('dialog').getByRole('button', { name: 'Open run' }).click();
   const reopened = await waitForStorage(sw, 'results', (r) => r && r.id === first.id);
   expect(reopened.testCases[0].title).toMatch(/\(revised\)$/);
   expect(reopened.review.overallScore).toBe(4.6);
   await items.filter({ hasText: 'current' }).getByRole('button', { name: /^Rename / }).click();
-  await tab.getByLabel('New name').fill('Opportunity smoke');
+  await tab.getByLabel('New name').fill('Order smoke');
   await tab.getByRole('button', { name: 'Save name' }).click();
-  await expect(items.filter({ hasText: 'Opportunity smoke' })).toHaveCount(1);
-  await expect.poll(async () => (await storage(sw, 'results')).name).toBe('Opportunity smoke');
+  await expect(items.filter({ hasText: 'Order smoke' })).toHaveCount(1);
+  await expect.poll(async () => (await storage(sw, 'results')).name).toBe('Order smoke');
   await items.filter({ hasNotText: 'current' }).getByRole('button', { name: /^Delete / }).click();
   await panel.getByRole('dialog').getByRole('button', { name: 'Delete' }).click();
   await expect(items).toHaveCount(1);
@@ -298,7 +298,7 @@ test('GEN-09 decisions 30 and 55 an unavailable review model stops and asks; the
   expect(consoleErrors).toEqual([]);
 });
 
-test('GRD-03 a case card names what neither the recording nor the metadata shows, and the review gets it as an input', async ({ context, sw, extensionId, consoleErrors, servers }) => {
+test('GRD-03 a case card names what the recording does not show, and the review gets it as an input', async ({ context, sw, extensionId, consoleErrors, servers }) => {
   const panel = await setup(context, sw, extensionId, consoleErrors, { generation: { previewSeen: true } });
   await setMaxCases(panel, 5);
   await panel.getByRole('button', { name: 'Generate test cases' }).click();
@@ -306,13 +306,13 @@ test('GRD-03 a case card names what neither the recording nor the metadata shows
   await panel.getByRole('tab', { name: /Results/ }).click();
   const card = (id) => panel.getByRole('listitem', { name: new RegExp(`^${id} `) });
   // The recording has Save and Contact Email; the mock also writes these, and a toast that was not recorded.
-  await expect(card('TC-001').locator('.case-hint')).toHaveText('3 names not seen in the recording or metadata: "New Opportunity", "Opportunity Name", "Opportunity "Mock Opp" was created."');
-  await expect(card('TC-002').locator('.case-hint')).toHaveText('2 names not seen in the recording or metadata: "New Opportunity", "Complete this field."');
+  await expect(card('TC-001').locator('.case-hint')).toHaveText('2 names not seen in the recording: "Order Name", "Order "Mock Opp" was created."');
+  await expect(card('TC-002').locator('.case-hint')).toHaveText('1 name not seen in the recording: "Complete this field."');
   // The automatic reviewer gets the same names, as hints.
   await panel.locator('#review-section').getByRole('button', { name: 'Review suite' }).click();
   await waitForStorage(sw, 'results', (r) => r && r.review, 20_000);
   const sent = servers.groq.requests.at(-1).messages[1].content;
-  expect(sent).toContain('## Names not seen in the recording or metadata\nFound by comparing texts. They are hints, not errors: judge each one under grounding.\n- TC-001: "New Opportunity", "Opportunity Name"');
+  expect(sent).toContain('## Names not seen in the recording\nFound by comparing texts. They are hints, not errors: judge each one under grounding.\n- TC-001: "Order Name"');
   // Another recording is open: nothing to compare with, so no hint is shown.
   await sw.evaluate(async () => {
     const { recording } = await chrome.storage.local.get('recording');

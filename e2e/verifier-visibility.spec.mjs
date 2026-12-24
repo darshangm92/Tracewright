@@ -1,17 +1,44 @@
 // AUTO-08 / owner decision 129: the verifier counts a match as visible as the script's engine does. Playwright is the
 // independent comparison: for every locator here both the total and the visible count must be what Playwright counts,
-// on the org fixtures (markup read on a Developer Edition org, decisions 117 and 127) and on invented markup that is
-// written into the test (never into test-pages/ or test-pages-org/). The recorder's own counts are not changed by this
-// decision (matchCount, candidate ranking) and are not asserted here, except to state that they still differ.
+// on the page built below (a shape some component libraries draw) and on the smaller cases after it. The recorder's own
+// counts are not changed by this decision (matchCount, candidate ranking) and are not asserted here, except to state that
+// they still differ.
 import { test, expect, openFixture, openPanel } from './fixtures.mjs';
-import { startOrgFixtureServer } from '../tools/fixture-server-org.mjs';
 
-let server;
-let base;
-test.beforeAll(async () => { server = await startOrgFixtureServer(); base = `http://localhost:${server.port}`; });
-test.afterAll(async () => { await server.close(); });
+/**
+ * A "New Order" dialog over a list whose sticky header leaves a zero-height header row behind (so each column name exists
+ * twice), with a picklist whose closed list keeps the field's name, a lookup, a required marker that is part of the label,
+ * and a date picker drawn by a host element without a size.
+ */
+const NEW_ORDER = `
+  <table role="grid" aria-label="Orders"><thead><tr>${['Order Name', 'Customer Name', 'Stage'].map((n) => `<th role="columnheader" aria-label="${n}" style="height:0;padding:0;border:0;font-size:0;line-height:0"><span>${n}</span></th>`).join('')}</tr></thead>
+    <tbody><tr><td role="gridcell">Sample order</td><td role="gridcell">Acme</td><td role="gridcell">Draft</td></tr></tbody></table>
+  <div role="dialog" aria-modal="true" aria-label="New Order">
+    <label for="on"><abbr title="required">*</abbr>Order Name</label><input id="on" name="orderName" required>
+    <label for="cn">Customer Name</label><input id="cn" role="combobox" aria-expanded="false" aria-controls="cl" aria-label="Customer Name"><div id="cl" role="listbox" aria-label="Customer Name" style="display:none"></div>
+    <button type="button" id="st" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="sl" aria-label="Stage">--None--</button>
+    <div id="sl" role="listbox" aria-label="Stage" style="display:none"><div role="option">Draft</div><div role="option">Confirmed</div></div>
+    <label for="dd">Delivery Date</label><input id="dd"><button type="button" id="cal" title="Select a date">&#128197;</button>
+    <x-calendar style="display:block;width:0;height:0"></x-calendar></div>`;
 
-const NEW = '/lightning/o/Opportunity/new?count=1&useRecordTypeCheck=1';
+async function newOrder(context, sw) {
+  const opened = await openFixture(context, sw, '/errors');
+  await opened.page.evaluate((html) => {
+    document.body.innerHTML = html;
+    const box = document.getElementById('st');
+    const list = document.getElementById('sl');
+    box.addEventListener('click', () => {
+      const open = list.style.display === 'none';
+      list.style.display = open ? 'block' : 'none';
+      box.setAttribute('aria-expanded', String(open));
+    });
+    document.getElementById('cal').addEventListener('click', () => {
+      document.querySelector('x-calendar').innerHTML = '<div role="grid" aria-label="December 2026" style="position:absolute;top:300px;left:300px;width:200px;height:60px;background:#eee"><div role="row"><div role="gridcell" data-day="14">14</div><div role="gridcell" data-day="15">15</div></div></div>';
+    });
+  }, NEW_ORDER);
+  await expect(opened.page.getByRole('dialog', { name: 'New Order', exact: true })).toBeVisible();
+  return opened;
+}
 
 /** Ask the verifier in every frame, as "Verify locators" does. */
 const verify = (sw, tabId, locators) => sw.evaluate(async ({ tabId, locators }) => {
@@ -50,23 +77,23 @@ async function compare(page, sw, tabId, locs, what) {
   return locs.map((_, i) => ours[`Q${i}`]);
 }
 
-test('AUTO-08 decision 129 org markup: zero-height column headers, hidden lists and required markers are counted as Playwright counts them', async ({ context, sw }) => {
-  const { page, tabId } = await openFixture(context, sw, NEW, base);
-  await expect(page.getByRole('dialog', { name: 'New Opportunity', exact: true })).toBeVisible();
+test('AUTO-08 decision 129 zero-height column headers, hidden lists and required markers are counted as Playwright counts them', async ({ context, sw }) => {
+  const { page, tabId } = await newOrder(context, sw);
   const locs = [
-    label('Stage'), label('Account Name'), label('Opportunity Name'), label('*Opportunity Name'), label('Close Date'),
-    role('combobox', 'Stage'), role('combobox', 'Account Name'), role('textbox', 'Opportunity Name'), role('textbox', '*Opportunity Name'),
-    role('columnheader', 'Stage'), role('listbox', 'Stage'), css('[aria-label="Stage"]'), css('input[name="Name"]'), xpath('//*[@aria-label="Account Name"]'),
+    label('Stage'), label('Customer Name'), label('Order Name'), label('*Order Name'), label('Delivery Date'),
+    role('combobox', 'Stage'), role('combobox', 'Customer Name'), role('textbox', 'Order Name'), role('textbox', '*Order Name'),
+    role('columnheader', 'Stage'), role('listbox', 'Stage'), css('[aria-label="Stage"]'), css('input[name="orderName"]'), xpath('//*[@aria-label="Customer Name"]'),
   ];
-  const r = await compare(page, sw, tabId, locs, 'org New Opportunity');
-  // The numbers the owner's Playwright reproduction found (decision 129): Stage 3 total, 1 visible.
+  const r = await compare(page, sw, tabId, locs, 'New Order');
+  // Stage: the empty header, the control and the closed list; one is visible.
   expect([r[0].total, r[0].visible, r[0].status, r[0].uniqueness]).toEqual([3, 1, 'pass', 'visibleOnly']);
   expect([r[1].total, r[1].visible, r[1].uniqueness]).toEqual([3, 1, 'visibleOnly']);
-  // Opportunity Name without the marker matches only the zero-height header: before decision 129 this was "1 visible".
+  // Order Name without the marker matches only the zero-height header: before decision 129 this was "1 visible".
   expect([r[2].total, r[2].visible, r[2].status]).toEqual([1, 0, 'hidden']);
   expect([r[3].status, r[3].uniqueness]).toEqual(['pass', 'unique']);
-  expect([r[5].status, r[5].uniqueness, r[6].uniqueness, r[7].uniqueness]).toEqual(['pass', 'unique', 'unique', 'unique']);
-  expect(r[8].status).toBe('none');
+  expect([r[5].status, r[5].uniqueness, r[6].uniqueness, r[8].uniqueness]).toEqual(['pass', 'unique', 'unique', 'unique']);
+  // The marker is part of the control's name.
+  expect(r[7].status).toBe('none');
   // The header is in the accessibility tree but has no height; the closed list is not in the tree at all, so getByRole
   // does not find it (no match), while a CSS or XPath locator finds it hidden.
   expect([r[9].status, r[10].status]).toEqual(['hidden', 'none']);
@@ -76,10 +103,10 @@ test('AUTO-08 decision 129 org markup: zero-height column headers, hidden lists 
 });
 
 test('AUTO-08 decision 129 a visibility-filtered locator: Playwright\'s strict mode fails without the filter, the verifier says so', async ({ context, sw }) => {
-  const { page, tabId } = await openFixture(context, sw, NEW, base);
+  const { page, tabId } = await newOrder(context, sw);
   const stage = page.getByLabel('Stage', { exact: true });
   await expect(stage).toHaveCount(3);
-  // The owner's reproduction: an unfiltered click is a strict-mode violation.
+  // An unfiltered click is a strict-mode violation.
   const err = await stage.click({ timeout: 1500 }).then(() => null, (e) => String(e.message));
   expect(err).toMatch(/strict mode violation/);
   await stage.filter({ visible: true }).click();
@@ -102,12 +129,12 @@ test('AUTO-08 decision 129 a visibility-filtered locator: Playwright\'s strict m
   expect(recorder).toBe(true);
 });
 
-test('AUTO-08 decision 129 org markup: a zero-sized calendar host is not the target, the day buttons inside it are', async ({ context, sw }) => {
-  const { page, tabId } = await openFixture(context, sw, NEW, base);
+test('AUTO-08 decision 129 a zero-sized calendar host is not the target, the day buttons inside it are', async ({ context, sw }) => {
+  const { page, tabId } = await newOrder(context, sw);
   // The button is named by its glyph; its title says what it is for.
-  await page.getByTitle('Select a date for Close Date').click();
+  await page.getByTitle('Select a date').click();
   await expect(page.getByRole('gridcell', { name: '15', exact: true })).toBeVisible();
-  const r = await compare(page, sw, tabId, [css('lightning-calendar'), role('gridcell', '15'), role('grid', 'December 2026'), css('lightning-calendar [data-day="15"]')], 'calendar');
+  const r = await compare(page, sw, tabId, [css('x-calendar'), role('gridcell', '15'), role('grid', 'December 2026'), css('x-calendar [data-day="15"]')], 'calendar');
   expect([r[0].total, r[0].visible, r[0].status]).toEqual([1, 0, 'hidden']);
   // The host has visible content: the result says so, so the panel can point at the control inside.
   expect(r[0].hosts).toBe(1);
@@ -115,15 +142,15 @@ test('AUTO-08 decision 129 org markup: a zero-sized calendar host is not the tar
   expect(r[1].hosts).toBeUndefined();
 });
 
-/** Invented markup, then the locators to compare. Each case runs on the plain /errors page of the baseline fixtures. */
+/** Markup, then the locators to compare. */
 const CASES = {
-  // A grid as on the org (decision 127, check C). A table of one header row and no body is no column header to Playwright.
+  // A table of one header row and no body is no column header to Playwright.
   'a zero-height column header beside the control': ['<table role="grid"><thead><tr><th role="columnheader" aria-label="Stage" style="height:0;padding:0;border:0;font-size:0;line-height:0"><span>Stage</span></th></tr></thead><tbody><tr><td role="gridcell">x</td></tr></tbody></table><button role="combobox" aria-label="Stage">--None--</button><div role="listbox" aria-label="Stage" style="display:none"></div>',
     [label('Stage'), role('columnheader', 'Stage'), role('combobox', 'Stage'), role('listbox', 'Stage'), css('[aria-label="Stage"]'), xpath('//*[@aria-label="Stage"]')]],
-  'a hidden list that keeps its options after closing': ['<button role="combobox" aria-label="Stage" aria-controls="l">--None--</button><div id="l" role="listbox" aria-label="Stage" style="display:none;visibility:hidden"><div role="option">Prospecting</div><div role="option">Closed Won</div></div>',
-    [role('option', 'Prospecting'), role('listbox', 'Stage'), label('Stage'), css('[role=option]')]],
-  'a required marker shown and hidden': ['<label for="a"><abbr title="required">*</abbr>Opportunity Name</label><input id="a" required><label for="b"><abbr title="required" aria-hidden="true">*</abbr>Close Date</label><input id="b" required>',
-    [label('Opportunity Name'), label('*Opportunity Name'), role('textbox', 'Opportunity Name'), role('textbox', '*Opportunity Name'), label('Close Date'), label('*Close Date'), role('textbox', 'Close Date')]],
+  'a hidden list that keeps its options after closing': ['<button role="combobox" aria-label="Stage" aria-controls="l">--None--</button><div id="l" role="listbox" aria-label="Stage" style="display:none;visibility:hidden"><div role="option">Draft</div><div role="option">Delivered</div></div>',
+    [role('option', 'Draft'), role('listbox', 'Stage'), label('Stage'), css('[role=option]')]],
+  'a required marker shown and hidden': ['<label for="a"><abbr title="required">*</abbr>Order Name</label><input id="a" required><label for="b"><abbr title="required" aria-hidden="true">*</abbr>Delivery Date</label><input id="b" required>',
+    [label('Order Name'), label('*Order Name'), role('textbox', 'Order Name'), role('textbox', '*Order Name'), label('Delivery Date'), label('*Delivery Date'), role('textbox', 'Delivery Date')]],
   'a visible control behind an open dialog': ['<label for="p">Name</label><input id="p"><div role="dialog" aria-modal="true" aria-label="Edit"><label for="d">Name</label><input id="d"></div>',
     [label('Name'), role('textbox', 'Name'), role('dialog', 'Edit'), css('input')]],
   'nested dialogs': ['<label for="p">Name</label><input id="p"><div role="dialog" aria-label="Edit"><label for="d1">Name</label><input id="d1"><div role="dialog" aria-label="Pick"><label for="d2">Name</label><input id="d2"></div></div>',
@@ -138,7 +165,7 @@ const CASES = {
     [role('button', 'Clear'), role('button', 'Hidden'), role('button', 'Away'), role('button', 'Save'), css('button'), xpath('//button[text()="Save"]'), { strategy: 'placeholder', value: 'Search' }]],
 };
 
-test('AUTO-08 decision 129 invented markup: total and visible counts equal Playwright\'s for every strategy', async ({ context, sw }) => {
+test('AUTO-08 decision 129 smaller cases: total and visible counts equal Playwright\'s for every strategy', async ({ context, sw }) => {
   const { page, tabId } = await openFixture(context, sw, '/errors');
   for (const [name, [html, locs]] of Object.entries(CASES)) {
     await page.evaluate((h) => { document.body.innerHTML = h; }, html);
@@ -167,8 +194,7 @@ test('AUTO-08 decision 129 dialogs: the verifier says how many visible matches a
 });
 
 test('AUTO-08 decision 129 Highlight marks the element the count calls visible, and scrolls to it', async ({ context, sw }) => {
-  const { page, tabId } = await openFixture(context, sw, NEW, base);
-  await expect(page.getByRole('dialog', { name: 'New Opportunity', exact: true })).toBeVisible();
+  const { page, tabId } = await newOrder(context, sw);
   const hl = (loc) => sw.evaluate(async ({ id, loc }) => (await chrome.scripting.executeScript({ target: { tabId: id }, args: [loc], func: (l) => {
     const out = globalThis.TW.verifier.highlight(l, { ownPath: [] });
     globalThis.TW.verifier.clear();
@@ -179,17 +205,17 @@ test('AUTO-08 decision 129 Highlight marks the element the count calls visible, 
   expect(stage.count).toBe(3);
   expect(stage.boxes.map((b) => [b.n, b.visible, b.tag])).toEqual([[1, false, 'th'], [2, true, 'button'], [3, false, 'div']]);
   expect(stage.target).toBe(2);
-  const name = await hl(label('Opportunity Name'));
+  const name = await hl(label('Order Name'));
   expect([name.count, name.boxes.map((b) => b.visible), name.target]).toEqual([1, [false], null]);
 });
 
 test('AUTO-08 decision 129 Verify locators in the panel: a locator that needs a visibility filter is not shown as an unconditional pass', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { tabId } = await openFixture(context, sw, NEW, base);
+  const { tabId } = await newOrder(context, sw);
   const at = { framePath: [], shadowPath: [] };
   const run = {
     id: 'auto-d129', createdAt: Date.now(), framework: 'playwright', frameworkLabel: 'Playwright', language: 'TypeScript', caseIds: ['TC-001'],
     files: [{ path: 'tests/a.spec.ts', name: 'a.spec.ts', role: 'spec', content: "test('TC-001 create', async ({ page }) => {});\n" }],
-    locators: [{ id: 'S1', intent: 'Stage', ...label('Stage'), ...at }, { id: 'S2', intent: 'Stage', ...role('combobox', 'Stage'), ...at }, { id: 'S3', intent: 'Opportunity Name', ...label('Opportunity Name'), ...at }],
+    locators: [{ id: 'S1', intent: 'Stage', ...label('Stage'), ...at }, { id: 'S2', intent: 'Stage', ...role('combobox', 'Stage'), ...at }, { id: 'S3', intent: 'Order Name', ...label('Order Name'), ...at }],
     gaps: [], assumptions: [], deviations: [], issues: [], missingCases: [], warnings: [], recordingGaps: [], maskMap: [],
   };
   await sw.evaluate(async (r) => chrome.storage.local.set({ automation: r }), run);

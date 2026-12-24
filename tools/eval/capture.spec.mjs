@@ -1,4 +1,4 @@
-// EVAL-01 Benchmark capture: records the eight benchmark journeys on the Lightning-like fixtures with the real
+// EVAL-01 Benchmark capture: records the eight benchmark journeys on the demo app with the real
 // extension and exports each one with shared/recording-io.js to tests/eval/cases/<case>/recording.json.
 // Run with `npm run eval:capture` (not part of `npm run e2e`). The fixtures hold invented data only, so the files are
 // exported with original values: the evaluation masks them exactly as the extension does before anything is sent.
@@ -55,13 +55,13 @@ async function altClick(page, locator) {
 
 const userSteps = (r) => r.events.filter((e) => e.type !== 'observe' && e.type !== 'navigate');
 
-test('EVAL-01 capture: new Opportunity with a combobox and a lookup', async ({ context, sw, extensionId }) => {
-  const { page, panel } = await begin(context, sw, extensionId, '/lightning/o/Opportunity/new');
-  await type(page.getByLabel('Opportunity Name'), 'Acme - 200 Widgets');
-  await page.getByPlaceholder('Search Accounts...').fill('Acme');
+test('EVAL-01 capture: new Order with a combobox and a lookup', async ({ context, sw, extensionId }) => {
+  const { page, panel } = await begin(context, sw, extensionId, '/orders/new');
+  await type(page.getByLabel('Order Name'), 'Acme - 200 Widgets');
+  await page.getByPlaceholder('Search Customers...').fill('Acme');
   await page.getByRole('option', { name: 'Acme Corp' }).click();
   await page.getByRole('combobox', { name: 'Stage' }).click();
-  await page.getByRole('option', { name: 'Qualification' }).click();
+  await page.getByRole('option', { name: 'Confirmed' }).click();
   await page.getByLabel('Amount').fill('25000');
   await page.getByLabel('Amount').press('Tab');
   // Closed shadow root: the recording cannot give a locator for it, so a script must report a gap.
@@ -72,93 +72,93 @@ test('EVAL-01 capture: new Opportunity with a combobox and a lookup', async ({ c
   await page.mouse.click(box.x, box.y);
   await page.keyboard.type('Call back next week');
   await page.keyboard.press('Tab');
-  await page.getByTestId('save-opportunity').click();
-  await expect(page).toHaveURL(/\/lightning\/r\/Opportunity\/006Hn00000XyZ12IAB\/view/);
-  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'navigate' && /006Hn00000XyZ12IAB/.test(e.url)));
-  await waitForStorage(sw, 'recording', (r) => r.snapshots.some((s) => s.context.pageType === 'record-view'), 8000);
+  await page.getByTestId('save-order').click();
+  await expect(page).toHaveURL(/\/orders\/1043$/);
+  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'navigate' && /1043/.test(e.url)));
+  await waitForStorage(sw, 'recording', (r) => r.snapshots.some((s) => s.context.recordId === '1043'), 8000);
   const rec = await end(panel, sw);
   expect(rec.events.some((e) => e.type === 'click' && e.target && e.target.role === 'combobox')).toBe(true);
-  save('new-opportunity', rec, {
-    name: 'New Opportunity with a combobox and a lookup',
-    story: 'As a sales rep I want to create an opportunity for an account so that I can track the deal.\nAC1: The opportunity is saved with the chosen account and stage.\nAC2: A success message names the new opportunity.',
+  save('new-order', rec, {
+    name: 'New Order with a combobox and a lookup',
+    story: 'As a sales rep I want to create an order for a customer so that I can track it.\nAC1: The order is saved with the chosen customer and stage.\nAC2: A success message names the new order.',
   });
 });
 
 test('EVAL-01 capture: date pick', async ({ context, sw, extensionId }) => {
-  const { page, panel } = await begin(context, sw, extensionId, '/lightning/o/Opportunity/new');
-  await type(page.getByLabel('Opportunity Name'), 'Renewal 2027');
-  await page.getByTitle('Select a date for Close Date').click();
+  const { page, panel } = await begin(context, sw, extensionId, '/orders/new');
+  await type(page.getByLabel('Order Name'), 'Renewal 2027');
+  await page.getByTitle('Select a date for Delivery Date').click();
   await page.getByRole('gridcell', { name: '15' }).click();
-  await page.getByLabel('Lead Source').focus();
+  await page.getByLabel('Sales Channel').focus();
   await page.keyboard.press('ArrowDown');
-  await page.getByTestId('save-opportunity').click();
-  await expect(page).toHaveURL(/\/lightning\/r\/Opportunity\//);
-  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'navigate' && /\/lightning\/r\//.test(e.url)));
+  await page.getByTestId('save-order').click();
+  await expect(page).toHaveURL(/\/orders\/1043$/);
+  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'navigate' && /\/orders\/1043$/.test(e.url)));
   const rec = await end(panel, sw);
   expect(rec.events.some((e) => e.type === 'pickDate')).toBe(true);
   save('date-pick', rec, { name: 'Close date picked from the calendar' });
 });
 
 test('EVAL-01 capture: assert-mode checks', async ({ context, sw, extensionId }) => {
-  const { page, panel } = await begin(context, sw, extensionId, '/lightning/o/Opportunity/new');
+  const { page, panel } = await begin(context, sw, extensionId, '/orders/new');
   await panel.bringToFront();
   await panel.getByLabel('Assert mode').check();
   await waitForStorage(sw, 'recording', (r) => r.assertMode === true);
   await page.bringToFront();
-  await type(page.getByLabel('Opportunity Name'), 'Checked Opp');
+  await type(page.getByLabel('Order Name'), 'Checked Order');
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'change'));
   // A field opens on "Value equals", prefilled with its value; the Save button opens on "Text equals".
-  await altClick(page, page.getByLabel('Opportunity Name'));
+  await altClick(page, page.getByLabel('Order Name'));
   await page.keyboard.press('Enter');
   await waitForStorage(sw, 'recording', (r) => r.events.filter((e) => e.type === 'assert').length === 1);
-  await altClick(page, page.getByTestId('save-opportunity'));
+  await altClick(page, page.getByTestId('save-order'));
   await page.keyboard.press('Enter');
   await waitForStorage(sw, 'recording', (r) => r.events.filter((e) => e.type === 'assert').length === 2);
   await panel.bringToFront();
   await panel.getByLabel('Assert mode').uncheck();
   await page.bringToFront();
-  await page.getByTestId('save-opportunity').click();
-  await expect(page).toHaveURL(/\/lightning\/r\/Opportunity\//);
+  await page.getByTestId('save-order').click();
+  await expect(page).toHaveURL(/\/orders\/1043$/);
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.kind === 'toast'));
   const rec = await end(panel, sw);
   save('assert-check', rec, { name: 'Checks recorded in assert mode' });
 });
 
 test('EVAL-01 capture: validation error', async ({ context, sw, extensionId }) => {
-  const { page, panel } = await begin(context, sw, extensionId, '/lightning/o/Opportunity/list');
+  const { page, panel } = await begin(context, sw, extensionId, '/orders');
   await page.getByRole('button', { name: 'New' }).click();
-  await page.getByTestId('save-opportunity').click(); // empty name: field error and page error after the spinner
+  await page.getByTestId('save-order').click(); // empty name: field error and page error after the spinner
   await expect(page.getByText('Complete this field.')).toBeVisible();
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.kind === 'fieldError') && r.events.some((e) => e.kind === 'errorSummary'));
-  await type(page.getByLabel('Opportunity Name'), 'Observed Opp');
-  await page.getByTestId('save-opportunity').click();
-  await expect(page).toHaveURL(/\/lightning\/r\/Opportunity\/006Hn00000XyZ12IAB\/view/);
+  await type(page.getByLabel('Order Name'), 'Observed Order');
+  await page.getByTestId('save-order').click();
+  await expect(page).toHaveURL(/\/orders\/1043$/);
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.kind === 'toast'));
   const rec = await end(panel, sw);
   save('validation-error', rec, {
     name: 'Required field error, then a successful save',
-    story: 'As a sales rep I want to be told when a required field is empty.\nAC1: Saving without an opportunity name shows "Complete this field." on the field.\nAC2: After the name is entered the opportunity saves.',
+    story: 'As a sales rep I want to be told when a required field is empty.\nAC1: Saving without an order name shows "Complete this field." on the field.\nAC2: After the name is entered the order saves.',
   });
 });
 
-test('EVAL-01 capture: related-list New', async ({ context, sw, extensionId }) => {
-  const { page, panel } = await begin(context, sw, extensionId, '/lightning/o/Opportunity/new');
-  await type(page.getByLabel('Opportunity Name'), 'Quote Holder');
-  await page.getByTestId('save-opportunity').click();
-  await expect(page).toHaveURL(/\/lightning\/r\/Opportunity\/006Hn00000XyZ12IAB\/view/);
-  await waitForStorage(sw, 'recording', (r) => r.snapshots.some((s) => s.context.pageType === 'record-view'), 8000);
-  // Owner decision 7: both related-list cards have a "New" button; the click is recorded scoped to its card.
+test('EVAL-01 capture: a New button in a card', async ({ context, sw, extensionId }) => {
+  const { page, panel } = await begin(context, sw, extensionId, '/orders/new');
+  await type(page.getByLabel('Order Name'), 'Quote Holder');
+  await page.getByTestId('save-order').click();
+  await expect(page).toHaveURL(/\/orders\/1043$/);
+  await waitForStorage(sw, 'recording', (r) => r.snapshots.some((s) => s.context.recordId === '1043'), 8000);
+  // Owner decision 7: both cards have a "New" button; the click is recorded scoped to its card.
   await page.locator('article', { hasText: 'Quotes' }).getByRole('button', { name: 'New', exact: true }).click();
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'click' && e.target && e.target.accessibleName === 'New'));
   const rec = await end(panel, sw);
-  save('related-list-new', rec, { name: 'New quote from the related list' });
+  save('card-new', rec, { name: 'New quote from its card' });
 });
 
-test('EVAL-01 capture: CPQ line editor grid edit in shadow DOM', async ({ context, sw, extensionId }) => {
-  const { page, panel } = await begin(context, sw, extensionId, '/apex/sb?id=a0x000000000001AAA');
-  const frame = page.frameLocator('iframe[title="Quote Line Editor"]');
+test('EVAL-01 capture: cart editor grid edit in shadow DOM', async ({ context, sw, extensionId }) => {
+  const { page, panel } = await begin(context, sw, extensionId, '/cart-nested');
+  const frame = page.frameLocator('iframe[title="Cart editor"]');
   await expect(frame.getByRole('button', { name: 'Calculate' })).toBeVisible();
-  const row = (i) => frame.locator(`sf-le-table-row[data-index="${i}"]`);
+  const row = (i) => frame.locator(`cart-table-row[data-index="${i}"]`);
   await row(1).getByRole('spinbutton', { name: 'Quantity' }).fill('7');
   await row(1).getByRole('spinbutton', { name: 'Quantity' }).press('Tab');
   await frame.getByRole('button', { name: 'Calculate' }).click();
@@ -167,7 +167,7 @@ test('EVAL-01 capture: CPQ line editor grid edit in shadow DOM', async ({ contex
   await waitForStorage(sw, 'recording', (r) => userSteps(r).length >= 3);
   const rec = await end(panel, sw);
   expect(userSteps(rec).map((e) => e.type)).toContain('gridEdit');
-  save('cpq-line-editor', rec, { name: 'Quantity change and calculate in the CPQ line editor' });
+  save('cart-editor', rec, { name: 'Quantity change and calculate in the cart editor' });
 });
 
 test('EVAL-01 capture: tab switch', async ({ context, sw, extensionId }) => {
@@ -179,7 +179,7 @@ test('EVAL-01 capture: tab switch', async ({ context, sw, extensionId }) => {
   await follow.getByRole('button', { name: 'Follow new tab' }).click();
   await waitForStorage(sw, 'recording', (r) => r && r.tabs && r.tabs.length === 2);
   await newPage.bringToFront();
-  await type(newPage.getByLabel('Opportunity Name'), 'From the second tab');
+  await type(newPage.getByLabel('Order Name'), 'From the second tab');
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'change' && e.value === 'From the second tab'));
   await page.bringToFront();
   await waitForStorage(sw, 'recording', (r) => r.events.filter((e) => e.type === 'switchTab').length >= 2);
@@ -188,7 +188,7 @@ test('EVAL-01 capture: tab switch', async ({ context, sw, extensionId }) => {
 });
 
 test('EVAL-01 capture: upload', async ({ context, sw, extensionId }) => {
-  const { page, panel } = await begin(context, sw, extensionId, '/lightning/n/Interactions');
+  const { page, panel } = await begin(context, sw, extensionId, '/interactions');
   await page.getByRole('button', { name: 'More actions' }).hover();
   await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'hover'));
   await page.getByRole('menuitem', { name: 'Change Owner' }).click();

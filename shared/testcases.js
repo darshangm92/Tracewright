@@ -32,14 +32,13 @@ function toBool(v) {
 export function normalizeTestCase(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
   const c = { ...raw };
-  for (const k of ['id', 'title', 'module', 'sfObject', 'userContext', 'expectedResult']) {
+  for (const k of ['id', 'title', 'module', 'userContext', 'expectedResult']) {
     if (k in c) c[k] = toStr(c[k]);
   }
   if ('type' in c) c.type = canonicalEnum(c.type, COVERAGE_TYPES);
   if ('priority' in c) c.priority = canonicalEnum(c.priority, PRIORITIES);
   for (const k of ['tags', 'acceptanceCriteria', 'preconditions', 'dataSetup', 'testData']) c[k] = toStrArray(c[k]);
   if (!('module' in c)) c.module = '';
-  if (!('sfObject' in c)) c.sfObject = '';
   if (!('userContext' in c)) c.userContext = '';
   if (Array.isArray(c.steps)) {
     c.steps = c.steps.map((s, i) => {
@@ -138,12 +137,11 @@ export function filterCases(cases, f) {
     if (f.priority && c.priority !== f.priority) return false;
     if (f.type && c.type !== f.type) return false;
     if (f.module && c.module !== f.module) return false;
-    if (f.sfObject && c.sfObject !== f.sfObject) return false;
     // GEN-07 filter by acceptance criterion.
     if (f.criterion && !(c.acceptanceCriteria || []).includes(f.criterion)) return false;
     if (f.tag && !(c.tags || []).includes(f.tag)) return false;
     if (q) {
-      const hay = [c.id, c.title, c.module, c.sfObject, c.expectedResult, ...(c.tags || []), ...(c.steps || []).map((s) => s.action + ' ' + s.expected)].join(' ').toLowerCase();
+      const hay = [c.id, c.title, c.module, c.expectedResult, ...(c.tags || []), ...(c.steps || []).map((s) => s.action + ' ' + s.expected)].join(' ').toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;

@@ -1,14 +1,14 @@
-## Salesforce context
-No Salesforce context captured.
+## Page context
+No page context captured.
 
 ## Recorded steps (2)
-1. Enter "Acme" in textbox "Opportunity Name"
+1. Enter "Acme" in textbox "Order Name"
 2. Click button "Save" [locator: role=undefined[name="Save"], undefined matches]
 
 ## Required fields
 None known.
 
-## Names not seen in the recording or metadata
+## Names not seen in the recording
 Found by comparing texts. They are hints, not errors: judge each one under grounding.
 - TC-001: "Submit for Approval"
 

@@ -1,10 +1,10 @@
-// Phase 3 recorder end to end: REC-13 interactions, REC-14 grid edits, SF-06 CPQ line editor, SF-07 Revenue Cloud.
+// Phase 3 recorder end to end: REC-13 interactions, REC-14 grid edits and clicks in grids.
 import { test, expect, openFixture, openPanel, waitForStorage, startRecording, stopRecording } from './fixtures.mjs';
 
 const pick = (e) => ({ type: e.type, name: e.target && (e.target.accessibleName || e.target.text) });
 
 test('REC-13 hover, double-click, native and pointer drag, upload are recorded as single steps', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/lightning/n/Interactions');
+  const { page, tabId } = await openFixture(context, sw, '/interactions');
   page.on('pageerror', (e) => consoleErrors.push(`page: ${e.message}`));
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await startRecording(panel, sw);
@@ -62,7 +62,7 @@ test('REC-13 hover, double-click, native and pointer drag, upload are recorded a
 });
 
 test('REC-14 datatable inline edit, data checkbox and row selection keep the row key', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/lightning/n/Interactions');
+  const { page, tabId } = await openFixture(context, sw, '/interactions');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await startRecording(panel, sw);
   await page.bringToFront();
@@ -80,18 +80,21 @@ test('REC-14 datatable inline edit, data checkbox and row selection keep the row
   await panel.bringToFront();
   const rec = await stopRecording(panel, sw);
   const user = rec.events.filter((e) => e.type !== 'observe' && e.type !== 'navigate');
-  expect(user).toHaveLength(3);
-  expect(user[0]).toMatchObject({ type: 'gridEdit', rowKey: 'WID-200', rowLabel: 'Widget Premium', column: 'Quantity', oldValue: '5', newValue: '7' });
-  expect(user[1]).toMatchObject({ type: 'gridEdit', rowKey: 'WID-200', column: 'Taxable', oldValue: 'unchecked', newValue: 'checked' });
-  expect(user[2]).toMatchObject({ type: 'check', checked: true, rowKey: 'WID-100', rowLabel: 'Widget Standard' });
+  // The Edit buttons are steps of their own; the edit follows, or nothing after Escape.
+  expect(user.filter((e) => e.type === 'click').map((e) => [e.target.title, e.rowKey])).toEqual([['Edit Quantity: Widget Premium', 'WID-200'], ['Edit Quantity: Widget Standard', 'WID-100']]);
+  const edits = user.filter((e) => e.type !== 'click');
+  expect(edits).toHaveLength(3);
+  expect(edits[0]).toMatchObject({ type: 'gridEdit', rowKey: 'WID-200', rowLabel: 'Widget Premium', column: 'Quantity', oldValue: '5', newValue: '7' });
+  expect(edits[1]).toMatchObject({ type: 'gridEdit', rowKey: 'WID-200', column: 'Taxable', oldValue: 'unchecked', newValue: 'checked' });
+  expect(edits[2]).toMatchObject({ type: 'check', checked: true, rowKey: 'WID-100', rowLabel: 'Widget Standard' });
   await expect(panel.getByText('Edit "Quantity" of line "WID-200" (Widget Premium) from "5" to "7"')).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });
 
-test('SF-06 CPQ line editor: named steps, screens, product selection and the line snapshot', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/apex/sbqq__sb?id=a0x000000000001AAA');
+test('REC-14 a cart editor in a frame: grid edits, buttons and a product picked by its checkbox', async ({ context, sw, extensionId, consoleErrors }) => {
+  const { page, tabId } = await openFixture(context, sw, '/cart');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  const frame = page.frameLocator('iframe[title="Quote Line Editor"]');
+  const frame = page.frameLocator('iframe[title="Cart editor"]');
   await expect(frame.getByRole('button', { name: 'Calculate' })).toBeVisible();
   await startRecording(panel, sw);
   await page.bringToFront();
@@ -103,103 +106,76 @@ test('SF-06 CPQ line editor: named steps, screens, product selection and the lin
   await frame.getByLabel('Select WID-300').check();
   await frame.getByRole('button', { name: 'Select' }).click();
   await expect(frame.getByRole('button', { name: 'Calculate' })).toBeVisible();
-  const rec0 = await waitForStorage(sw, 'recording', (r) => r.lineSnapshot && r.lineSnapshot.lines.length === 3);
+  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'click' && e.target.accessibleName === 'Select'));
   await panel.bringToFront();
   const rec = await stopRecording(panel, sw);
   const user = rec.events.filter((e) => e.type !== 'observe' && e.type !== 'navigate');
-  expect(user.map((e) => [e.type, e.cpqAction || '', e.cpqScreen || ''])).toEqual([
-    ['gridEdit', '', ''],
-    ['click', 'Calculate', ''],
-    ['click', 'Add Products', ''],
-    ['change', '', 'productSelection'],
-    ['check', '', 'productSelection'],
-    ['click', 'Select', 'productSelection'],
+  expect(user.map((e) => [e.type, e.target.accessibleName])).toEqual([
+    ['gridEdit', 'Additional Disc. (%)'], ['click', 'Calculate'], ['click', 'Add Products'], ['change', 'Search Products'], ['check', 'Select WID-300'], ['click', 'Select'],
   ]);
-  expect(user[0]).toMatchObject({ rowKey: 'WID-200', column: 'Additional Disc. (%)', columnField: 'SBQQ__AdditionalDiscount__c', oldValue: '0', newValue: '15' });
+  expect(user[0]).toMatchObject({ rowKey: 'WID-200', column: 'Additional Disc. (%)', columnField: 'discount', oldValue: '0', newValue: '15' });
   expect(user[4]).toMatchObject({ rowKey: 'WID-300', rowLabel: 'Widget Lite', checked: true });
-  expect(rec.detectedProduct).toBe('cpq');
-  const s = rec0.lineSnapshot;
-  expect(s.columns.filter((c) => c.price).map((c) => c.field)).toEqual(['SBQQ__AdditionalDiscount__c', 'SBQQ__NetTotal__c']);
-  expect(s.lines[1]).toMatchObject({ rowKey: 'WID-200', rowLabel: 'Widget Premium', quantity: '5', prices: { 'Additional Disc. (%)': '15', 'Net Total': '1062.50' } });
-  await expect(panel.getByText('CPQ: Calculate (button "Calculate")')).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });
 
-test('SF-06 REC-14 real line editor markup (2026-12-12): nested shadow roots, sb-custom-action toolbar, line actions, /apex/sb', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/apex/sb?id=a0x000000000001AAA');
+test('REC-02 REC-14 nested open shadow roots: toolbar, rows and row actions in roots of their own, /cart-nested', async ({ context, sw, extensionId, consoleErrors }) => {
+  const { page, tabId } = await openFixture(context, sw, '/cart-nested');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  const frame = page.frameLocator('iframe[title="Quote Line Editor"]');
+  const frame = page.frameLocator('iframe[title="Cart editor"]');
   await expect(frame.getByRole('button', { name: 'Calculate' })).toBeVisible();
-  // The real-org symptom: a plain document query finds no toolbar button.
-  expect(await page.frames()[1].evaluate(() => document.querySelectorAll('paper-button').length)).toBe(0);
+  // A plain document query finds no toolbar button.
+  expect(await page.frames()[1].evaluate(() => document.querySelectorAll('c-button').length)).toBe(0);
   await startRecording(panel, sw);
   await page.bringToFront();
-  const row = (i) => frame.locator(`sf-le-table-row[data-index="${i}"]`);
+  const row = (i) => frame.locator(`cart-table-row[data-index="${i}"]`);
   await row(1).getByRole('spinbutton', { name: 'Quantity' }).fill('7');
   await row(1).getByRole('spinbutton', { name: 'Quantity' }).press('Tab');
   await frame.getByRole('button', { name: 'Calculate' }).click();
-  await frame.getByRole('button', { name: 'Ungroup' }).click();
-  await row(0).locator('sf-line-actions button[name="Clone Line"]').click();
-  await row(2).locator('sf-line-actions button[name="Reconfigure Line"]').click();
+  await row(0).locator('cart-line-actions button[name="Clone Line"]').click();
+  await row(2).locator('cart-line-actions button[name="Reconfigure Line"]').click();
   await frame.getByRole('button', { name: 'Add Products' }).click();
   await frame.getByPlaceholder('Search Products').fill('Hub');
   await frame.getByLabel('Select HUB-500').check();
   await frame.getByRole('button', { name: 'Select', exact: true }).click();
   await frame.getByRole('button', { name: 'Apply Rules' }).click();
-  await frame.locator('paper-button#pcSave').click();
+  await frame.locator('c-button#pcSave').click();
   await expect(frame.getByRole('button', { name: 'Calculate' })).toBeVisible();
-  const rec0 = await waitForStorage(sw, 'recording', (r) => r.lineSnapshot && r.lineSnapshot.lines.length === 4);
+  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'click' && e.target.accessibleName === 'Save'));
   await panel.bringToFront();
   const rec = await stopRecording(panel, sw);
   const user = rec.events.filter((e) => e.type !== 'observe' && e.type !== 'navigate');
-  // The line editor's hidden "Search Products" input does not make its events Product Selection.
-  expect(user.map((e) => [e.type, e.cpqAction || '', e.cpqScreen || '', e.rowKey || ''])).toEqual([
-    ['gridEdit', '', '', 'WID-200'],
-    ['click', 'Calculate', '', ''],
-    ['click', 'Ungroup', '', ''],
-    ['click', 'Clone Lines', '', 'WID-100'],
-    ['click', 'Reconfigure Line', '', 'HUB-500'],
-    ['click', 'Add Products', '', ''],
-    ['change', '', 'productSelection', ''],
-    ['check', '', 'productSelection', ''],
-    ['click', 'Select', 'productSelection', ''],
-    ['click', 'Apply Rules', 'configureProducts', ''],
-    ['click', 'Save', 'configureProducts', ''],
+  expect(user.map((e) => [e.type, e.target.name || e.target.accessibleName, e.rowKey || ''])).toEqual([
+    ['gridEdit', 'Quantity', 'WID-200'],
+    ['click', 'Calculate', ''],
+    ['click', 'Clone Line', 'WID-100'],
+    ['click', 'Reconfigure Line', 'HUB-500'],
+    ['click', 'Add Products', ''],
+    ['change', 'Search Products', ''],
+    ['check', 'Select HUB-500', ''],
+    ['click', 'Select', ''],
+    ['click', 'Apply Rules', ''],
+    ['click', 'Save', ''],
   ]);
-  // REC-14 through sf-standard-table > sf-le-table-row > div.td[field]; the header text is rendered upper case.
-  expect(user[0]).toMatchObject({ rowKeyFrom: 'column', rowLabel: 'Widget Premium', column: 'QUANTITY', columnField: 'SBQQ__Quantity__c', oldValue: '5', newValue: '7' });
-  expect(user[1].framePath).toEqual([expect.objectContaining({ selector: 'iframe[name="sb-frame"]', src: '/apex/sb' })]);
-  expect(rec.detectedProduct).toBe('cpq');
-  expect(rec.snapshots[rec.snapshots.length - 1].context.pageType).toBe('cpq-line-editor');
-  const s = rec0.lineSnapshot;
-  expect(s.columns.map((c) => c.field)).toEqual(['SBQQ__ProductCode__c', 'SBQQ__ProductName__c', 'SBQQ__Quantity__c', 'SBQQ__NetTotal__c']);
-  expect(s.lines.map((l) => [l.rowKey, l.quantity])).toEqual([['WID-100', '10'], ['WID-200', '7'], ['HUB-500', '1'], ['HUB-500', '1']]);
-  expect(s.lines[1].prices).toEqual({ 'NET TOTAL': '1750.00' });
+  // The header text is rendered upper case; the field comes from data-field.
+  expect(user[0]).toMatchObject({ rowKeyFrom: 'column', rowLabel: 'Widget Premium', column: 'QUANTITY', columnField: 'quantity', oldValue: '5', newValue: '7' });
+  expect(user[1].framePath).toEqual([expect.objectContaining({ selector: 'iframe[name="cart-frame"]', src: '/cart-nested' })]);
   await expect(panel.getByText(/of line "WID-200" \(Widget Premium\) from "5" to "7"/)).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });
 
-test('SF-07 Revenue Cloud: a line editor grid on a Quote page tags the product and its edits are grid edits', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/lightning/r/Quote/0Q0Hn00000AbCdEKAU/view');
+test('REC-14 a click on a table row or cell is a step when the page shows it reacts to one; a click that only opens a cell editor is not', async ({ context, sw, extensionId, consoleErrors }) => {
+  const { page, tabId } = await openFixture(context, sw, '/errors');
+  const table = (id, code, attrs = '') => `<table id="${id}"><thead><tr><th>Order</th><th>Customer</th></tr></thead><tbody><tr ${attrs}><td>${code}</td><td>Acme</td></tr></tbody></table>`;
+  await page.evaluate((h) => { document.body.innerHTML = h; }, `${table('plain', 'ORD-A')}${table('hand', 'ORD-B', 'style="cursor:pointer"')}${table('focus', 'ORD-C', 'tabindex="0"')}<button>Done</button>`);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await startRecording(panel, sw);
+  await waitForStorage(sw, 'recording', (r) => r.snapshots.length >= 1);
   await page.bringToFront();
-  const qty = page.getByRole('row', { name: /SUB-10/ }).getByLabel('Quantity');
-  await qty.fill('30');
-  await qty.press('Tab');
-  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'gridEdit'));
+  for (const id of ['plain', 'hand', 'focus']) await page.locator(`#${id} tbody td`).first().click();
+  await page.getByRole('button', { name: 'Done' }).click();
+  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'click' && e.target.accessibleName === 'Done'));
   await panel.bringToFront();
-  const rec = await waitForStorage(sw, 'recording', (r) => r.snapshots.some((x) => x.context.product === 'revenue-cloud'));
-  const snap = rec.snapshots.find((x) => x.context.product === 'revenue-cloud');
-  expect(snap.context.objectApiName).toBe('Quote');
-  expect(snap.lineEditor.lines.map((l) => [l.rowKey, l.rowLabel])).toEqual([['SUB-10', 'Analytics Seat'], ['SUB-20', 'Support Plan']]);
-  expect(rec.events.find((e) => e.type === 'gridEdit')).toMatchObject({ rowKey: 'SUB-10', column: 'Quantity', oldValue: '25', newValue: '30' });
-  await stopRecording(panel, sw);
-  // The Context tab shows the detected product and lets the user override it.
-  await panel.getByRole('tab', { name: 'Context' }).click();
-  await expect(panel.getByLabel('Product')).toHaveValue('');
-  await expect(panel.getByText('Detected: Revenue Cloud.')).toBeVisible();
-  await panel.getByLabel('Product').selectOption('cpq');
-  await waitForStorage(sw, 'recording', (r) => r.contextOverride && r.contextOverride.product === 'cpq');
+  const rec = await stopRecording(panel, sw);
+  expect(rec.events.filter((e) => e.type === 'click').map((e) => [e.target.text, e.rowKey || ''])).toEqual([['ORD-B', 'ORD-B'], ['ORD-C', 'ORD-C'], ['Done', '']]);
   expect(consoleErrors).toEqual([]);
 });

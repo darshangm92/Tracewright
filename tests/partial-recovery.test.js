@@ -9,23 +9,23 @@ import { defaultSettings } from '../shared/settings.js';
 
 const OPTS = { framework: 'playwright', language: 'Python', caseIds: ['TC-001'] };
 const SPEC = 'def test_tc_001(page):\n    page.get_by_role("button", name="Save", exact=True).click()\n';
-const loc = (id, value, name) => ({ id, intent: id, strategy: 'role', value, name, framePath: [], shadowPath: [], usedIn: ['tests/test_opportunity.py'], steps: [2] });
+const loc = (id, value, name) => ({ id, intent: id, strategy: 'role', value, name, framePath: [], shadowPath: [], usedIn: ['tests/test_order.py'], steps: [2] });
 
 // The structure of PRM-01 revision 2's date-pick answer: L1 to L4, an empty string, L5 to L7.
 const revision2 = () => ({
   framework: 'playwright', language: 'Python', followsReference: false,
-  files: [{ path: 'tests/test_opportunity.py', role: 'spec', content: SPEC }, { path: 'conftest.py', role: 'setup', content: 'import pytest\n' }],
+  files: [{ path: 'tests/test_order.py', role: 'spec', content: SPEC }, { path: 'conftest.py', role: 'setup', content: 'import pytest\n' }],
   locators: [
-    loc('L1', 'textbox', 'Opportunity Name'), loc('L2', 'textbox', 'Close Date'), loc('L3', 'combobox', 'Lead Source'), loc('L4', 'option', 'Web'),
+    loc('L1', 'textbox', 'Order Name'), loc('L2', 'textbox', 'Delivery Date'), loc('L3', 'combobox', 'Sales Channel'), loc('L4', 'option', 'Web'),
     '',
-    loc('L5', 'button', 'Save'), { ...loc('L6'), strategy: 'css', value: 'lightning-spinner', name: undefined }, { ...loc('L7'), strategy: 'css', value: '.slds-notify_toast', name: undefined },
+    loc('L5', 'button', 'Save'), { ...loc('L6'), strategy: 'css', value: 'c-spinner', name: undefined }, { ...loc('L7'), strategy: 'css', value: '[role="status"]', name: undefined },
   ].map((l) => (typeof l === 'object' ? JSON.parse(JSON.stringify(l)) : l)),
   gaps: [], assumptions: [], deviations: [],
 });
 
 test('decision 91: revision 2\'s date-pick answer keeps both files and seven of eight locators', () => {
   const run = automationFromText(JSON.stringify(revision2()), OPTS);
-  assert.deepEqual(run.files.map((f) => f.name), ['test_opportunity.py', 'conftest.py']);
+  assert.deepEqual(run.files.map((f) => f.name), ['test_order.py', 'conftest.py']);
   assert.deepEqual(run.locators.map((l) => l.id), ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7']);
   const { generated, accepted, dropped, recovered, problems } = run.locatorReport;
   assert.deepEqual({ generated, accepted, dropped, recovered }, { generated: 8, accepted: 7, dropped: 1, recovered: 0 });
@@ -103,7 +103,7 @@ test('decision 91: the rest of the response is still checked as before', () => {
 
 test('decision 91: the flags reach the Markdown file, the archive\'s README and a continued run', () => {
   const run = { ...processAutomation(revision2(), OPTS), ...OPTS, frameworkLabel: 'Playwright' };
-  const line = 'test_opportunity.py: may use rejected locator #5 (the entry does not say where it is used)';
+  const line = 'test_order.py: may use rejected locator #5 (the entry does not say where it is used)';
   assert.ok(filesToMarkdown(run, run.files).includes(line));
   assert.ok(scriptArchive(run, run.files).readme.includes(line));
   const more = mergeRuns(run, run);

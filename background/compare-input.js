@@ -8,14 +8,13 @@ import { isLocalModel } from '../shared/local-model.js';
 /**
  * @param {any} settings
  * @param {any} recording
- * @param {any[]} metadata
  * @param {string[]} models compared models (2 or 3)
  * @param {string|null} judge the judge model, or null when the review is off
  */
-export function buildCompareRequest(settings, recording, metadata, models, judge) {
+export function buildCompareRequest(settings, recording, models, judge) {
   const perModel = models.map((model) => {
     const s = { ...settings, model };
-    return { model, settings: s, req: buildGenerationRequest(s, recording, { metadata }) };
+    return { model, settings: s, req: buildGenerationRequest(s, recording) };
   });
   const parts = perModel.map((p) => ({ ...p.req.estimate, model: p.model }));
   let judgeEstimate = null;

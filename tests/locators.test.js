@@ -1,19 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { locators, sfConfig } from '../shared/dual.js';
+import { locators, siteConfig } from '../shared/dual.js';
 import { locatorText } from '../shared/steps.js';
 
 const { compileUnstable, isUnstableValue, isIgnoredAttribute, rankCandidates, rankFor, implicitRole, cleanText, isTextBased, stripRequired, SCORES, SCOPE_PENALTY } = locators;
-const compiled = compileUnstable(sfConfig.unstablePatterns);
+const compiled = compileUnstable(siteConfig.unstablePatterns);
 
-test('REC-04 unstable values: Aura ids, numeric suffixes, window-n, 3+ digit runs, hex hashes', () => {
-  for (const v of ['12:345;a', '1:0;a', 'input-123', 'combobox-button-45', 'help-message-12', 'window-3', 'row123abc', 'a1b2c3d4e5f6', 'deadbeef1']) {
+test('REC-04 unstable values: React useId, counters, window-n, 3+ digit runs, hex hashes', () => {
+  for (const v of [':r1:', ':R2ab:', 'radix-:r1:', '\u00abr1\u00bb', '_r_1_', 'mui-7', 'mat-input-0', 'input-123', 'combobox-button-45', 'help-message-12', 'window-3', 'row123abc', 'a1b2c3d4e5f6', 'deadbeef1']) {
     assert.equal(isUnstableValue(v, compiled), true, v);
   }
 });
 
 test('REC-04 stable values are kept', () => {
-  for (const v of ['save-button', 'Opportunity Name', 'SaveEdit', 'acct-list', 'pw-field', 'lead-source', 'sb-frame', 'qty1', 'StageName']) {
+  for (const v of ['save-button', 'Order Name', 'SaveEdit', 'acct-list', 'pw-field', 'sales-channel', 'cart-frame', 'qty1', 'Stage']) {
     assert.equal(isUnstableValue(v, compiled), false, v);
   }
   assert.equal(isUnstableValue('', compiled), false);
@@ -26,9 +26,9 @@ test('REC-04 invalid user patterns are skipped, not thrown', () => {
   assert.equal(isUnstableValue('x-1', c), true);
 });
 
-test('REC-04 attributes starting with lwc-, data-aura-, data-lwc are ignored', () => {
-  for (const a of ['lwc-66unc5et7fb', 'data-aura-rendered-by', 'data-lwc-host', 'LWC-x']) assert.equal(isIgnoredAttribute(a, sfConfig.ignoredAttributePrefixes), true, a);
-  for (const a of ['data-testid', 'name', 'id']) assert.equal(isIgnoredAttribute(a, sfConfig.ignoredAttributePrefixes), false, a);
+test('REC-04 the style-scoping attributes of Angular and Vue are ignored', () => {
+  for (const a of ['_ngcontent-ng-c123', '_nghost-abc', 'data-v-7ba5bd90', '_NGCONTENT-x']) assert.equal(isIgnoredAttribute(a, siteConfig.ignoredAttributePrefixes), true, a);
+  for (const a of ['data-testid', 'data-value', 'name', 'id']) assert.equal(isIgnoredAttribute(a, siteConfig.ignoredAttributePrefixes), false, a);
 });
 
 test('REC-04 ranking: unstable attribute candidates dropped, unique first, then by score', () => {
@@ -37,7 +37,7 @@ test('REC-04 ranking: unstable attribute candidates dropped, unique first, then 
     { strategy: 'id', value: 'combobox-button-45', css: '#combobox-button-45', score: SCORES.id, matchCount: 1, checkStable: true },
     { strategy: 'text', value: 'Save', score: SCORES.text, matchCount: 2 },
     { strategy: 'role', role: 'button', name: 'Save', value: 'button', score: SCORES.role, matchCount: 1 },
-    { strategy: 'testid', attr: 'data-testid', value: 'save-opportunity', score: SCORES.testid, matchCount: 1, checkStable: true },
+    { strategy: 'testid', attr: 'data-testid', value: 'save-order', score: SCORES.testid, matchCount: 1, checkStable: true },
     { strategy: 'name', value: 'SaveEdit', css: 'button[name="SaveEdit"]', score: SCORES.name, matchCount: 1, checkStable: true },
   ], compiled);
   assert.deepEqual(ranked.map((c) => c.strategy), ['role', 'testid', 'name', 'css', 'text']);
@@ -47,7 +47,7 @@ test('REC-04 ranking: unstable attribute candidates dropped, unique first, then 
 
 test('REC-04 owner decision 7: role + exact name, then stable attributes, then text, then structural CSS', () => {
   const s = SCORES;
-  assert.ok(s.role > s.testid && s.testid > s.sfField && s.sfField > s.id && s.id >= s.name && s.name > s.attr);
+  assert.ok(s.role > s.testid && s.testid > s.id && s.id >= s.name && s.name > s.attr);
   assert.ok(s.attr > s.label && s.label > s.placeholder && s.placeholder > s.title && s.title > s.text && s.text > s.cssPath);
   assert.ok(s.role - SCOPE_PENALTY > s.testid, 'a scoped role locator still beats a test id');
 });
@@ -69,7 +69,7 @@ test('REC-04 owner decision 7: Selenium order puts CSS attributes first, exact t
     { strategy: 'id', value: 'pcSave', css: '#pcSave', score: SCORES.id, matchCount: 1 },
     { strategy: 'title', value: 'Save', score: SCORES.title, matchCount: 1 },
     { strategy: 'css', value: 'div > button', score: SCORES.cssPath, matchCount: 1 },
-    { strategy: 'attr', attr: 'field', value: 'SBQQ__Quantity__c', score: SCORES.attr, matchCount: 3 },
+    { strategy: 'attr', attr: 'data-field', value: 'quantity', score: SCORES.attr, matchCount: 3 },
   ];
   assert.deepEqual(rankFor(cands, 'playwright').map((c) => c.strategy), ['role', 'id', 'title', 'css', 'attr']);
   assert.deepEqual(rankFor(cands, 'selenium').map((c) => c.strategy), ['id', 'role', 'title', 'css', 'attr']);
@@ -110,13 +110,14 @@ test('REC-03 text is collapsed and cut to 80 characters', () => {
 });
 
 test('REC-03 the required-field "*" marker is not part of a label', () => {
-  assert.equal(stripRequired('*Opportunity Name'), 'Opportunity Name');
+  assert.equal(stripRequired('*Order Name'), 'Order Name');
   assert.equal(stripRequired('* Stage'), 'Stage');
-  assert.equal(stripRequired('Discount *'), 'Discount *');
+  assert.equal(stripRequired('Discount *'), 'Discount');
+  assert.equal(stripRequired('A * B'), 'A * B');
 });
 
 test('REC-04 locator notation shows scope, exact names and the visible-only filter', () => {
   assert.equal(locatorText({ strategy: 'role', role: 'button', name: 'Save', exact: true, matchCount: 1, totalCount: 2 }), 'role=button[name="Save", exact] (visible only)');
   assert.equal(locatorText({ strategy: 'role', role: 'button', name: 'New', exact: true, matchCount: 1, totalCount: 1, scope: { selector: 'article', name: 'Quotes' } }), 'scope=article[name="Quotes"] >> role=button[name="New", exact]');
-  assert.equal(locatorText({ strategy: 'attr', attr: 'field', css: '[field="SBQQ__Quantity__c"]', ancestor: true, inner: 'spinbutton', matchCount: 1 }), 'css=[field="SBQQ__Quantity__c"] >> spinbutton');
+  assert.equal(locatorText({ strategy: 'attr', attr: 'data-field', css: '[data-field="quantity"]', ancestor: true, inner: 'spinbutton', matchCount: 1 }), 'css=[data-field="quantity"] >> spinbutton');
 });

@@ -23,7 +23,7 @@ const steps = (p) => p.states.map((s) => s.step);
 test('decision 108 plan: every listed locator is accounted for, with its origin and its states', () => {
   const p = plan([
     { id: 'A', ...SAVE, steps: [5] },
-    { id: 'B', strategy: 'css', value: '.slds-notify_toast', name: null, steps: [] },
+    { id: 'B', strategy: 'css', value: '[role="status"]', name: null, steps: [] },
     { id: 'C', strategy: 'css | role | text', value: '<missing locator>' },
     { id: 'D', strategy: 'css', value: '<MISSING>', steps: [] },
     { id: 'E', strategy: 'css', value: '.invented', steps: [] },
@@ -95,14 +95,14 @@ test('decision 108 metrics: what was not checked lowers the coverage and is neve
 });
 
 test('decision 108 evidence: a page snapshot counts only for the same page and the same kind of element', () => {
-  const snaps = [{ url: 'http://localhost:4310/a?x=1', fields: [{ label: 'Close Date' }], buttons: ['Save & New'], links: [{ text: 'Home', href: '/' }], context: { recordName: 'Acme' } }];
+  const snaps = [{ url: 'http://localhost:4310/a?x=1', fields: [{ label: 'Delivery Date' }], buttons: ['Save & New'], links: [{ text: 'Home', href: '/' }], context: { recordName: 'Acme' } }];
   const of = (m, url = 'http://localhost:4310/a') => snapshotEvidence({ tag: '', role: '', name: '', label: '', text: '', ...m }, url, snaps, {});
-  assert.equal(of({ tag: 'input', label: 'Close Date' }), 'page snapshot: field "Close Date"');
+  assert.equal(of({ tag: 'input', label: 'Delivery Date' }), 'page snapshot: field "Delivery Date"');
   assert.equal(of({ tag: 'button', role: 'button', name: 'Save & New' }), 'page snapshot: button "Save & New"');
   assert.equal(of({ tag: 'a', role: 'link', text: 'Home' }), 'page snapshot: link "Home"');
   assert.equal(of({ tag: 'h1', role: 'heading', text: 'Acme' }), 'page snapshot: record name "Acme"');
-  assert.equal(of({ tag: 'div', label: 'Close Date' }), '', 'another kind of element');
-  assert.equal(of({ tag: 'input', label: 'Close Date' }, 'http://localhost:4310/b'), '', 'another page');
+  assert.equal(of({ tag: 'div', label: 'Delivery Date' }), '', 'another kind of element');
+  assert.equal(of({ tag: 'input', label: 'Delivery Date' }, 'http://localhost:4310/b'), '', 'another page');
 });
 
 test('decision 108 report: failures are named, and diagnostics are short and redacted', () => {

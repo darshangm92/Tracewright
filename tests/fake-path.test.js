@@ -8,7 +8,6 @@ import { buildAutomationRequest } from '../background/automate-input.js';
 import { buildReviewRequest, buildRegenerateRequest } from '../background/quality-input.js';
 import { buildFixRequest } from '../background/fix-input.js';
 import { buildBugRequest } from '../background/bug-input.js';
-import { buildDataSetupRequest } from '../background/datasetup-input.js';
 import { codeIssues } from '../shared/automation.js';
 import { defaultSettings } from '../shared/settings.js';
 import { loadCases } from '../tools/eval/run.mjs';
@@ -39,16 +38,13 @@ test('decision 86: no prompt of any job holds the fake path, and the file name i
   const res = results(rec);
   const run = { framework: 'playwright', language: 'TypeScript', files: [{ name: 'a.spec.ts', path: 'a', content: "page.locator('#att')" }], maskMap: [] };
   const loc = { id: 'L1', intent: 'File', strategy: 'css', value: '#att', usedIn: ['a'] };
-  const field = { name: 'Name', label: 'Name', type: 'string', length: 120, nillable: false, createable: true, updateable: true, defaultedOnCreate: false, calculated: false, picklistValues: [], referenceTo: [] };
-  const meta = { object: { name: 'Opportunity', label: 'Opportunity' }, fields: [field], selected: ['Name'] };
   const prompts = {
     testcases: buildGenerationRequest(s, rec, {}),
     regenerate: buildRegenerateRequest(s, res, rec, 'TC-001', 'shorter'),
-    review: buildReviewRequest(s, res, rec, 'm', []),
+    review: buildReviewRequest(s, res, rec, 'm'),
     automation: buildAutomationRequest(s, rec, res, ['TC-001']),
     fix: buildFixRequest(s, run, loc, { text: 'No match' }, { nearby: [{ tag: 'input', value: FAKE }] }),
     bugreport: buildBugRequest(s, rec, { from: 1, to: rec.events.length, description: `Upload of ${FAKE} failed` }),
-    datasetup: buildDataSetupRequest(s, rec, res, [meta]),
   };
   for (const [job, p] of Object.entries(prompts)) {
     assert.doesNotMatch(`${p.system}\n${p.user}`, /fakepath/i, job);
@@ -85,5 +81,5 @@ test('decision 86: external files are listed with a numbered variable, only when
 test('decision 86: a literal file path in generated code is flagged; a variable, a URL and a comment are not', () => {
   const at = (content) => codeIssues([{ name: 'a', content }]).filter((i) => i.check === 'filepath').length;
   for (const c of ['string p = @"C:\\path\\to\\quote.pdf";', "const p = '/home/me/a.pdf';", "p = 'path/to/a.pdf'", 'String p = "/tmp/a.pdf";']) assert.equal(at(c), 1, c);
-  for (const c of ["const p = process.env.UPLOAD_FILE_1;", "goto('https://x.example/home/a')", "goto('/lightning/o/Opportunity/new')", "expect(t).toBe('a: b')", '// "C:\\a"']) assert.equal(at(c), 0, c);
+  for (const c of ["const p = process.env.UPLOAD_FILE_1;", "goto('https://x.example/home/a')", "goto('/orders/new')", "expect(t).toBe('a: b')", '// "C:\\a"']) assert.equal(at(c), 0, c);
 });

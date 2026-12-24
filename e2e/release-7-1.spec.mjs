@@ -22,12 +22,12 @@ async function emptySections(panel) {
   return panel.evaluate(() => [...document.querySelectorAll('.section')].filter((e) => e.offsetParent !== null && !e.children.length && !e.textContent.trim()).length);
 }
 
-/** Record three edits on the new-opportunity fixture (three steps or more), then stop. */
+/** Record three edits on the new-order fixture (three steps or more), then stop. */
 async function recordThree(page, panel, sw) {
   await startRecording(panel, sw);
   await page.bringToFront();
-  await page.getByLabel('Opportunity Name').fill('Acme - 200 Widgets');
-  await page.getByLabel('Opportunity Name').press('Tab');
+  await page.getByLabel('Order Name').fill('Acme - 200 Widgets');
+  await page.getByLabel('Order Name').press('Tab');
   await page.getByLabel('Contact Email').fill('jane.doe@example.com');
   await page.getByLabel('Contact Email').press('Tab');
   await page.getByLabel('Partner Portal Password').fill('S3cret!pass');
@@ -50,18 +50,18 @@ async function devMock(panel, sw, key) {
 test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-started card with durable ticks, key pill and Key rejected', async ({ context, sw, extensionId, consoleErrors }) => {
   // One model call per generation, so a queued mock answer decides the whole run.
   await sw.evaluate(async () => chrome.storage.local.set({ settings: { generation: { batchSize: 25 } } }));
-  const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await panel.setViewportSize({ width: 360, height: 640 });
 
-  // UX-01 / decision 58: the approved local fixture reads "Ready · Local test page"; no empty band anywhere.
-  await expect(recordTab(panel).locator('#ready-line')).toHaveText('Ready · Local test page');
+  // UX-01 / decision 58: a page on this computer is ready at once; no empty band anywhere.
+  await expect(recordTab(panel).locator('#ready-line')).toHaveText('Ready to record · Local page · localhost');
   await expect(recordTab(panel)).toContainText('Steps appear below as you work.');
   expect(await emptySections(panel)).toBe(0);
 
   // UX-02: a fresh profile shows the card; decisions 59 and 65: only the API key and local model paths.
   await expect(card(panel)).toBeVisible();
-  await expect(card(panel)).toContainText('0 of 4 done');
+  await expect(card(panel)).toContainText('1 of 4 done'); // the page is local, so step 1 is done;
   await expect(stepRow(panel, 3)).toContainText('Recording works without a key. To generate, add a key for Groq (free tier), Anthropic (Claude), OpenAI, Google Gemini or OpenRouter, or use a model on this computer (Ollama, no key).');
   await expect(card(panel)).not.toContainText(/paste|keyless/i);
   // Decision 63: the open card causes no horizontal scrolling at 360 px.
@@ -105,6 +105,8 @@ test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-starte
   await recordThree(page, panel, sw);
   await expect(stepRow(panel, 2)).toContainText('(done)');
 
+  await expect(card(panel)).toContainText('3 of 4 done');
+
   // Step 4: a successful generation (mock Groq).
   await panel.getByRole('tab', { name: 'Generate' }).click();
   await clickGenerate(panel, sw);
@@ -117,7 +119,8 @@ test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-starte
   await panel.locator('#next-results').getByRole('button', { name: 'Generate scripts' }).click();
   await expect(panel.locator('#panel-automation')).toBeFocused();
   await panel.getByRole('tab', { name: /^Record/ }).click();
-  await expect(card(panel)).toContainText('3 of 4 done');
+  // All four steps are done: the card goes away by itself.
+  await expect(card(panel)).toHaveCount(0);
 
   // Decision 62: a rate limit or server error never marks the key rejected; a 401 from a generation does.
   await mockNext(['serverError', 'serverError']);
@@ -137,7 +140,9 @@ test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-starte
   await panel.getByRole('button', { name: 'Test key' }).click();
   await expect(pill).toHaveText('Groq key: saved');
 
-  // Decision 60: clearing the recording does not untick step 2.
+  // Decision 60: clearing the recording does not untick step 2 (the card is shown again from Help to see it).
+  await panel.getByRole('button', { name: 'Show getting started' }).click();
+  await expect(card(panel)).toContainText('4 of 4 done');
   await panel.getByRole('tab', { name: /^Record/ }).click();
   await recordTab(panel).getByRole('button', { name: 'Clear recording' }).click();
   await panel.getByRole('dialog').getByRole('button', { name: 'Clear' }).click();
@@ -155,7 +160,7 @@ test('UX-01 UX-02 UX-04 decisions 58 to 62 first run: ready line, getting-starte
   await panel.getByRole('button', { name: 'Show getting started' }).click();
   await expect(card(panel)).toBeVisible();
   await expect(panel.locator('#getting-started-title')).toBeFocused();
-  await expect(card(panel)).toContainText('3 of 4 done');
+  await expect(card(panel)).toContainText('4 of 4 done');
   expect(consoleErrors).toEqual([]);
 });
 
@@ -165,13 +170,14 @@ test('UX-01 UX-02 decisions 58 and 60 other sites are never ready; an existing u
   await waitForStorage(sw, 'milestones', (x) => !!x);
   await sw.evaluate(async () => {
     await chrome.storage.local.remove('milestones');
-    await chrome.storage.local.set({ recording: { id: 'old', active: false, startedAt: 1, stoppedAt: 2, org: { host: 'localhost', orgType: 'Not Salesforce' }, events: [{ id: 'a', type: 'click' }, { id: 'b', type: 'click' }], snapshots: [], warnings: [], story: { text: '' } } });
+    await chrome.storage.local.set({ recording: { id: 'old', active: false, startedAt: 1, stoppedAt: 2, site: { host: 'localhost', origin: 'http://localhost:4310', kind: 'local' }, events: [{ id: 'a', type: 'click' }, { id: 'b', type: 'click' }], snapshots: [], warnings: [], story: { text: '' } } });
   });
   const page = await context.newPage();
-  await page.goto('http://127.0.0.1:4320/not-a-fixture');
-  const tabId = await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url.startsWith('http://127.0.0.1:4320/')).id);
+  await context.route('https://shop.example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Shop</h1>' }));
+  await page.goto('https://shop.example.test/');
+  const tabId = await sw.evaluate(async () => (await chrome.tabs.query({})).find((t) => t.url.startsWith('https://shop.example.test/')).id);
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
-  await expect(recordTab(panel)).toContainText('This page is not on a Salesforce host.');
+  await expect(recordTab(panel)).toContainText('This site is not one of your test sites.');
   await expect(recordTab(panel).locator('#ready-line')).toHaveCount(0);
   expect(await emptySections(panel)).toBe(0);
   const m = await waitForStorage(sw, 'milestones', (x) => !!x);
@@ -180,18 +186,18 @@ test('UX-01 UX-02 decisions 58 and 60 other sites are never ready; an existing u
   await expect(card(panel)).toHaveCount(0);
   // UX-03: counts and states for every flow tab are in the accessible name.
   await expect(panel.getByRole('tab', { name: 'Record, 2 steps' })).toBeVisible();
-  await expect(panel.getByRole('tab', { name: 'Context, no user story or field metadata yet' })).toBeVisible();
+  await expect(panel.getByRole('tab', { name: 'Context, no user story yet' })).toBeVisible();
   await expect(panel.getByRole('tab', { name: 'Automation, no scripts yet' })).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });
 
 test('UX-03 decision 61 counts update live while recording; Record to Generate through Next step only', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await startRecording(panel, sw);
   await page.bringToFront();
-  await page.getByLabel('Opportunity Name').fill('Acme');
-  await page.getByLabel('Opportunity Name').press('Tab');
+  await page.getByLabel('Order Name').fill('Acme');
+  await page.getByLabel('Order Name').press('Tab');
   // Decision 118: the Tab key is recorded as two steps, the change and then the keydown. Count after the later one.
   const keys = (n) => (r) => r.events.filter((e) => e.type === 'keydown').length === n;
   const n1 = (await waitForStorage(sw, 'recording', keys(1))).events.length;
@@ -220,7 +226,7 @@ test('UX-03 decision 61 counts update live while recording; Record to Generate t
   await expect(panel.locator('#panel-generate')).toBeFocused();
   await expect(panel.getByRole('button', { name: 'Generate test cases' })).toBeVisible();
   // The Context state: a user story marks it complete.
-  await sw.evaluate(async () => { const { recording } = await chrome.storage.local.get('recording'); await chrome.storage.local.set({ recording: { ...recording, story: { text: 'As a sales rep I create an opportunity.' } } }); });
+  await sw.evaluate(async () => { const { recording } = await chrome.storage.local.get('recording'); await chrome.storage.local.set({ recording: { ...recording, story: { text: 'As a sales clerk I create an order.' } } }); });
   await expect(panel.getByRole('tab', { name: 'Context, user story added' })).toBeVisible();
   await expect(panel.locator('#count-context')).toHaveText('✓');
   expect(consoleErrors).toEqual([]);
@@ -232,7 +238,7 @@ test('UX-04 a local model without a Groq key reads "Local model" and opens Setti
     const { settings } = await chrome.storage.local.get('settings');
     await chrome.storage.local.set({ settings: { ...(settings || {}), local: { enabled: true, url: u } }, localModelCache: { url: u, models: ['llama3.2:3b'], fetchedAt: Date.now() } });
   }, url);
-  const { tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   const pill = panel.locator('#key-pill');
   await expect(pill).toHaveText('Local model');
@@ -249,7 +255,7 @@ test('UX-04 a local model without a Groq key reads "Local model" and opens Setti
 });
 
 test('UX-05 decision 63 at 360 x 640 with the card dismissed: status, recording control and first steps without scrolling', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await panel.setViewportSize({ width: 360, height: 640 });
   const opts = recordTab(panel).locator('details#rec-options');
@@ -270,8 +276,8 @@ test('UX-05 decision 63 at 360 x 640 with the card dismissed: status, recording 
   await panel.getByRole('dialog', { name: 'Start a new recording?' }).getByRole('button', { name: 'Start new recording' }).click();
   await waitForStorage(sw, 'recording', (r) => r && r.active && r.events.length <= 1);
   await page.bringToFront();
-  await page.getByLabel('Opportunity Name').fill('Globex');
-  await page.getByLabel('Opportunity Name').press('Tab');
+  await page.getByLabel('Order Name').fill('Globex');
+  await page.getByLabel('Order Name').press('Tab');
   await page.getByLabel('Contact Email').fill('ann@example.com');
   await page.getByLabel('Contact Email').press('Tab');
   await waitForStorage(sw, 'recording', (r) => r.active && r.events.length >= 2 && r.events.filter((e) => e.type === 'change').length === 2);
@@ -322,16 +328,16 @@ test('UX-05 decision 63 at 360 x 640 with the card dismissed: status, recording 
 });
 
 test('UX-06 decision 64 empty state: open a saved recording after a reload; import opens it; cancel and errors change nothing', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   const rec = await recordThree(page, panel, sw);
 
   // Save it to the library, then export the .json for the import below.
   const lib = recordTab(panel).locator('#library');
   await lib.locator('summary').click();
-  await lib.getByLabel('Name').fill('Opportunity basics');
+  await lib.getByLabel('Name').fill('Order basics');
   await lib.getByRole('button', { name: 'Save to library' }).click();
-  await expect(lib.getByText('Saved "Opportunity basics" to the library.')).toBeVisible();
+  await expect(lib.getByText('Saved "Order basics" to the library.')).toBeVisible();
   const [jsonDl] = await Promise.all([panel.waitForEvent('download'), lib.getByRole('button', { name: 'Export .json' }).first().click()]);
   const jsonPath = await jsonDl.path();
 
@@ -345,12 +351,12 @@ test('UX-06 decision 64 empty state: open a saved recording after a reload; impo
   await expect(empty).toContainText('No steps yet');
   const recent = panel.getByRole('list', { name: 'Recently saved recordings' });
   await expect(recent.locator('li')).toHaveCount(1);
-  await expect(recent).toContainText('Opportunity basics');
+  await expect(recent).toContainText('Order basics');
   await expect(recent).toContainText(`${rec.events.length} steps`);
   await recent.scrollIntoViewIfNeeded();
   await shot(panel, 'record-empty-state');
-  await recent.getByRole('button', { name: 'Open Opportunity basics' }).click();
-  await waitForStorage(sw, 'recording', (r) => r && r.name === 'Opportunity basics' && r.events.length === rec.events.length);
+  await recent.getByRole('button', { name: 'Open Order basics' }).click();
+  await waitForStorage(sw, 'recording', (r) => r && r.name === 'Order basics' && r.events.length === rec.events.length);
   await expect(panel.locator('#steps-title')).toBeFocused();
   await expect(panel.locator('#steps-title')).toHaveText(`Steps (${rec.events.length})`);
 

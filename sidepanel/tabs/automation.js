@@ -19,18 +19,19 @@ import { verifySection, verifyOnly, flaggedIds } from './automation/verify-view.
 import { notFromRecording } from '../../shared/grounding.js';
 import { locatorClassLines } from '../../shared/locator-classes.js';
 import { masking } from '../../shared/dual.js';
+import { pageName } from '../../shared/pom.js';
 
 export const id = 'automation';
 export const label = 'Automation';
 
 const LOGIN_OPTIONS = [
-  { value: 'frontdoor', label: 'Frontdoor URL from SF_FRONTDOOR_URL (recommended with MFA)' },
-  { value: 'credentials', label: 'Username and password from SF_LOGIN_URL, SF_USERNAME, SF_PASSWORD' },
+  { value: 'session', label: 'Saved browser session from APP_STORAGE_STATE (works with SSO and MFA)' },
+  { value: 'credentials', label: 'User name and password from APP_USERNAME, APP_PASSWORD' },
   { value: 'reference', label: "The reference script's own login" },
 ];
 const STRUCTURE_OPTIONS = [
   { value: 'single', label: 'Single file' },
-  { value: 'pom', label: 'Page objects: one class per page and object, plus one spec' },
+  { value: 'pom', label: 'Page objects: one class per page, plus one spec' },
 ];
 const VALUE_OPTIONS = [
   { value: 'masked', label: 'Masked values (default)' },
@@ -176,7 +177,7 @@ function renderReference(t) {
 
 /**
  * AUTO-05 "The reference script's own login" needs a reference script for this framework and language. The stored
- * choice is kept (references are per language); without a reference the prompt uses the frontdoor login.
+ * choice is kept (references are per language); without a reference the prompt uses the saved session.
  */
 function updateLoginAvailability(text) {
   const input = els.loginInputs && els.loginInputs.reference;
@@ -184,7 +185,7 @@ function updateLoginAvailability(text) {
   const has = !!String(text || '').trim();
   input.disabled = !has && !input.checked;
   els.loginHint.textContent = !has && auto().loginStrategy === 'reference'
-    ? 'No reference script for this language: the frontdoor login (SF_FRONTDOOR_URL) is used instead.'
+    ? 'No reference script for this language: a saved browser session (APP_STORAGE_STATE) is used instead.'
     : (has ? '' : "The reference script's own login needs a reference script.");
 }
 
@@ -270,8 +271,7 @@ async function generate(ids, continueRun) {
 }
 
 function objectOrPage(run) {
-  const c = run.context || {};
-  return c.objectApiName || c.pageType || 'page';
+  return pageName(run.context) || 'page';
 }
 
 /** AUTO-07 / AUTO-10 / decision 13 / decision 16 The generated files, downloads, gaps, assumptions, deviations. */
@@ -345,7 +345,7 @@ function groundingSection(run, mode) {
   if (!open.length) return message('ok', head, lines.length ? lines : undefined);
   const ids = flaggedIds(run);
   return h('div', { class: 'section', role: 'group', 'aria-label': 'Grounding' },
-    message('warning', `${head} Not from the recording: each is a gap with a TODO in the code. Check it on your org before you run the script.`, lines),
+    message('warning', `${head} Not from the recording: each is a gap with a TODO in the code. Check it on your test site before you run the script.`, lines),
     ids.length ? h('button', {
       type: 'button',
       class: 'btn btn-small',
@@ -391,7 +391,7 @@ function pagesSection(run) {
   if (run.structure !== 'pom' || !run.pages || !run.pages.length) return null;
   return h('div', { class: 'section' }, h('h3', { text: 'Page classes' }),
     h('ul', {}, run.pages.map((p) => h('li', { text: `${p.className}: recorded steps ${p.steps.join(', ')}` }))),
-    h('p', { class: 'hint', text: 'Each locator in a page class is marked NOT YET CONFIRMED. Add a dated CONFIRMED note after running it on your org (locator strategy, step 4).' }));
+    h('p', { class: 'hint', text: 'Each locator in a page class is marked NOT YET CONFIRMED. Add a dated CONFIRMED note after running it on your test site (locator strategy, step 4).' }));
 }
 
 /** AUTO-04 / owner decision 32 What the data-driven checks found. */

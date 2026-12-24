@@ -1,11 +1,10 @@
-// IndexedDB `tracewright` (section 3.3): recordings library (REC-08), field metadata (SF-08), run history (GEN-13,
-// version 2) and screenshots (REC-09, version 3: image Blobs in `shots`, small records in `shotMeta`, both keyed by the
-// step's event id). The worker writes; the panel reads screenshots directly (Blobs cannot cross runtime messages).
+// IndexedDB `tracewright` (section 3.3): recordings library (REC-08), run history (GEN-13) and screenshots (REC-09: image
+// Blobs in `shots`, small records in `shotMeta`, both keyed by the step's event id). The worker writes; the panel reads screenshots directly (Blobs cannot cross runtime messages).
 // Each upgrade keeps the earlier stores.
 
 const DB_NAME = 'tracewright';
-const DB_VERSION = 3;
-export const STORES = { recordings: 'recordings', metadata: 'fieldMetadata', runs: 'runs', shots: 'shots', shotMeta: 'shotMeta' };
+const DB_VERSION = 1;
+export const STORES = { recordings: 'recordings', runs: 'runs', shots: 'shots', shotMeta: 'shotMeta' };
 
 let dbPromise = null;
 
@@ -17,7 +16,6 @@ function db() {
     req.onupgradeneeded = () => {
       const d = req.result;
       if (!d.objectStoreNames.contains(STORES.recordings)) d.createObjectStore(STORES.recordings, { keyPath: 'id' });
-      if (!d.objectStoreNames.contains(STORES.metadata)) d.createObjectStore(STORES.metadata, { keyPath: 'key' });
       if (!d.objectStoreNames.contains(STORES.runs)) d.createObjectStore(STORES.runs, { keyPath: 'id' });
       if (!d.objectStoreNames.contains(STORES.shots)) d.createObjectStore(STORES.shots, { keyPath: 'id' });
       if (!d.objectStoreNames.contains(STORES.shotMeta)) d.createObjectStore(STORES.shotMeta, { keyPath: 'id' });

@@ -77,7 +77,6 @@ export const TEST_CASE_SCHEMA = {
     id: { type: 'string', pattern: '^TC-\\d{3,}$' },
     title: { type: 'string', minLength: 1 },
     module: str,
-    sfObject: str,
     type: { type: 'string', enum: COVERAGE_TYPES },
     priority: { type: 'string', enum: PRIORITIES },
     tags: strArr,
@@ -207,30 +206,6 @@ export const BUG_DRAFT_SCHEMA = {
     expected: confirmable,
     actual: confirmable,
     severity: { type: 'object', required: ['value', 'reason'], properties: { value: { type: 'string', enum: ['Critical', 'Major', 'Minor', 'Trivial'] }, reason: str } },
-  },
-};
-
-/** Appendix A.4 TOOL-01 / owner decision 40: logical records only; code writes every executable artifact. */
-export const DATA_SETUP_SCHEMA = {
-  type: 'object',
-  required: ['records'],
-  properties: {
-    records: {
-      type: 'array',
-      items: {
-        type: 'object',
-        required: ['ref', 'sobject', 'fields'],
-        properties: {
-          ref: str,
-          sobject: str,
-          fields: { type: 'array', items: { type: 'object', required: ['name', 'value'], properties: { name: str, value: { type: ['string', 'number', 'boolean'] }, source: str } } },
-          lookups: { type: 'array', items: { type: 'object', required: ['field', 'ref'], properties: { field: str, ref: str } } },
-          cases: strArr,
-        },
-      },
-    },
-    todos: strArr,
-    notes: strArr,
   },
 };
 

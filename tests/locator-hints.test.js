@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { locatorHint, xpathLiteral, cssToXPath, stringLiteral, checkStateHint } from '../shared/locator-hints.js';
 import { FRAMEWORKS } from '../shared/constants.js';
-import { sfConfig } from '../shared/dual.js';
+import { siteConfig } from '../shared/dual.js';
 
 const PAIRS = Object.entries(FRAMEWORKS).flatMap(([fw, f]) => f.languages.map((l) => [fw, l]));
 
@@ -14,15 +14,15 @@ const SAVE = {
     tag: 'button', text: 'Save', accessibleName: 'Save', ariaLabel: '', shadowPath: [], checkState: '',
     candidates: [
       { strategy: 'role', role: 'button', name: 'Save', exact: true, matchCount: 1, totalCount: 2, score: 95 },
-      { strategy: 'testid', attr: 'data-testid', value: 'save-opportunity', css: '[data-testid="save-opportunity"]', matchCount: 1, totalCount: 1, score: 90 },
+      { strategy: 'testid', attr: 'data-testid', value: 'save-order', css: '[data-testid="save-order"]', matchCount: 1, totalCount: 1, score: 90 },
       { strategy: 'name', value: 'SaveEdit', css: 'button[name="SaveEdit"]', matchCount: 1, totalCount: 2, score: 85 },
     ],
   },
 };
 
-// The related-list "New" in the Quotes card, inside the CPQ-like frame: only unique once scoped.
+// The related-list "New" in the Quotes card, inside the cart frame: only unique once scoped.
 const NEW_IN_FRAME = {
-  type: 'click', framePath: [{ selector: 'iframe[name="sb-frame"]', shadowPath: [] }],
+  type: 'click', framePath: [{ selector: 'iframe[name="cart-frame"]', shadowPath: [] }],
   target: {
     tag: 'button', text: 'New', accessibleName: 'New', ariaLabel: '', shadowPath: [], checkState: '',
     candidates: [
@@ -58,26 +58,26 @@ test('AUTO-06 decision 7 Playwright: role + exact name, visible-only filter when
 
 test('AUTO-06 decision 7 Selenium: stable attribute first, through visibleUnique, By per language', () => {
   const code = (lang) => locatorHint(SAVE, 'selenium', lang).code;
-  assert.equal(code('Java'), 'visibleUnique(driver, By.cssSelector("[data-testid=\\"save-opportunity\\"]"))');
-  assert.equal(code('Python'), 'visible_unique(driver, (By.CSS_SELECTOR, "[data-testid=\\"save-opportunity\\"]"))');
-  assert.equal(code('JavaScript'), "await visibleUnique(driver, By.css('[data-testid=\"save-opportunity\"]'))");
-  assert.equal(code('C#'), 'VisibleUnique(driver, By.CssSelector("[data-testid=\\"save-opportunity\\"]"))');
+  assert.equal(code('Java'), 'visibleUnique(driver, By.cssSelector("[data-testid=\\"save-order\\"]"))');
+  assert.equal(code('Python'), 'visible_unique(driver, (By.CSS_SELECTOR, "[data-testid=\\"save-order\\"]"))');
+  assert.equal(code('JavaScript'), "await visibleUnique(driver, By.css('[data-testid=\"save-order\"]'))");
+  assert.equal(code('C#'), 'VisibleUnique(driver, By.CssSelector("[data-testid=\\"save-order\\"]"))');
   assert.equal(locatorHint(SAVE, 'selenium', 'Java').strategy, 'testid');
 });
 
 test('AUTO-06 decision 7 scope first, then match: a frame chain plus the named container', () => {
   assert.equal(locatorHint(NEW_IN_FRAME, 'playwright', 'TypeScript').code,
-    "page.frameLocator('iframe[name=\"sb-frame\"]').locator('article').filter({ has: page.getByRole('heading', { name: 'Quotes', exact: true }), visible: true }).getByRole('button', { name: 'New', exact: true })");
+    "page.frameLocator('iframe[name=\"cart-frame\"]').locator('article').filter({ has: page.getByRole('heading', { name: 'Quotes', exact: true }), visible: true }).getByRole('button', { name: 'New', exact: true })");
   assert.equal(locatorHint(NEW_IN_FRAME, 'playwright', 'Java').code,
-    'page.frameLocator("iframe[name=\\"sb-frame\\"]").locator("article").filter(new Locator.FilterOptions().setHas(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Quotes").setExact(true))).setVisible(true)).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("New").setExact(true))');
+    'page.frameLocator("iframe[name=\\"cart-frame\\"]").locator("article").filter(new Locator.FilterOptions().setHas(page.getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName("Quotes").setExact(true))).setVisible(true)).getByRole(AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("New").setExact(true))');
   const sj = locatorHint(NEW_IN_FRAME, 'selenium', 'Java');
-  assert.deepEqual(sj.setup, ['driver.switchTo().frame(visibleUnique(driver, By.cssSelector("iframe[name=\\"sb-frame\\"]")));']);
+  assert.deepEqual(sj.setup, ['driver.switchTo().frame(visibleUnique(driver, By.cssSelector("iframe[name=\\"cart-frame\\"]")));']);
   assert.equal(sj.code, `visibleUnique(visibleUnique(driver, By.xpath("//article[.//*[normalize-space(.)='Quotes']]")), By.xpath(".//button[normalize-space(.)='New']"))`);
   const sjs = locatorHint(NEW_IN_FRAME, 'selenium', 'JavaScript');
-  assert.deepEqual(sjs.setup, ["await driver.switchTo().frame(await visibleUnique(driver, By.css('iframe[name=\"sb-frame\"]')));"]);
+  assert.deepEqual(sjs.setup, ["await driver.switchTo().frame(await visibleUnique(driver, By.css('iframe[name=\"cart-frame\"]')));"]);
   assert.equal(sjs.code, `await visibleUnique(await visibleUnique(driver, By.xpath('//article[.//*[normalize-space(.)="Quotes"]]')), By.xpath('.//button[normalize-space(.)="New"]'))`);
-  assert.deepEqual(locatorHint(NEW_IN_FRAME, 'selenium', 'Python').setup, ['driver.switch_to.frame(visible_unique(driver, (By.CSS_SELECTOR, "iframe[name=\\"sb-frame\\"]")))']);
-  assert.deepEqual(locatorHint(NEW_IN_FRAME, 'selenium', 'C#').setup, ['driver.SwitchTo().Frame(VisibleUnique(driver, By.CssSelector("iframe[name=\\"sb-frame\\"]")));']);
+  assert.deepEqual(locatorHint(NEW_IN_FRAME, 'selenium', 'Python').setup, ['driver.switch_to.frame(visible_unique(driver, (By.CSS_SELECTOR, "iframe[name=\\"cart-frame\\"]")))']);
+  assert.deepEqual(locatorHint(NEW_IN_FRAME, 'selenium', 'C#').setup, ['driver.SwitchTo().Frame(VisibleUnique(driver, By.CssSelector("iframe[name=\\"cart-frame\\"]")));']);
   for (const [fw, lang] of PAIRS) assert.match(locatorHint(NEW_IN_FRAME, fw, lang).notes.join(' '), /scope first, then match/);
 });
 
@@ -116,7 +116,7 @@ test('AUTO-06 closed shadow roots are gaps in every framework; open ones are pie
 });
 
 test('AUTO-06 Selenium never uses XPath text inside a shadow root, and reports a gap when nothing fits', () => {
-  const e = { type: 'click', framePath: [], target: { tag: 'button', text: 'Calculate', ariaLabel: '', shadowPath: [{ host: 'sb-toolbar', tag: 'sb-toolbar', closed: false }], candidates: [
+  const e = { type: 'click', framePath: [], target: { tag: 'button', text: 'Calculate', ariaLabel: '', shadowPath: [{ host: 'cart-toolbar', tag: 'cart-toolbar', closed: false }], candidates: [
     { strategy: 'role', role: 'button', name: 'Calculate', matchCount: 1, totalCount: 1, score: 95 },
     { strategy: 'text', value: 'Calculate', tag: 'button', matchCount: 1, totalCount: 1, score: 60 },
   ] } };
@@ -126,17 +126,12 @@ test('AUTO-06 Selenium never uses XPath text inside a shadow root, and reports a
   assert.equal(locatorHint(e, 'playwright', 'Python').code, 'page.get_by_role("button", name="Calculate", exact=True)');
 });
 
-test('AUTO-06 Salesforce field containers and stable ancestor attributes', () => {
-  const field = { type: 'change', framePath: [], target: { tag: 'input', shadowPath: [], candidates: [
-    { strategy: 'sfField', value: 'sfdc:RecordField.Opportunity.Amount', inner: 'textbox', innerTag: 'input', css: '[data-target-selection-name="sfdc:RecordField.Opportunity.Amount"]', matchCount: 1, totalCount: 1 },
-  ] } };
-  assert.equal(locatorHint(field, 'playwright', 'TypeScript').code, "page.locator('[data-target-selection-name=\"sfdc:RecordField.Opportunity.Amount\"]').getByRole('textbox')");
-  assert.equal(locatorHint(field, 'selenium', 'Java').code, 'visibleUnique(driver, By.cssSelector("[data-target-selection-name=\\"sfdc:RecordField.Opportunity.Amount\\"] input"))');
+test('AUTO-06 stable ancestor attributes; getByTestId only for data-testid', () => {
   const cell = { type: 'change', framePath: [], target: { tag: 'input', shadowPath: [], candidates: [
-    { strategy: 'attr', attr: 'field', value: 'SBQQ__Quantity__c', css: '[field="SBQQ__Quantity__c"]', ancestor: true, inner: 'input', matchCount: 1, totalCount: 1 },
+    { strategy: 'attr', attr: 'data-field', value: 'quantity', css: '[data-field="quantity"]', ancestor: true, inner: 'input', matchCount: 1, totalCount: 1 },
   ] } };
-  assert.equal(locatorHint(cell, 'playwright', 'C#').code, 'Page.Locator("[field=\\"SBQQ__Quantity__c\\"]").Locator("input")');
-  assert.equal(locatorHint(cell, 'selenium', 'C#').code, 'VisibleUnique(driver, By.CssSelector("[field=\\"SBQQ__Quantity__c\\"] input"))');
+  assert.equal(locatorHint(cell, 'playwright', 'C#').code, 'Page.Locator("[data-field=\\"quantity\\"]").Locator("input")');
+  assert.equal(locatorHint(cell, 'selenium', 'C#').code, 'VisibleUnique(driver, By.CssSelector("[data-field=\\"quantity\\"] input"))');
   const other = { type: 'click', framePath: [], target: { tag: 'button', shadowPath: [], candidates: [
     { strategy: 'testid', attr: 'data-test', value: 'go', css: '[data-test="go"]', matchCount: 1, totalCount: 1 },
   ] } };
@@ -174,9 +169,9 @@ test('AUTO-06 literals and XPath helpers', () => {
   assert.equal(xpathLiteral('Save', true), '"Save"');
   assert.equal(xpathLiteral("Bob's"), '"Bob\'s"');
   assert.equal(cssToXPath('[role="dialog"]:not(#auraError)'), "*[@role='dialog'][not(@id='auraError')]");
-  assert.equal(cssToXPath('.slds-card'), "*[contains(concat(' ', normalize-space(@class), ' '), ' slds-card ')]");
+  assert.equal(cssToXPath('.ui-card'), "*[contains(concat(' ', normalize-space(@class), ' '), ' ui-card ')]");
   assert.equal(cssToXPath('div > span'), null);
-  for (const sel of sfConfig.scopeContainers) assert.ok(cssToXPath(sel), `scope container ${sel} converts to XPath`);
+  for (const sel of siteConfig.scopeContainers) assert.ok(cssToXPath(sel), `scope container ${sel} converts to XPath`);
 });
 
 test('AUTO-06 decision 7 check 5: how a checkbox state is read', () => {

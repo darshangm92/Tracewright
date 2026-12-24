@@ -46,7 +46,7 @@ const originalOnly = (o, n) => {
  * Decision 90 Replay a finished result. `replay.differences` lists every original number that the current pipeline
  * scores differently, so a correction cannot change an old score unseen.
  */
-export async function replay(result, archive, cases = loadCases(null, result.caseSet)) {
+export async function replay(result, archive, cases = loadCases()) {
   const found = matchAnswers(result, archive);
   const opts = { live: true, provider: result.provider, model: result.model, baseUrl: '' };
   const scored = [];

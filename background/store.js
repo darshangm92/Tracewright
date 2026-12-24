@@ -1,7 +1,7 @@
 // Storage helpers for the service worker. CON-06: all state lives in chrome.storage, never only in memory.
 import { STORAGE_KEYS } from '../shared/constants.js';
 import { mergeSettings } from '../shared/settings.js';
-import { sfConfig, sfUrl } from '../shared/dual.js';
+import { siteConfig, pageUrl } from '../shared/dual.js';
 import { encryptKey, decryptKey, passphraseProblem } from '../shared/crypto-key.js';
 import { INITIAL_KEY_STATE, keySaved, afterRequest } from '../shared/key-state.js';
 import { CLOUD_PROVIDERS, keyStorageNames } from '../shared/providers.js';
@@ -30,9 +30,9 @@ export async function getSettings() {
   return mergeSettings(await getLocal(STORAGE_KEYS.settings));
 }
 
-/** Effective Salesforce config: defaults, user JSON overrides, then the editable unstable list. */
-export function effectiveSfConfig(settings) {
-  const merged = sfUrl.mergeConfig(sfConfig, settings.sfConfigOverrides || {});
+/** Effective site config: defaults, user JSON overrides, then the editable unstable list. */
+export function effectiveSiteConfig(settings) {
+  const merged = pageUrl.mergeConfig(siteConfig, settings.siteConfigOverrides || {});
   return { ...merged, unstablePatterns: settings.unstablePatterns && settings.unstablePatterns.length ? settings.unstablePatterns : merged.unstablePatterns };
 }
 

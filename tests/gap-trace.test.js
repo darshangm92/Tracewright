@@ -53,7 +53,7 @@ test('decision 104: the accepted D93 GAP rule is back, word for word, and the ot
   // Revision 2's other six rules, unchanged and in order.
   assert.deepEqual(SCRIPT_EVIDENCE_RULES.filter((r) => r !== line), [
     '- A recorded example value is not automatically reusable test data.',
-    '- Never hardcode a Salesforce record ID for a record created during the test. Capture generated identifiers at run time from evidence the application shows.',
+    '- Never hardcode the ID of a record created during the test. Capture generated identifiers at run time from evidence the application shows.',
     '- Never invent a file path, credential, record identifier, configuration value or missing test data.',
     '- Use only the locator strategies listed in the output shape.',
     '- Never invent an iframe or shadow root selector to reach an element.',

@@ -3,7 +3,8 @@ import { STORAGE_KEYS } from '../shared/constants.js';
 import { redact } from '../shared/redact.js';
 import * as recorder from './recorder.js';
 import * as library from './library.js';
-import * as metadata from './metadata.js';
+import { allowSite, removeSite, removeAllSites, syncSites } from './sites.js';
+import { pageUrl } from '../shared/dual.js';
 import { idbDeleteAll } from './idb.js';
 import { startJob, cancelJob, registerRunner, recoverInterruptedJobs } from './jobs.js';
 import { runGenerate } from './generate.js';
@@ -12,7 +13,6 @@ import { runReview, runRegenerate } from './quality.js';
 import * as history from './history.js';
 import { runFixLocator } from './fix-locator.js';
 import { runBugReport } from './bugreport.js';
-import { runDataSetup } from './datasetup.js';
 import { runCompare } from './compare.js';
 import { prune as pruneShots, deleteAllShots } from './screenshots.js';
 import { verifyTab, highlightTab, clearTab, areaTab } from './verify.js';
@@ -30,7 +30,6 @@ registerRunner('review', runReview);
 registerRunner('regenerate', runRegenerate);
 registerRunner('fixLocator', runFixLocator);
 registerRunner('bugReport', runBugReport);
-registerRunner('dataSetup', runDataSetup);
 registerRunner('compare', runCompare);
 
 // REC-10 / REC-09 a restarted worker resumes error capture for an active recording, and prunes screenshots.
@@ -41,41 +40,19 @@ recoverInterruptedJobs();
 // UX-02 / owner decision 60: the milestones record exists before the panel asks for it.
 ensureMilestones().catch(() => {});
 
-const ALL_URLS_SCRIPT_ID = 'tw-all-urls';
-
-/** SEC-05 Register content scripts for <all_urls> after the user granted the optional permission. */
-async function syncAllUrlsScript() {
-  const granted = await chrome.permissions.contains({ origins: ['<all_urls>'] });
-  const existing = await chrome.scripting.getRegisteredContentScripts({ ids: [ALL_URLS_SCRIPT_ID] });
-  if (granted && !existing.length) {
-    await chrome.scripting.registerContentScripts([{
-      id: ALL_URLS_SCRIPT_ID,
-      matches: ['<all_urls>'],
-      js: recorder.CONTENT_FILES,
-      allFrames: true,
-      matchOriginAsFallback: true,
-      runAt: 'document_start',
-      persistAcrossSessions: true,
-    }]);
-  } else if (!granted && existing.length) {
-    await chrome.scripting.unregisterContentScripts({ ids: [ALL_URLS_SCRIPT_ID] });
-  }
-  return granted;
-}
-
 chrome.runtime.onInstalled.addListener(() => {
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
-  syncAllUrlsScript().catch(() => {});
+  syncSites().catch(() => {});
 });
 chrome.runtime.onStartup.addListener(() => {
   recoverInterruptedJobs();
 });
 chrome.permissions.onRemoved.addListener(async () => {
-  await syncAllUrlsScript().catch(() => {});
+  await syncSites().catch(() => {});
   // Owner decision 38: screenshots pause and stay paused until the user turns them on again.
   if (!(await chrome.permissions.contains({ origins: ['<all_urls>'] }))) await recorder.screenshotPermissionLost().catch(() => {});
 });
-chrome.permissions.onAdded.addListener(() => { syncAllUrlsScript().catch(() => {}); });
+chrome.permissions.onAdded.addListener(() => { syncSites().catch(() => {}); });
 
 // REC-05 Alt+Shift+A (rebindable in chrome://extensions/shortcuts) toggles assert mode in the recorded tab.
 chrome.commands.onCommand.addListener((command) => {
@@ -126,7 +103,6 @@ async function handle(msg, sender) {
     // Content script.
     case 'cs:hello': return recorder.hello(sender);
     case 'cs:event': return recorder.addEvent(msg.event, sender);
-    case 'cs:lines': return recorder.setLineSnapshot(msg.snapshot, sender);
 
     // Recorder (panel).
     case 'rec:start': return recorder.startRecording(msg.tabId, msg.options || {});
@@ -156,12 +132,6 @@ async function handle(msg, sender) {
     case 'lib:combine': return library.combineSaved(msg.a, msg.b);
     case 'lib:import': return library.importRecording(msg.text);
     case 'lib:importOpen': return library.importAndOpen(msg.text);
-
-    // SF-08 field metadata (IndexedDB).
-    case 'meta:import': return metadata.importMetadata(msg.host, msg.text);
-    case 'meta:list': return metadata.listMetadata(msg.host);
-    case 'meta:update': return metadata.updateMetadata(msg.key, msg.patch || {});
-    case 'meta:delete': return metadata.deleteMetadata(msg.key);
 
     // GEN-13 run history (IndexedDB).
     case 'hist:list': return history.listRuns();
@@ -250,17 +220,24 @@ async function handle(msg, sender) {
     // Jobs.
     case 'job:cancel': return cancelJob();
 
-    // SEC-05 optional <all_urls> grant (requested by the panel, registered here).
-    case 'perm:sync': return { ok: true, granted: await syncAllUrlsScript() };
+    // SEC-05 / decision 163 test sites (the panel asked Chrome for the permission; it is checked here).
+    case 'site:allow': return allowSite(msg);
+    case 'site:remove': {
+      const r = await recorder.getRecording();
+      if (r && r.active && recorder.recordedTabs(r).length && (await recorder.recordedOrigins(r)).includes(pageUrl.detectSite(msg.origin).origin)) await recorder.stopRecording();
+      return removeSite(String(msg.origin || ''));
+    }
 
     // Settings > Clear all data.
     case 'data:clearAll': {
       await recorder.clearRecording();
+      await removeAllSites(); // SEC-05: reads the list, so before it is cleared
       await chrome.storage.local.clear();
       await chrome.storage.session.clear();
       // Decision 65.1 rule 4: every key is gone, so the optional provider site access goes too.
       await chrome.permissions.remove({ origins: optionalProviderPermissions() }).catch(() => false);
-      await idbDeleteAll(); // SEC-08: recordings library and field metadata too
+      await syncSites();
+      await idbDeleteAll(); // SEC-08: the recordings library too
       await ensureMilestones(); // UX-02: everything is gone, so this is a first run again
       return { ok: true };
     }

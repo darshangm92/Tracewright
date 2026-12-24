@@ -1,4 +1,4 @@
-// Tools tab (section 5.2): TOOL-02 bug report, TOOL-01 data setup and TOOL-03 model comparison (each in
+// Tools tab (section 5.2): TOOL-02 bug report and TOOL-03 model comparison (each in
 // `sidepanel/tabs/tools/`), and the TOOL-04 prompt pack editor: edit, reset to default, add custom packs, import and
 // export as `.md`. Owner decision 26: the evidence clause is shown read-only under every pack and is never part of the
 // edited text.
@@ -10,7 +10,6 @@ import { exportFilename } from '../../shared/exporters/filenames.js';
 import { h, setChildren, field, message, announce, confirmDialog, downloadText } from '../lib/ui.js';
 import { state, saveSettings } from '../lib/store.js';
 import * as bugTool from './tools/bugreport.js';
-import * as dataTool from './tools/datasetup.js';
 import * as compareTool from './tools/compare.js';
 
 export const id = 'tools';
@@ -23,19 +22,16 @@ const openPacks = new Set();
 
 export function mount(container) {
   els.bug = h('div', { class: 'section tool', id: 'tool-bug' });
-  els.data = h('div', { class: 'section tool', id: 'tool-data' });
   els.compare = h('div', { class: 'section tool', id: 'tool-compare' });
   els.root = h('div', { id: 'tool-packs' });
-  setChildren(container, els.bug, els.data, els.compare, els.root);
+  setChildren(container, els.bug, els.compare, els.root);
   bugTool.mount(els.bug);
-  dataTool.mount(els.data);
   compareTool.mount(els.compare);
   render();
 }
 
 export function update(changed) {
   bugTool.update(changed);
-  dataTool.update(changed);
   compareTool.update(changed);
   if (changed.has('settings')) render();
 }

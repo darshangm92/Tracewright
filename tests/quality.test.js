@@ -156,7 +156,7 @@ test('GEN-09 processReview: scores clamped, case mean and overall computed in co
     ],
     duplicates: [{ a: 'TC-001', b: 'TC-002', reason: 'same' }, { a: 'TC-001', b: 'TC-777' }],
     coverageGaps: [{ area: 'AC-2', detail: 'not covered' }, { area: '' }],
-    requiredFieldsWithoutNegative: ['Close Date', 3],
+    requiredFieldsWithoutNegative: ['Delivery Date', 3],
   };
   const { review, warnings } = processReview(parsed, cs);
   assert.equal(review.cases['TC-001'].score, 4.2);
@@ -167,7 +167,7 @@ test('GEN-09 processReview: scores clamped, case mean and overall computed in co
   assert.deepEqual(review.cases['TC-001'].issues, ['Step 3 "Click Save" names no button']);
   assert.equal(review.duplicates.length, 1);
   assert.deepEqual(review.coverageGaps, [{ area: 'AC-2', detail: 'not covered' }]);
-  assert.deepEqual(review.requiredFieldsWithoutNegative, ['Close Date']);
+  assert.deepEqual(review.requiredFieldsWithoutNegative, ['Delivery Date']);
   assert.match(warnings.join(' '), /1 review entry was dropped/);
   assert.match(warnings.join(' '), /said 1 overall; the score shown is 3.3/);
 });
@@ -187,9 +187,9 @@ test('GEN-09 helpers: clampScore and scoreBand; A.3 and locator-fix schemas vali
   assert.equal(clampScore(4.6), 5);
   assert.equal(clampScore('x'), null);
   assert.deepEqual([scoreBand(2.9), scoreBand(3), scoreBand(4)], ['low', 'mid', 'high']);
-  const a3 = { overallScore: 4.1, cases: [{ id: 'TC-001', scores: { clarity: 5, atomicity: 4, executability: 4, expectedResult: 3, grounding: 5 }, issues: ['x'], suggestedFix: 'y' }], duplicates: [{ a: 'TC-003', b: 'TC-007', reason: 'r' }], coverageGaps: [{ area: 'Negative', detail: 'd' }], requiredFieldsWithoutNegative: ['Close Date'] };
+  const a3 = { overallScore: 4.1, cases: [{ id: 'TC-001', scores: { clarity: 5, atomicity: 4, executability: 4, expectedResult: 3, grounding: 5 }, issues: ['x'], suggestedFix: 'y' }], duplicates: [{ a: 'TC-003', b: 'TC-007', reason: 'r' }], coverageGaps: [{ area: 'Negative', detail: 'd' }], requiredFieldsWithoutNegative: ['Delivery Date'] };
   assert.deepEqual(validate(a3, REVIEW_SCHEMA), []);
-  assert.deepEqual(validate({ locator: { strategy: 'testid', value: 'save-opportunity' }, oldCode: 'a', newCode: 'b' }, LOCATOR_FIX_SCHEMA), []);
+  assert.deepEqual(validate({ locator: { strategy: 'testid', value: 'save-order' }, oldCode: 'a', newCode: 'b' }, LOCATOR_FIX_SCHEMA), []);
   assert.ok(validate({ locator: { strategy: 'magic', value: 'x' }, oldCode: 'a', newCode: 'b' }, LOCATOR_FIX_SCHEMA).length);
 });
 
@@ -198,10 +198,10 @@ test('GEN-09 / B.3 review prompt: rubric, ids, quote rule, suite checks, no pack
   const p = buildReviewPrompt({
     cases: s.testCases,
     events: [{ type: 'click', target: { tag: 'button', accessibleName: 'Save', role: 'button' }, framePath: [] }],
-    snapshotFields: [{ label: 'Close Date', apiName: 'CloseDate', required: true, value: '' }],
-    context: { ...s.context, keyPrefix: '006' },
+    snapshotFields: [{ label: 'Delivery Date', name: 'deliveryDate', required: true, value: '' }],
+    context: s.context,
     criteria: [{ id: 'AC-1', text: 'Required fields are enforced' }],
-    requiredFields: ['Close Date'],
+    requiredFields: ['Delivery Date'],
   });
   assert.match(p.system, /Review every case: TC-001, TC-002/);
   assert.match(p.system, /quotes the step or field you criticize/);
@@ -215,17 +215,17 @@ test('GEN-09 review request masks with the run placeholders and uses the run rec
   const s = defaultSettings();
   const results = { id: 'run-1', recordingId: 'rec-1', model: 'openai/gpt-oss-120b', testCases: cases(), context: {}, maskMap: [], options: { language: 'US English' } };
   results.testCases[0].testData.push('Owner = ann@acme.com');
-  const recording = { id: 'rec-1', events: [], snapshots: [{ context: { objectApiName: 'Opportunity' }, fields: [{ label: 'Close Date', required: true }] }] };
-  const req = buildReviewRequest(s, results, recording, 'openai/gpt-oss-20b', [{ object: { name: 'Opportunity' }, fields: [{ name: 'StageName', label: 'Stage', nillable: false, createable: true, defaultedOnCreate: false }] }]);
+  const recording = { id: 'rec-1', events: [], snapshots: [{ context: { heading: 'Order' }, fields: [{ label: 'Delivery Date', required: true }] }] };
+  const req = buildReviewRequest(s, results, recording, 'openai/gpt-oss-20b');
   assert.doesNotMatch(req.user, /ann@acme\.com/);
   assert.match(req.user, /<EMAIL_1>/);
-  assert.match(req.user, /- Close Date\n- Stage/);
+  assert.match(req.user, /- Delivery Date\n/);
   assert.equal(req.withRecording, true);
   assert.ok(req.estimate.outputTokens > 600);
   const other = buildReviewRequest(s, results, { ...recording, id: 'rec-2' }, 'openai/gpt-oss-20b');
   assert.equal(other.withRecording, false);
   assert.match(other.user, /Required fields\nNone known\./);
-  assert.deepEqual(requiredFieldLabels(recording, []), ['Close Date']);
+  assert.deepEqual(requiredFieldLabels(recording), ['Delivery Date']);
 });
 
 // ------------------------------------------------------------------ GEN-08 regenerate
@@ -233,7 +233,7 @@ test('GEN-09 review request masks with the run placeholders and uses the run rec
 test('GEN-08 / B.2 regenerate prompt: same id, the note, the review findings, criteria ids only (snapshot)', () => {
   const c = caseForModel({ ...cases()[0], edited: true });
   assert.equal(c.edited, undefined, 'local flags are not sent');
-  const p = buildRegeneratePrompt({ testCase: c, note: 'Add a step that checks the Stage path.', context: '## Salesforce context\n- Object: Opportunity', criteria: [{ id: 'AC-1', text: 'x' }], issues: ['Step 3 is vague'] });
+  const p = buildRegeneratePrompt({ testCase: c, note: 'Add a step that checks the Stage path.', context: '## Page context\n- Main heading: Order', criteria: [{ id: 'AC-1', text: 'x' }], issues: ['Step 3 is vague'] });
   assert.match(p.system, /Keep the id "TC-001"/);
   assert.match(p.system, /uses only these ids: AC-1/);
   assert.match(p.user, /## What to change\nAdd a step that checks the Stage path\./);
@@ -244,7 +244,7 @@ test('GEN-08 / B.2 regenerate prompt: same id, the note, the review findings, cr
 
 test('GEN-08 regenerate request: the generation context without its final instruction, the note masked', () => {
   const s = defaultSettings();
-  const recording = { id: 'rec-1', events: [{ type: 'click', target: { tag: 'button', accessibleName: 'Save', role: 'button' }, framePath: [], url: 'https://acme.lightning.force.com/lightning/o/Opportunity/new' }], snapshots: [] };
+  const recording = { id: 'rec-1', events: [{ type: 'click', target: { tag: 'button', accessibleName: 'Save', role: 'button' }, framePath: [], url: 'https://shop.example.test/orders/new' }], snapshots: [] };
   const results = { id: 'run-1', recordingId: 'rec-1', model: 'openai/gpt-oss-20b', testCases: cases(), context: {}, maskMap: [], options: { language: 'US English', detail: 'standard' } };
   const req = buildRegenerateRequest(s, results, recording, 'TC-002', 'Use bob@acme.com as the owner');
   assert.equal(req.model, 'openai/gpt-oss-20b', 'the generator model regenerates');
@@ -269,7 +269,7 @@ test('GEN-09 EXP-04 Markdown holds the case scores and the review summary (snaps
   const md = testCasesToMarkdown({
     ...s,
     scores: { 'TC-001': '4.2', 'TC-002': '2.4 (before edit)' },
-    review: { overallScore: 3.3, model: 'openai/gpt-oss-20b', duplicates: [{ a: 'TC-001', b: 'TC-002', reason: 'Both save an opportunity' }], coverageGaps: [{ area: 'AC-2', detail: 'No case covers it' }], requiredFieldsWithoutNegative: [] },
+    review: { overallScore: 3.3, model: 'openai/gpt-oss-20b', duplicates: [{ a: 'TC-001', b: 'TC-002', reason: 'Both save an order' }], coverageGaps: [{ area: 'AC-2', detail: 'No case covers it' }], requiredFieldsWithoutNegative: [] },
   });
   assert.match(md, /- \*\*Review score:\*\* 4\.2/);
   assert.match(md, /## AI review\n\n- \*\*Overall score:\*\* 3\.3 \/ 5/);

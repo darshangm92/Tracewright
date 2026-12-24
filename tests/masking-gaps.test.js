@@ -8,7 +8,7 @@ import { interactions as I, masking as M } from '../shared/dual.js';
 const cfg = { rowKeyColumns: ['Product Code', 'Account Number'], rowLabelColumns: ['Product Name', 'Name'] };
 
 test('REC-14 SEC-02 decision 131 chooseRowKey: a sensitive key column is skipped for the label column, then the row index', () => {
-  const cells = [{ header: 'Account Number', field: 'Acct__c', text: '00123456' }, { header: 'Name', field: 'Name', text: 'Acme' }];
+  const cells = [{ header: 'Account Number', field: 'accountNumber', text: '00123456' }, { header: 'Name', field: 'Name', text: 'Acme' }];
   // Before decision 131 (no masking rule): the account number names the row.
   assert.equal(I.chooseRowKey(cells, '3', cfg).rowKey, '00123456');
   const sensitive = (c) => M.isSensitiveField({ label: c.header, name: c.field });
@@ -18,7 +18,7 @@ test('REC-14 SEC-02 decision 131 chooseRowKey: a sensitive key column is skipped
 });
 
 test('REC-14 SEC-02 decision 131 chooseRowKey: under "Mask all typed values" a typed cell names no row; a read-only one still does', () => {
-  const cells = [{ header: 'Product Code', field: 'SBQQ__ProductCode__c', text: 'WID-200' }, { header: 'Product Name', field: 'SBQQ__ProductName__c', text: 'Typed Name', editable: true }];
+  const cells = [{ header: 'Product Code', field: 'productCode', text: 'WID-200' }, { header: 'Product Name', field: 'productName', text: 'Typed Name', editable: true }];
   const typed = (c) => !!c.editable;
   assert.deepEqual(I.chooseRowKey(cells, '2', cfg, typed), { rowKey: 'WID-200', rowKeyFrom: 'column', rowKeyColumn: 'Product Code', rowLabel: '' });
   // Without the option the label is kept as before.
@@ -30,7 +30,7 @@ test('REC-14 SEC-02 decision 131 chooseRowKey: under "Mask all typed values" a t
 test('SEC-02 GRD-02 decision 131 a locator that holds <MASKED> anywhere is not grounded, not only one that is <MASKED>', async () => {
   const { groundingEvidence, groundLocator } = await import('../shared/grounding.js');
   const step = {
-    type: 'click', url: 'https://x.lightning.force.com/lightning/o/Opportunity/new', framePath: [],
+    type: 'click', url: 'https://shop.example.test/orders/new', framePath: [],
     target: { tag: 'button', role: 'combobox', accessibleName: 'Region <MASKED>', text: M.MASKED, masked: true, shadowPath: [],
       candidates: [{ strategy: 'css', value: 'button[data-value="<MASKED>"]', css: 'button[data-value="<MASKED>"]', score: 20, matchCount: 1, totalCount: 1 }] },
   };

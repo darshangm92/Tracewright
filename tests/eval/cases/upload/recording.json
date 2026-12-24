@@ -4,19 +4,19 @@
   "exportedAt": "2026-12-15T00:00:00.000Z",
   "valuesMasked": false,
   "recording": {
-    "id": "2dc686a3-b2d4-46e2-9597-1f1ad353c659",
+    "id": "f8778d29-3811-4af7-931f-bbfead4f0222",
     "name": "Change owner from a menu, then attach a file",
     "tags": [
       "eval"
     ],
-    "org": {
+    "site": {
       "host": "localhost",
-      "orgType": "Not Salesforce",
-      "overridden": false
+      "origin": "http://localhost:4310",
+      "kind": "local"
     },
     "lang": "en-US",
-    "startedAt": 1797279099612,
-    "stoppedAt": 1797279100841,
+    "startedAt": 1798072920810,
+    "stoppedAt": 1798072922256,
     "events": [
       {
         "frame": {
@@ -25,20 +25,20 @@
         },
         "framePath": [],
         "fromUrl": "",
-        "id": "db91a4d3-b9b2-45fd-8146-7eabe78ac51a",
+        "id": "a18787b4-256d-4f23-bb42-2e74ca1bb7f0",
         "target": null,
-        "ts": 1797279099612,
+        "ts": 1798072920810,
         "type": "navigate",
-        "url": "http://localhost:4310/lightning/n/Interactions"
+        "url": "http://localhost:4310/interactions"
       },
       {
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/n/Interactions"
+          "url": "http://localhost:4310/interactions"
         },
         "framePath": [],
-        "id": "130dd442-740a-4989-b671-874f5d3cd1ff",
+        "id": "70f1fc9e-30bf-47f1-bfff-084697e17c9f",
         "lang": "en-US",
         "popup": "menu",
         "target": {
@@ -90,7 +90,6 @@
           "name": "",
           "placeholder": "",
           "role": "button",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "button",
           "testAttributes": {},
@@ -98,18 +97,18 @@
           "title": "",
           "visible": true
         },
-        "ts": 1797279100556,
+        "ts": 1798072921989,
         "type": "hover",
-        "url": "http://localhost:4310/lightning/n/Interactions"
+        "url": "http://localhost:4310/interactions"
       },
       {
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/n/Interactions"
+          "url": "http://localhost:4310/interactions"
         },
         "framePath": [],
-        "id": "38357cd7-3997-4230-b3b1-167dccf6e729",
+        "id": "8fe6780d-d48b-4a18-b446-011a2d340ceb",
         "lang": "en-US",
         "target": {
           "accessibleName": "Change Owner",
@@ -152,7 +151,6 @@
           "name": "",
           "placeholder": "",
           "role": "menuitem",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "button",
           "testAttributes": {},
@@ -160,27 +158,27 @@
           "title": "",
           "visible": true
         },
-        "ts": 1797279100729,
+        "ts": 1798072922144,
         "type": "click",
-        "url": "http://localhost:4310/lightning/n/Interactions"
+        "url": "http://localhost:4310/interactions"
       },
       {
         "auto": true,
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/n/Interactions"
+          "url": "http://localhost:4310/interactions"
         },
         "framePath": [],
-        "id": "e9f3a270-d106-4ed3-a879-ed0d80a93f5b",
+        "id": "81163694-8816-4b69-80ab-6de1ad2f932c",
         "kind": "toast",
         "lang": "en-US",
-        "selector": ".slds-notify_toast",
+        "selector": "[role=\"status\"]",
         "target": null,
         "text": "Change Owner started.",
-        "ts": 1797279100730,
+        "ts": 1798072922145,
         "type": "observe",
-        "url": "http://localhost:4310/lightning/n/Interactions",
+        "url": "http://localhost:4310/interactions",
         "variant": "info"
       },
       {
@@ -193,10 +191,10 @@
         "frame": {
           "frameId": 0,
           "isTop": true,
-          "url": "http://localhost:4310/lightning/n/Interactions"
+          "url": "http://localhost:4310/interactions"
         },
         "framePath": [],
-        "id": "bed1bb3a-5586-4bd4-aea5-3cee0fd644e9",
+        "id": "18a5724b-4db9-4958-bc5f-a27262f9d26a",
         "lang": "en-US",
         "masked": false,
         "target": {
@@ -245,7 +243,6 @@
           "name": "attachment",
           "placeholder": "",
           "role": "",
-          "selectionName": "",
           "shadowPath": [],
           "tag": "input",
           "testAttributes": {},
@@ -253,9 +250,9 @@
           "title": "",
           "visible": true
         },
-        "ts": 1797279100750,
+        "ts": 1798072922166,
         "type": "upload",
-        "url": "http://localhost:4310/lightning/n/Interactions"
+        "url": "http://localhost:4310/interactions"
       }
     ],
     "snapshots": [
@@ -268,74 +265,82 @@
           "✎"
         ],
         "context": {
+          "actions": [],
           "activeTab": "",
-          "appName": "Sales",
-          "isCpqLineEditor": false,
-          "keyPrefix": "",
+          "breadcrumb": [],
+          "heading": "Interactions",
           "lang": "en-US",
-          "listFilter": "",
-          "objectApiName": "",
-          "orgType": "Not Salesforce",
-          "pageType": "custom-tab",
-          "pathCurrent": "",
-          "pathStages": [],
-          "quickActions": [],
+          "path": "/interactions",
           "recordId": "",
-          "recordName": "Interactions",
-          "relatedList": "",
-          "relatedLists": [
-            "Opportunity Products"
-          ],
-          "setupNode": "",
-          "tab": "Interactions",
-          "vfPage": ""
+          "sections": [
+            "Actions menu",
+            "Priorities",
+            "Board",
+            "Files",
+            "Order Lines"
+          ]
         },
-        "durationMs": 1,
+        "durationMs": 4,
         "fields": [
           {
-            "apiName": "",
             "label": "Attachment",
-            "object": "",
+            "name": "attachment",
             "readOnly": false,
             "required": false,
             "value": "C:\\fakepath\\quote.pdf"
+          },
+          {
+            "label": "Select item 1",
+            "name": "",
+            "readOnly": false,
+            "required": false,
+            "value": "unchecked"
+          },
+          {
+            "label": "Taxable",
+            "name": "",
+            "readOnly": false,
+            "required": false,
+            "value": "checked"
+          },
+          {
+            "label": "Select item 2",
+            "name": "",
+            "readOnly": false,
+            "required": false,
+            "value": "unchecked"
           }
         ],
-        "lineEditor": null,
         "links": [
           {
-            "href": "/lightning/o/Opportunity/list",
-            "text": "Opportunities"
+            "href": "/orders",
+            "text": "Orders"
           },
           {
-            "href": "/lightning/o/Opportunity/new",
-            "text": "New Opportunity"
+            "href": "/orders/new",
+            "text": "New Order"
           },
           {
-            "href": "/apex/sbqq__sb",
-            "text": "Quote Line Editor"
+            "href": "/cart",
+            "text": "Cart editor"
           },
           {
             "href": "/errors",
             "text": "Errors page"
           }
         ],
-        "takenAt": 1797279100837,
-        "title": "Fixture CRM",
-        "url": "http://localhost:4310/lightning/n/Interactions"
+        "takenAt": 1798072922251,
+        "title": "Order desk",
+        "url": "http://localhost:4310/interactions"
       }
     ],
     "warnings": [],
     "dropped": 0,
     "contextOverride": null,
-    "lineSnapshot": null,
-    "detectedProduct": "",
     "story": {
       "text": ""
     },
     "runningUser": {
-      "profile": "",
-      "permissionSets": "",
       "role": ""
     }
   }

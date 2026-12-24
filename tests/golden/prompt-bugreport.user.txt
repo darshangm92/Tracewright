@@ -1,22 +1,21 @@
-## Salesforce context
-- Org type: Sandbox
-- Object: Opportunity
-- Page type: new-record
-- User context: Profile: Sales User; Role: AE; Permission sets: CPQ User
+## Page context
+- Path: /orders/new
+- Main heading: New Order
+- User role: Sales manager
 
 ## What went wrong (the tester's words)
 Save fails.
 
 ## Steps to reproduce (fixed; do not change)
-1. Navigate to /lightning/o/Opportunity/new?x=1
-2. Enter "Acme" in textbox "Opportunity Name"
+1. Navigate to /orders/new?x=1
+2. Enter "Acme" in textbox "Order Name"
 3. Enter "<MASKED>" in textbox "Card"
 4. Click button "Save"
 
 ## Evidence (fixed)
-- Screenshot after step 4: tracewright-bug-opportunity-20261205-0930-step-04.jpg (the image is not available to you)
+- Screenshot after step 4: tracewright-bug-order-20261205-0930-step-04.jpg (the image is not available to you)
 - Observed after step 4: Toast (error) "We hit a snag."
-- Network error after step 4: POST https://acme/aura returned 500
+- Network error after step 4: POST https://shop.example.test/api/orders returned 500
 
 ## Known gaps
 - The report starts at recorded step 2; step 1 is not included, so the starting state may need setup.

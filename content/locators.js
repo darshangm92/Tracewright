@@ -1,4 +1,4 @@
-// REC-03 element descriptor and REC-04 Lightning-aware locator ranking.
+// REC-03 element descriptor and REC-04 locator ranking.
 // Dual script: no import/export. Pure helpers run in Node tests; DOM helpers run in the content script.
 (function (root) {
   'use strict';
@@ -6,16 +6,16 @@
 
   /**
    * REC-04 scores, in the owner's order of preference (SPEC section 17, decision 7; supersedes the REC-04 numbers):
-   * 1. role + exact accessible name; 2. stable attributes the app sets (test ids, Salesforce field names, stable ids,
-   * name, CPQ attributes such as field/label/tooltip); 3. label, placeholder, title, text; 4. structural CSS.
+   * 1. role + exact accessible name; 2. stable attributes the app sets (test ids, a grid's data-field, stable ids,
+   * name); 3. label, placeholder, title, text; 4. structural CSS.
    * Scoped candidates (inside their nearest meaningful container) score 3 less than the unscoped strategy.
    */
   const SCORES = {
-    role: 95, testid: 90, sfField: 88, id: 86, name: 85, attr: 84, label: 75, placeholder: 70, title: 65, text: 60, cssPath: 20,
+    role: 95, testid: 90, id: 86, name: 85, attr: 84, label: 75, placeholder: 70, title: 65, text: 60, cssPath: 20,
   };
   const SCOPE_PENALTY = 3;
   const TEXT_STRATEGIES = new Set(['role', 'label', 'placeholder', 'title', 'text']);
-  const ATTRIBUTE_STRATEGIES = new Set(['testid', 'id', 'name', 'attr', 'sfField']);
+  const ATTRIBUTE_STRATEGIES = new Set(['testid', 'id', 'name', 'attr']);
   const TEXT_MAX = 80;
 
   // ---------------------------------------------------------------- pure helpers
@@ -36,7 +36,7 @@
     return compiled.some((re) => re.test(s));
   }
 
-  /** REC-04 Attributes starting with lwc-, data-aura-, data-lwc are ignored entirely. */
+  /** REC-04 Attributes a framework writes for itself (`ignoredAttributePrefixes`) are ignored entirely. */
   function isIgnoredAttribute(name, prefixes) {
     const n = String(name).toLowerCase();
     return (prefixes || []).some((p) => n.startsWith(p));
@@ -198,9 +198,9 @@
     try { return rootNode.querySelector('#' + cssIdent(id)); } catch { return null; }
   }
 
-  /** Labels on required fields start with a "*" marker (abbr.slds-required); it is not part of the name. */
+  /** Labels on required fields start or end with a "*" marker; it is not part of the name. */
   function stripRequired(s) {
-    return String(s || '').replace(/^\*\s*/, '');
+    return String(s || '').replace(/^\*\s*|\s*\*$/g, '');
   }
 
   /** Visible label text for a form control: <label for>, wrapping label, aria-labelledby. */
@@ -291,7 +291,7 @@
 
   /**
    * Visible like Playwright's actionability check: rendered with a box, not visibility:hidden. Opacity is ignored.
-   * Hidden copies (CPQ's mobile screens, Lightning's #auraError dialog) are not counted as matches.
+   * Hidden copies (a mobile menu, a closed dialog) are not counted as matches.
    */
   function isVisible(el) {
     if (el.checkVisibility) return el.checkVisibility({ checkVisibilityCSS: true });
@@ -388,7 +388,7 @@
     return null;
   }
 
-  /** REC-03 up to 3 nearest custom element host tags (lightning-*, c-*, sb-*...). */
+  /** REC-03 up to 3 nearest custom element host tags. */
   function customAncestors(el, prefixes) {
     const out = [];
     let node = el;
@@ -424,7 +424,7 @@
     return path;
   }
 
-  /** Name of a scope container: aria-label, aria-labelledby, or its first heading (Lightning cards, modals). */
+  /** Name of a scope container: aria-label, aria-labelledby, or its first heading (cards, dialogs). */
   function containerName(c) {
     const al = c.getAttribute('aria-label');
     if (al && al.trim()) return { name: cleanText(al), from: 'aria-label' };
@@ -435,7 +435,7 @@
       if (t) return { name: stripRequired(t), from: 'aria-labelledby' };
     }
     let hd = null;
-    try { hd = c.querySelector('h1,h2,h3,h4,h5,h6,[role=heading],.slds-card__header-title,legend'); } catch { hd = null; }
+    try { hd = c.querySelector('h1,h2,h3,h4,h5,h6,[role=heading],legend'); } catch { hd = null; }
     if (hd) {
       const t = cleanText(hd.innerText != null ? hd.innerText : hd.textContent);
       if (t) return { name: stripRequired(t), from: 'heading' };
@@ -455,7 +455,7 @@
 
   /**
    * Owner decision 7, "scope first, then match": when a candidate is not unique on the page, find the nearest
-   * meaningful container (modal, actions ribbon, card, CPQ field container...) that is itself unique among visible
+   * meaningful container (dialog, toolbar, card, form...) that is itself unique among visible
    * containers, and record the candidate scoped to it if it is unique there.
    */
   function scopedCandidates(el, cands, ctx, selfVisible) {
@@ -527,17 +527,6 @@
       }
     }
 
-    const tsnAttr = cfg.selectionNameAttr;
-    const tsnEl = closestDeep(el, `[${tsnAttr}]`);
-    if (tsnEl) {
-      const tsn = tsnEl.getAttribute(tsnAttr);
-      const css = `[${tsnAttr}="${cssAttr(tsn)}"]`;
-      c.push({
-        strategy: 'sfField', value: tsn, inner: role || tag, innerTag: tag, css, score: SCORES.sfField, checkStable: true,
-        ...pick(countCss(tsnEl.getRootNode(), css)),
-      });
-    }
-
     if (el.id) {
       const css = '#' + cssIdent(el.id);
       c.push({ strategy: 'id', value: el.id, css, score: SCORES.id, checkStable: true, ...pick(countCss(r, css)) });
@@ -549,7 +538,7 @@
       c.push({ strategy: 'name', value: nm, css, score: SCORES.name, checkStable: true, ...pick(countCss(r, css)) });
     }
 
-    // Stable attributes the app itself sets (CPQ: field="SBQQ__Quantity__c", label, tooltip), on the element...
+    // Stable attributes the app itself sets (a grid column's data-field), on the element...
     for (const attr of cfg.stableAttributes || []) {
       if (isIgnoredAttribute(attr, cfg.ignoredAttributePrefixes)) continue;
       const v = el.getAttribute(attr);
@@ -557,7 +546,7 @@
       const css = `${tag}[${attr}="${cssAttr(v)}"]`;
       c.push({ strategy: 'attr', attr, value: v, css, score: SCORES.attr, checkStable: true, ...pick(countCss(r, css)) });
     }
-    // ...or on the nearest ancestor (a Quote Line Editor cell holds the field API name, the input is inside it).
+    // ...or on the nearest ancestor (a grid cell names its column, the input is inside it).
     for (const attr of cfg.stableAncestorAttributes || []) {
       if (el.hasAttribute(attr)) continue;
       const anc = el.parentElement && el.parentElement.closest(`[${attr}]`);
@@ -606,7 +595,6 @@
     const tag = el.tagName.toLowerCase();
     const testAttrs = {};
     for (const a of cfg.testAttributes) { const v = el.getAttribute(a); if (v) testAttrs[a] = v; }
-    const tsnEl = closestDeep(el, `[${cfg.selectionNameAttr}]`);
     const id = el.id && !isUnstableValue(el.id, compiled) ? el.id : '';
     const name = el.getAttribute('name') || '';
     const role = roleOf(el);
@@ -622,7 +610,6 @@
       name: isUnstableValue(name, compiled) ? '' : name,
       id,
       testAttributes: testAttrs,
-      selectionName: tsnEl ? tsnEl.getAttribute(cfg.selectionNameAttr) : '',
       customAncestors: customAncestors(el, cfg.customElementPrefixes),
       inputType: tag === 'input' ? (el.type || 'text').toLowerCase() : '',
       checkState: checkStateOf(el, role),

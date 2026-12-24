@@ -179,7 +179,7 @@ function reportView(stored) {
     h('h3', { text: 'Facts from the recording' }),
     h('p', { class: 'hint', text: 'Not written by the model and not editable here: change the recording to change them.' }),
     h('h4', { text: 'Environment' }),
-    h('ul', {}, [`Org type: ${r.facts.environment.orgType || 'unknown'}`, `Host: ${r.facts.environment.host || 'unknown'}`, `Browser: ${r.facts.environment.browser || 'unknown'}`, `User context: ${r.facts.environment.userContext}`].map((t) => h('li', { text: t }))),
+    h('ul', {}, [`Site: ${r.facts.environment.host || 'unknown'}`, `Browser: ${r.facts.environment.browser || 'unknown'}`, `User role: ${r.facts.environment.userContext}`].map((t) => h('li', { text: t }))),
     h('h4', { text: 'Preconditions' }), h('ol', {}, r.facts.preconditions.map((t) => h('li', { text: t }))),
     h('h4', { text: 'Steps to reproduce' }), h('ol', {}, r.facts.steps.map((s) => h('li', { text: s.text }))),
     h('h4', { text: 'Evidence' }), r.facts.evidence.length ? h('ul', {}, r.facts.evidence.map((x) => h('li', { text: evidenceLine(x) }))) : h('p', { class: 'hint', text: 'None selected.' }),

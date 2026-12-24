@@ -31,22 +31,21 @@ function cases(n, start = 1, email = '', acFor = () => []) {
     const negative = i % 3 === 1;
     return {
       id,
-      title: negative ? `Save is blocked when "Opportunity Name" is empty (${id})` : `Create an opportunity with the recorded values (${id})`,
-      module: 'Opportunities',
-      sfObject: 'Opportunity',
+      title: negative ? `Save is blocked when "Order Name" is empty (${id})` : `Create an order with the recorded values (${id})`,
+      module: 'Orders',
       type: negative ? 'Negative' : 'Functional',
       priority: ['High', 'Medium', 'Low'][i % 3],
       tags: ['mock'],
       acceptanceCriteria: acFor(i),
       userContext: '',
-      preconditions: ['User can create opportunities'],
+      preconditions: ['User can create orders'],
       dataSetup: [],
-      testData: ['Opportunity Name = Mock Opp', ...(email && i === 0 ? [`Contact Email = ${email}`] : [])],
+      testData: ['Order Name = Mock Opp', ...(email && i === 0 ? [`Contact Email = ${email}`] : [])],
       steps: [
-        { step: 1, action: 'Open "New Opportunity"', expected: 'The dialog opens' },
-        { step: 2, action: negative ? 'Click "Save" without a name' : 'Enter "Mock Opp" in "Opportunity Name" and click "Save"', expected: negative ? 'Error "Complete this field." appears' : 'Toast "Opportunity "Mock Opp" was created." appears' },
+        { step: 1, action: 'Open "New Order"', expected: 'The dialog opens' },
+        { step: 2, action: negative ? 'Click "Save" without a name' : 'Enter "Mock Opp" in "Order Name" and click "Save"', expected: negative ? 'Error "Complete this field." appears' : 'Toast "Order "Mock Opp" was created." appears' },
       ],
-      expectedResult: negative ? 'The record is not saved' : 'The opportunity record page opens',
+      expectedResult: negative ? 'The record is not saved' : 'The order record page opens',
       automationCandidate: { value: true, reason: 'Repeatable UI flow' },
     };
   });
@@ -95,9 +94,9 @@ export function mockReview(user) {
     cases: ids.map((id, i) => (i === 0
       ? { id, scores: { clarity: 5, atomicity: 4, executability: 4, expectedResult: 3, grounding: 5 }, issues: ['Step 2 "Click Save" does not say which toast text appears.'], suggestedFix: 'State the exact toast text in the expected result of step 2.' }
       : { id, scores: { clarity: 5, atomicity: 5, executability: 4, expectedResult: 4 + (i % 2), grounding: 5 }, issues: i % 2 ? [] : ['Step 1 "Open" names no list view.'], suggestedFix: '' })),
-    duplicates: ids.length > 2 ? [{ a: ids[1], b: ids[2], reason: 'Both create the same opportunity.' }] : [],
-    coverageGaps: [{ area: 'Boundary', detail: 'No case tests the 120-character limit of "Opportunity Name".' }],
-    requiredFieldsWithoutNegative: ['Close Date'],
+    duplicates: ids.length > 2 ? [{ a: ids[1], b: ids[2], reason: 'Both create the same order.' }] : [],
+    coverageGaps: [{ area: 'Boundary', detail: 'No case tests the 120-character limit of "Order Name".' }],
+    requiredFieldsWithoutNegative: ['Delivery Date'],
   });
 }
 
@@ -105,7 +104,7 @@ export function mockReview(user) {
 export function mockRegenerate(user) {
   const m = /## The case to change\n([\s\S]*?)\n\n## /.exec(user);
   const c = JSON.parse(m[1]);
-  const steps = [...c.steps, { step: c.steps.length + 1, action: 'Verify the toast "Opportunity "Mock Opp" was created."', expected: 'The toast shows that exact text' }];
+  const steps = [...c.steps, { step: c.steps.length + 1, action: 'Verify the toast "Order "Mock Opp" was created."', expected: 'The toast shows that exact text' }];
   return JSON.stringify({ testCase: { ...c, title: `${c.title} (revised)`, steps } });
 }
 
@@ -120,26 +119,26 @@ function automationFile(fw, lang, ids, email) {
       case 'TypeScript':
       case 'JavaScript':
         return fw === 'playwright'
-          ? `  test('${id} create an opportunity', async ({ page }) => {\n    await page.getByLabel('Contact Email', { exact: true }).fill('${value}');\n    await page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }).click();\n  });`
-          : `  it('${id} create an opportunity', async () => {\n    await (await visibleUnique(driver, By.css('[data-testid="save-opportunity"]'))).click();\n  });`;
+          ? `  test('${id} create an order', async ({ page }) => {\n    await page.getByLabel('Contact Email', { exact: true }).fill('${value}');\n    await page.getByRole('button', { name: 'Save', exact: true }).filter({ visible: true }).click();\n  });`
+          : `  it('${id} create an order', async () => {\n    await (await visibleUnique(driver, By.css('[data-testid="save-order"]'))).click();\n  });`;
       case 'Python':
         return `def test_${id.replace('-', '_').toLowerCase()}_create(page):\n    page.get_by_label("Contact Email", exact=True).fill("${value}")\n`;
       case 'Java':
-        return `    @Test\n    @DisplayName("${id} create an opportunity")\n    void ${id.replace('-', '').toLowerCase()}() {\n        page.getByLabel("Contact Email").fill("${value}");\n    }`;
+        return `    @Test\n    @DisplayName("${id} create an order")\n    void ${id.replace('-', '').toLowerCase()}() {\n        page.getByLabel("Contact Email").fill("${value}");\n    }`;
       default:
-        return `    [Test, Description("${id} create an opportunity")]\n    public async Task ${id.replace('-', '')}()\n    {\n        await Page.GetByLabel("Contact Email").FillAsync("${value}");\n    }`;
+        return `    [Test, Description("${id} create an order")]\n    public async Task ${id.replace('-', '')}()\n    {\n        await Page.GetByLabel("Contact Email").FillAsync("${value}");\n    }`;
     }
   };
   const todo = `${c} TODO: ${MOCK_GAP}`;
   const tests = ids.map(body).join('\n\n');
   switch (lang) {
-    case 'TypeScript': return { path: 'tests/opportunity.spec.ts', content: `import { test, expect } from '@playwright/test';\n\n${todo}\ntest.describe('Opportunity', () => {\n${tests}\n});\n` };
+    case 'TypeScript': return { path: 'tests/order.spec.ts', content: `import { test, expect } from '@playwright/test';\n\n${todo}\ntest.describe('Order', () => {\n${tests}\n});\n` };
     case 'JavaScript': return fw === 'playwright'
-      ? { path: 'tests/opportunity.spec.js', content: `const { test, expect } = require('@playwright/test');\n\n${todo}\ntest.describe('Opportunity', () => {\n${tests}\n});\n` }
-      : { path: 'test/opportunity.js', content: `const { Builder, By } = require('selenium-webdriver');\n\n${todo}\ndescribe('Opportunity', function () {\n${tests}\n});\n` };
-    case 'Python': return { path: 'tests/opportunity.py', content: `${todo}\n${tests}` };
-    case 'Java': return { path: 'src/test/java/OpportunityTest.java', content: `import org.junit.jupiter.api.*;\n\n${todo}\npublic class OpportunityTest {\n${tests}\n}\n` };
-    default: return { path: 'Tests/OpportunityTests.cs', content: `using NUnit.Framework;\n\n${todo}\npublic class OpportunityTests\n{\n${tests}\n}\n` };
+      ? { path: 'tests/order.spec.js', content: `const { test, expect } = require('@playwright/test');\n\n${todo}\ntest.describe('Order', () => {\n${tests}\n});\n` }
+      : { path: 'test/order.js', content: `const { Builder, By } = require('selenium-webdriver');\n\n${todo}\ndescribe('Order', function () {\n${tests}\n});\n` };
+    case 'Python': return { path: 'tests/order.py', content: `${todo}\n${tests}` };
+    case 'Java': return { path: 'src/test/java/OrderTest.java', content: `import org.junit.jupiter.api.*;\n\n${todo}\npublic class OrderTest {\n${tests}\n}\n` };
+    default: return { path: 'Tests/OrderTests.cs', content: `using NUnit.Framework;\n\n${todo}\npublic class OrderTests\n{\n${tests}\n}\n` };
   }
 }
 
@@ -169,18 +168,18 @@ export function mockAutomation(mode, user) {
   const out = {
     framework: fw, language: lang, followsReference: user.includes('<<<REFERENCE'),
     files: [{ ...automationFile(fw, lang, ids, email), role: 'spec' }],
-    locators: [{ id: 'L1', intent: 'Save button', strategy: 'role', value: 'button', name: 'Save', framePath: [], shadowPath: [], usedIn: ['tests/opportunity'], steps: saveSteps }],
+    locators: [{ id: 'L1', intent: 'Save button', strategy: 'role', value: 'button', name: 'Save', framePath: [], shadowPath: [], usedIn: ['tests/order'], steps: saveSteps }],
     gaps: [MOCK_GAP],
-    assumptions: ['SF_FRONTDOOR_URL is set'],
+    assumptions: ['APP_STORAGE_STATE is set'],
     deviations: user.includes('<<<REFERENCE') ? ['The reference uses .first(); the script filters on visibility instead.'] : [],
   };
   if (fw === 'playwright' && lang === 'TypeScript') {
-    // AUTO-08: a broken locator (the fixture's test id is "save-opportunity") and a good label locator.
+    // AUTO-08: a broken locator (the fixture's test id is "save-order") and a good label locator.
     out.locators.push(
-      // GRD-02: L2 is invented (the recording has "save-opportunity") although it cites the Save step.
-      { id: 'L2', intent: 'Save button by test id', strategy: 'css', value: '[data-testid="save-opp"]', framePath: [], shadowPath: [], usedIn: ['tests/opportunity'], steps: saveSteps },
-      { id: 'L3', intent: 'Contact Email field', strategy: 'label', value: 'Contact Email', framePath: [], shadowPath: [], usedIn: ['tests/opportunity'], steps: stepsMatching(user, /Contact Email/).slice(0, 1) });
-    out.files[0].content = out.files[0].content.replace('test.describe(\'Opportunity\', () => {\n', 'test.describe(\'Opportunity\', () => {\n  test(\'saves with the test id\', async ({ page }) => {\n    await page.locator(\'[data-testid="save-opp"]\').click();\n  });\n\n');
+      // GRD-02: L2 is invented (the recording has "save-order") although it cites the Save step.
+      { id: 'L2', intent: 'Save button by test id', strategy: 'css', value: '[data-testid="save-opp"]', framePath: [], shadowPath: [], usedIn: ['tests/order'], steps: saveSteps },
+      { id: 'L3', intent: 'Contact Email field', strategy: 'label', value: 'Contact Email', framePath: [], shadowPath: [], usedIn: ['tests/order'], steps: stepsMatching(user, /Contact Email/).slice(0, 1) });
+    out.files[0].content = out.files[0].content.replace('test.describe(\'Order\', () => {\n', 'test.describe(\'Order\', () => {\n  test(\'saves with the test id\', async ({ page }) => {\n    await page.locator(\'[data-testid="save-opp"]\').click();\n  });\n\n');
   }
   // AUTO-03 page objects: one file per class the prompt lists, at its path.
   if (/- Output structure: page objects/.test(user)) {
@@ -193,28 +192,28 @@ export function mockAutomation(mode, user) {
   const groups = [...user.matchAll(/^- (G\d+): (TC-\d+(?:, TC-\d+)*)$/gm)].map((m) => ({ id: m[1], ids: m[2].split(', ') }));
   if (/- Data-driven: yes/.test(user) && groups.length) {
     const g = groups[0];
-    const rows = g.ids.map((id) => ({ caseId: id, opportunityName: mode === 'badData' ? 'Invented Corp' : 'Mock Opp', expectedResult: 'The opportunity record page opens' }));
-    out.files.push({ path: `data/opportunity-${g.id.toLowerCase()}.json`, role: 'data', content: JSON.stringify(rows, null, 2) });
-    out.files[0].content += `\nimport rows from '../data/opportunity-${g.id.toLowerCase()}.json';\nfor (const row of rows) {\n  test(\`\${row.caseId} create an opportunity\`, async ({ page }) => {\n    await page.getByLabel('Opportunity Name', { exact: true }).fill(row.opportunityName);\n  });\n}\n`;
+    const rows = g.ids.map((id) => ({ caseId: id, orderName: mode === 'badData' ? 'Invented Corp' : 'Mock Opp', expectedResult: 'The order record page opens' }));
+    out.files.push({ path: `data/order-${g.id.toLowerCase()}.json`, role: 'data', content: JSON.stringify(rows, null, 2) });
+    out.files[0].content += `\nimport rows from '../data/order-${g.id.toLowerCase()}.json';\nfor (const row of rows) {\n  test(\`\${row.caseId} create an order\`, async ({ page }) => {\n    await page.getByLabel('Order Name', { exact: true }).fill(row.orderName);\n  });\n}\n`;
   }
   // Decision 91: a stray empty string between the locators, as a live model once wrote.
   if (mode === 'strayLocator') out.locators.splice(1, 0, '');
   // Decisions 96 and 97: as in the D93 live run, only the line breaks are escaped twice, and the recorded ID is hardcoded.
   if (mode === 'escapedRecordId') {
-    const path = `/lightning/r/Opportunity/${recordId}/view`;
-    out.files[0].content = `import { test } from '@playwright/test';\n\ntest('${ids[0]} open the record', async ({ page }) => {\n  await page.goto(process.env.SF_INSTANCE_URL + "${path}");\n  await page.locator("[data-testid=\\"save-opp\\"]").click();\n});\n`.replace(/\n/g, '\\n');
+    const path = `/orders/${recordId}`;
+    out.files[0].content = `import { test } from '@playwright/test';\n\ntest('${ids[0]} open the record', async ({ page }) => {\n  await page.goto(process.env.APP_URL + "${path}");\n  await page.locator("[data-testid=\\"save-opp\\"]").click();\n});\n`.replace(/\n/g, '\\n');
   }
   if (mode === 'placeholderLocator') {
     const used = [out.files[0].path];
     out.locators.push(
       { id: 'L8', intent: 'Amount on the record page', strategy: 'css', value: '/* TODO: Amount locator */', name: null, framePath: [], shadowPath: [], usedIn: used, steps: [] },
-      { id: 'L9', intent: 'Close Date on the record page', strategy: 'css', value: '<MISSING>', framePath: [], shadowPath: [], usedIn: used, steps: [] },
+      { id: 'L9', intent: 'Delivery Date on the record page', strategy: 'css', value: '<MISSING>', framePath: [], shadowPath: [], usedIn: used, steps: [] },
       { id: 'L10', intent: 'Save button', strategy: 'xpath', value: "//button[normalize-space(.)='Save']", name: null, framePath: [], shadowPath: [], usedIn: used, steps: [] },
     );
-    out.files[0].content += "\n// TODO: the Close Date locator is missing: page.locator('<MISSING>')\ntest('TC-900 amount', async ({ page }) => {\n  await page.locator('/* TODO: Amount locator */').click();\n});\n";
+    out.files[0].content += "\n// TODO: the Delivery Date locator is missing: page.locator('<MISSING>')\ntest('TC-900 amount', async ({ page }) => {\n  await page.locator('/* TODO: Amount locator */').click();\n});\n";
   }
   if (mode === 'recordRef') {
-    const path = (/\/lightning\/r\/Opportunity\/<NEW_OPPORTUNITY_ID_1>\/view/.exec(user) || ['/no-reference-in-the-request'])[0];
+    const path = (/\/orders\/<NEW_ORDER_ID_1>/.exec(user) || ['/no-reference-in-the-request'])[0];
     out.files[0].content = `import { test } from '@playwright/test';\n\ntest('${ids[0]} open the record', async ({ page }) => {\n  await page.goto('${path}');\n});\n`;
   }
   if (mode === 'truncated') {
@@ -233,12 +232,12 @@ export function mockFixLocator(user, mode) {
   const loc = JSON.parse(/## Broken locator\n(.*)\n/.exec(user)[1]);
   const line = (/## Code lines that use it\n[^:\n]+:\d+: (.*)\n/.exec(user) || [])[1] || '';
   const oldCode = (/page\.locator\('[^']*'\)/.exec(line) || [line])[0];
-  const id = mode === 'badFix' ? 'save-nothing' : 'save-opportunity';
+  const id = mode === 'badFix' ? 'save-nothing' : 'save-order';
   return JSON.stringify({
     locator: { ...loc, strategy: 'testid', value: id, name: undefined },
     oldCode,
     newCode: `page.getByTestId('${id}')`,
-    reason: 'The Save button carries data-testid="save-opportunity", unique among visible buttons.',
+    reason: 'The Save button carries data-testid="save-order", unique among visible buttons.',
   });
 }
 
@@ -264,10 +263,10 @@ function answerText(mode, sys, user) {
 function mockDataSetup() {
   return JSON.stringify({
     records: [
-      { ref: 'Acc1', sobject: 'Account', fields: [{ name: 'Name', value: 'Acme Corp', source: 'step 3' }, { name: 'Description', value: 'An invented description', source: 'none' }], cases: ['TC-001'] },
-      { ref: 'Opp1', sobject: 'Opportunity', fields: [{ name: 'Name', value: 'Acme - 200 Widgets', source: 'step 2' }, { name: 'StageName', value: 'Qualification', source: 'step 4' }, { name: 'CloseDate', value: '2026-12-31', source: 'step 5' }, { name: 'Rating__c', value: 'Hot', source: 'none' }], lookups: [{ field: 'AccountId', ref: 'Acc1' }], cases: ['TC-001'] },
+      { ref: 'Acc1', sobject: 'Customer', fields: [{ name: 'Name', value: 'Acme Corp', source: 'step 3' }, { name: 'Description', value: 'An invented description', source: 'none' }], cases: ['TC-001'] },
+      { ref: 'Opp1', sobject: 'Order', fields: [{ name: 'Name', value: 'Acme - 200 Widgets', source: 'step 2' }, { name: 'Stage', value: 'Confirmed', source: 'step 4' }, { name: 'DeliveryDate', value: '2026-12-31', source: 'step 5' }, { name: 'Rating__c', value: 'Hot', source: 'none' }], lookups: [{ field: 'CustomerId', ref: 'Acc1' }], cases: ['TC-001'] },
     ],
-    todos: ['Check that the running user can create opportunities.'],
+    todos: ['Check that the running user can create orders.'],
     notes: [],
   });
 }
@@ -277,8 +276,8 @@ function mockBugReport(user) {
   const desc = (user.split("## What went wrong (the tester's words)\n")[1] || '').split('\n')[0];
   const stated = /expected/i.test(desc);
   return JSON.stringify({
-    title: 'Saving the opportunity shows a server error',
-    expected: { text: stated ? 'The opportunity is saved and its record page opens.' : 'Needs confirmation: what the page should show after saving.', needsConfirmation: !stated },
+    title: 'Saving the order shows a server error',
+    expected: { text: stated ? 'The order is saved and its record page opens.' : 'Needs confirmation: what the page should show after saving.', needsConfirmation: !stated },
     actual: { text: `The tester reports: ${desc}`, needsConfirmation: false },
     severity: { value: 'Major', reason: 'A core create flow fails; the evidence lists a server error.' },
   });

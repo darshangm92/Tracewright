@@ -78,7 +78,7 @@ test('decision 98: blocked, recovered and open artifacts are told apart and name
   assert.equal(r(file({ doubleEscaped: true, recovery: { status: 'candidate', text: 'x' } })).overall, 'blocked', 'a copy nothing has parsed does not unblock');
   const rec = r(file({ doubleEscaped: true }), { syntax: () => ({ doubleEscaped: true, syntax: { status: 'invalid', error: 'one line' }, recovery: { status: 'candidate', validated: true } }) });
   assert.deepEqual([rec.overall, rec.files[0].status, rec.unresolved[0]], ['recovered', 'recovered', 'a.spec.ts: the original cannot run; only its recovered copy is valid']);
-  const id = r(file({ recordIds: [{ id: '006Hn00000XyZ12IAB', object: 'Opportunity', step: 7, line: 4, use: 'navigation' }] }), { syntax: parsed('valid') });
+  const id = r(file({ recordIds: [{ id: '1043', object: 'Order', step: 7, line: 4, use: 'navigation' }] }), { syntax: parsed('valid') });
   assert.equal(id.overall, 'blocked');
   assert.match(id.blockers[0], /^a\.spec\.ts line 4 \(navigation\): hardcoded ID/);
   const lib = r(file({ unsupportedDependencies: [{ name: 'dotenv', line: 2 }] }));

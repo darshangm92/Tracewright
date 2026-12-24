@@ -1,22 +1,22 @@
-# opportunities.feature
-Feature: Opportunities
+# orders.feature
+Feature: Orders
 
   @TC-001 @High @Functional @AC-1
-  Scenario: Create an opportunity with all required fields
-    Given User can create opportunities
-    And Account "Acme Corp" exists
-    And Account "Acme Corp"
+  Scenario: Create an order with all required fields
+    Given User can create orders
+    And Customer "Acme Corp" exists
+    And Customer "Acme Corp"
     And the test data:
       | Field | Value |
-      | Opportunity Name | Acme - 200 Widgets |
-      | Stage | Qualification |
-    When Click "New" on the Opportunities list view
-    Then The "New Opportunity" dialog opens
-    When Enter "Acme - 200 Widgets" in "Opportunity Name"
+      | Order Name | Acme - 200 Widgets |
+      | Stage | Confirmed |
+    When Click "New" on the Orders list view
+    Then The "New Order" dialog opens
+    When Enter "Acme - 200 Widgets" in "Order Name"
     Then The value is shown
     When Click "Save"
-    Then Toast "Opportunity "Acme - 200 Widgets" was created." appears
-    And The opportunity record page opens with Stage "Qualification"
+    Then Toast "Order "Acme - 200 Widgets" was created." appears
+    And The order record page opens with Stage "Confirmed"
 
   @TC-002 @Medium @Negative
   Scenario: =SUM(A1) formula-like title | with a pipe
@@ -24,18 +24,18 @@ Feature: Opportunities
       | Field | Value |
       | -5 discount |  |
       | @mention |  |
-    When Leave "Opportunity Name" empty and click "Save". This step text is deliberately long so that the plain text export has to wrap it across more than one line of output.
-    Then Error "Complete this field." under "Opportunity Name" and a page-level error
+    When Leave "Order Name" empty and click "Save". This step text is deliberately long so that the plain text export has to wrap it across more than one line of output.
+    Then Error "Complete this field." under "Order Name" and a page-level error
     And + The record is not saved — Ünïcödé ✓
 
-# quote-line-editor.feature
-Feature: Quote Line Editor
+# cart-editor.feature
+Feature: Cart editor
 
-  @TC-003 @High @Pricing-Calculation @AC-1 @AC-2
+  @TC-003 @High @Calculation @AC-1 @AC-2
   Scenario Outline: Discount above the approval threshold
-    Given User can create opportunities
-    And Account "Acme Corp" exists
-    And Account "Acme Corp"
+    Given User can create orders
+    And Customer "Acme Corp" exists
+    And Customer "Acme Corp"
     And the test data:
       | Field | Value |
       | Additional Disc. (%) | <Additional Disc. (%)> |

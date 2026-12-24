@@ -1,5 +1,5 @@
 // Record tab (section 5.2): Start/Stop, timer, assert mode, options, live step list, step editor (REC-07), library
-// drawer (REC-08). REC-01..08, REC-11, SF-02. Phase 5: REC-09 screenshots (owner decisions 38 and 39: the optional
+// drawer (REC-08). REC-01..08, REC-11, SEC-05 (test sites). Phase 5: REC-09 screenshots (owner decisions 38 and 39: the optional
 // <all_urls> permission is asked for only when Screenshots is turned on, after saying why), REC-10 capture errors,
 // REC-12 "Follow new tab?". Release 7.1: UX-01 ready line (decision 58), UX-02 getting-started card (decisions 59 and
 // 60), UX-05 "Recording options" disclosure (decision 63), UX-06 empty state with the library (decision 64).
@@ -13,7 +13,7 @@ import { splitLoginSteps } from '../../shared/automation.js';
 import { canEditValue, stepValue, STEP_COMMENT_MAX, NOTE_MAX, STEP_VALUE_MAX } from '../../shared/step-edit.js';
 import { mountLibrary, updateLibrary, ensureEntries, recentEntries, onEntries, openDrawer, openEntry, importFile, onOpened } from './library.js';
 import { h, setChildren, field, checkbox, message, emptyState, confirmDialog, formatDuration, announce } from '../lib/ui.js';
-import { state, sendMessage, orgInfo, saveSettings, effectiveSfConfig, savePanel } from '../lib/store.js';
+import { state, sendMessage, siteInfo, saveSettings, effectiveSiteConfig, savePanel, allowSite } from '../lib/store.js';
 
 export const id = 'record';
 export const label = 'Record';
@@ -80,7 +80,7 @@ async function loadShortcut() {
 }
 
 export function update(changed) {
-  if (changed.has('recording') || changed.has('tab') || changed.has('settings')) render();
+  if (changed.has('recording') || changed.has('tab') || changed.has('settings') || changed.has('siteAccess')) render();
   else if (changed.has('milestones') || changed.has('keyStatus') || changed.has('localModelCache') || changed.has('modelCache') || changed.has('panel')) { renderCard(); renderOptions(); }
   if (changed.has('recording')) scheduleShots();
   updateLibrary(changed);
@@ -118,7 +118,7 @@ function tick() {
 }
 
 function renderStatus() {
-  const { org, guard } = orgInfo();
+  const { site, confirmed, allowed } = siteInfo();
   const r = recording();
   const parts = [];
   if (active()) {
@@ -130,19 +130,53 @@ function renderStatus() {
     // REC-09 / owner decision 38: a non-blocking status when screenshots are paused.
     if (r.screenshotStatus) parts.push(message('warning', r.screenshotStatus));
     if (r.options && r.options.captureErrors) parts.push(h('p', { class: 'hint', text: 'Capturing console and network errors from the recorded tabs.' }));
-  } else if (!state.tab.url || !/^https?:/.test(state.tab.url)) {
-    parts.push(message('info', 'Open a Salesforce page in this tab, then click Start recording.'));
-  } else if (guard.blocked) {
-    parts.push(message('error', `This is a Production org (${org.host}). Recording is blocked. To allow it, add the exact host to the production allowlist in Settings.`));
+  } else if (site.kind === 'none') {
+    parts.push(message('info', 'Open the web app you want to test in this tab, then click Start recording.'));
   } else {
     // UX-01 / owner decision 58: one compact ready line where recording can start; never on other sites.
-    const ready = readyLine({ url: state.tab.url, org, guard, active: false });
+    const ready = readyLine({ site, allowed, active: false });
     if (ready) parts.push(h('p', { class: 'ready-line', id: 'ready-line', text: ready.text }), h('p', { class: 'hint', text: ready.hint }));
-    else if (!org.isSalesforce) parts.push(message('info', 'This page is not on a Salesforce host. Local test pages are recorded; other sites need "Record on any site" in Settings.'));
+    if (!allowed) parts.push(siteCard(site, confirmed));
+    else if (site.kind === 'site') parts.push(h('button', { type: 'button', class: 'btn btn-small', id: 'site-remove', text: 'Remove this test site', on: { click: () => forgetSite(site) } }));
   }
   setChildren(els.status, parts);
   // UX-01: nothing to say, nothing shown (no empty bordered band).
   els.status.hidden = !parts.length;
+}
+
+// ------------------------------------------------------------ SEC-05 test sites (decision 163)
+
+let siteTick = ''; // the origin whose "test environment" box is ticked
+let siteError = { origin: '', text: '' };
+
+/** SEC-05 The card on a site that cannot be recorded yet: confirm once that it is a test environment, then allow it. */
+function siteCard(site, confirmed) {
+  const ticked = confirmed || siteTick === site.origin;
+  const allow = h('button', {
+    type: 'button', class: 'btn btn-primary', id: 'site-allow', 'data-keep': 'site-allow', text: `Allow ${site.host}`, disabled: !ticked,
+    on: { click: async () => {
+      const res = await allowSite(site.origin);
+      siteError = { origin: site.origin, text: res.ok ? '' : res.error };
+      siteTick = '';
+      announce(res.ok ? `${site.host} can be recorded now.` : res.error);
+      render();
+      const next = document.getElementById(res.ok ? 'rec-start' : 'site-allow');
+      if (next) next.focus();
+    } },
+  });
+  return h('div', { class: 'msg msg-info', id: 'site-card', role: 'group', 'aria-label': 'Allow this site' },
+    h('p', {}, h('strong', { text: confirmed ? 'Access to this site was removed. ' : 'This site is not one of your test sites. ' }),
+      confirmed ? `Chrome no longer lets Tracewright read ${site.host}. Allow it again to record here.` : 'Tracewright records only sites you allow, one at a time. Recording changes nothing by itself, but your clicks do: use a test environment, never a live system.'),
+    confirmed ? null : checkbox(`${site.host} is a test environment`, siteTick === site.origin, (on) => { siteTick = on ? site.origin : ''; allow.disabled = !on; }, { id: 'site-confirm', 'data-keep': 'site-confirm' }),
+    allow,
+    siteError.origin === site.origin && siteError.text ? message('error', siteError.text) : null);
+}
+
+/** SEC-05 "Remove this test site": the confirmation and Chrome's permission go; recordings made there stay. */
+async function forgetSite(site) {
+  const res = await sendMessage({ type: 'site:remove', origin: site.origin });
+  announce(res.ok ? `${site.host} is no longer a test site. Recordings made there are kept.` : res.error || 'That did not work.');
+  els.status.focus();
 }
 
 // ------------------------------------------------------------ UX-02 getting started
@@ -163,8 +197,8 @@ function renderCard() {
 
 let controlsKey = '';
 function renderControls() {
-  const { guard } = orgInfo();
-  const canStart = !active() && !!state.tab.id && /^https?:/.test(state.tab.url) && !guard.blocked && !busy;
+  const { allowed } = siteInfo();
+  const canStart = !active() && !!state.tab.id && allowed && !busy;
   const r0 = recording();
   // Rebuild only when something visible changes, so keyboard focus is not lost on every recorded event.
   const key = JSON.stringify([active(), canStart, !!(r0 && r0.events.length), lastError]);
@@ -207,7 +241,6 @@ let shotAsk = false;
 let shotMsg = '';
 
 async function setShots(on) {
-  const capture = state.settings.capture;
   if (on) {
     if (await chrome.permissions.contains({ origins: ['<all_urls>'] })) {
       await saveSettings({ capture: { screenshots: true } });
@@ -219,13 +252,10 @@ async function setShots(on) {
     }
   } else {
     shotAsk = false;
-    await saveSettings({ capture: { screenshots: false, grantedForScreenshots: false } });
+    await saveSettings({ capture: { screenshots: false } });
     if (active()) await sendMessage({ type: 'rec:screenshots', on: false });
-    // Remove the permission again when it was granted for screenshots (not when "Record on any site" needs it).
-    if (capture.grantedForScreenshots) {
-      try { await chrome.permissions.remove({ origins: ['<all_urls>'] }); } catch { /* Chrome refused: kept */ }
-      await sendMessage({ type: 'perm:sync' });
-    }
+    // Only screenshots use the access to all sites, so it goes with them.
+    try { await chrome.permissions.remove({ origins: ['<all_urls>'] }); } catch { /* Chrome refused: kept */ }
     shotMsg = 'Screenshots off.';
   }
   announce(shotMsg || 'Screenshots need access to all sites. Read why, then allow it or cancel.');
@@ -239,8 +269,7 @@ async function allowShots() {
   try { ok = await chrome.permissions.request({ origins: ['<all_urls>'] }); } catch { ok = false; }
   shotAsk = false;
   if (ok) {
-    await saveSettings({ capture: { screenshots: true, grantedForScreenshots: true } });
-    await sendMessage({ type: 'perm:sync' });
+    await saveSettings({ capture: { screenshots: true } });
     if (active()) await sendMessage({ type: 'rec:screenshots', on: true });
     shotMsg = 'Screenshots on. Access to all sites is granted.';
   } else {
@@ -253,8 +282,8 @@ async function allowShots() {
 
 function shotsExplain() {
   return h('div', { class: 'msg msg-info', role: 'group', 'aria-label': 'Why screenshots need access to all sites' },
-    h('p', { text: 'Chrome lets an extension capture the visible tab only with access to all sites. Tracewright uses it to take a screenshot after each recorded step; the same access also lets it record on sites other than Salesforce.' }),
-    h('p', { text: 'Screenshots stay on this computer. They are never sent to Groq. Masked fields are blacked out, but other names, emails and amounts on the page stay visible.' }),
+    h('p', { text: 'Chrome lets an extension capture the visible tab only with access to all sites. Tracewright uses it only to take a screenshot after each recorded step. It still records only the test sites you allowed.' }),
+    h('p', { text: 'Screenshots stay on this computer. They are never sent to a model. Masked fields are blacked out, but other names, emails and amounts on the page stay visible.' }),
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'btn btn-small btn-primary', id: 'shots-allow', text: 'Allow access to all sites', on: { click: allowShots } }),
       h('button', { type: 'button', class: 'btn btn-small', text: 'Cancel', on: { click: () => { shotAsk = false; shotMsg = 'Screenshots stay off.'; announce(shotMsg); optionsKey = ''; renderOptions(); } } })));
@@ -297,7 +326,7 @@ function renderOptions() {
     checkbox('Mask all typed values', masking.maskAllTyped, (v) => saveSettings({ masking: { maskAllTyped: v } }), { disabled: active(), 'data-keep': 'opt-mask' }),
     h('p', { class: 'hint', text: 'Password fields and fields named like pass, token, card or SSN are always masked. The option applies from the next recording.' }),
     checkbox('Screenshots', !!capture.screenshots || shotAsk, setShots, { id: 'opt-screenshots', 'data-keep': 'opt-shots' }),
-    h('p', { class: 'hint', text: 'A screenshot after each step, kept on this computer only and never sent to Groq. Masked fields are blacked out.' }),
+    h('p', { class: 'hint', text: 'A screenshot after each step, kept on this computer only and never sent to a model. Masked fields are blacked out.' }),
     shotAsk ? shotsExplain() : null,
     shotMsg ? h('p', { class: 'hint', role: 'status', text: shotMsg }) : null,
     checkbox('Capture errors', !!capture.errors, (v) => saveSettings({ capture: { errors: v } }), { disabled: active(), id: 'opt-errors', 'data-keep': 'opt-errors' }),
@@ -318,7 +347,7 @@ function renderSteps() {
   const r = recording();
   const events = r ? r.events : [];
   const key = JSON.stringify([r && r.id, events.length, r && r.changedAt, r && r.active, r && r.undoLabel, r && r.dropped,
-    r && r.warnings.length, openStep, editError, state.settings.sfConfigOverrides, events.length ? null : [recentEntries(3), emptyMsg]]);
+    r && r.warnings.length, openStep, editError, state.settings.siteConfigOverrides, events.length ? null : [recentEntries(3), emptyMsg]]);
   if (key === stepsKey) return;
   stepsKey = key;
   const canEdit = editable();
@@ -341,7 +370,7 @@ function renderSteps() {
   const items = [];
   let n = 0;
   // Owner decision 17: login steps are never sent, and do not count toward the 300-step limit.
-  const login = new Set(splitLoginSteps(events, effectiveSfConfig().login).removed);
+  const login = new Set(splitLoginSteps(events, effectiveSiteConfig().login).removed);
   events.forEach((e, i) => {
     const isLogin = login.has(e);
     const counted = !e.ignored && !isLogin;

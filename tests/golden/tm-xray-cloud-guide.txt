@@ -16,4 +16,4 @@ Map these columns in the import wizard:
 - Result -> Expected Result (manual test step) (from: Step expected result)
 
 Xray Cloud: Test Case Importer > CSV. Map Issue Id, Summary and Test Type (required). Rows with the same Issue Id become one test; the Action, Data and Result columns are its manual steps. Preconditions are in the Description; they do not create Precondition issues.
-Record the mapping that worked in docs/sandbox-validation.md (section I) so this profile can be marked tenant-confirmed.
+When the import works, keep the mapping with your team: this profile has not been confirmed on a real Xray tenant yet.

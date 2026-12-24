@@ -4,15 +4,15 @@ import { readFile } from 'node:fs/promises';
 import { test, expect, openFixture, openPanel, storage, waitForStorage, MOCK_BASE, mockReset, mockNext, startRecording, stopRecording, clickGenerate } from './fixtures.mjs';
 
 const PAIRS = [
-  ['playwright', 'TypeScript', 'opportunity.spec.ts'],
-  ['playwright', 'JavaScript', 'opportunity.spec.js'],
-  ['playwright', 'Python', 'test_opportunity.py'],
-  ['playwright', 'Java', 'OpportunityTest.java'],
-  ['playwright', 'C#', 'OpportunityTests.cs'],
-  ['selenium', 'Java', 'OpportunityTest.java'],
-  ['selenium', 'Python', 'test_opportunity.py'],
-  ['selenium', 'JavaScript', 'opportunity.test.js'],
-  ['selenium', 'C#', 'OpportunityTests.cs'],
+  ['playwright', 'TypeScript', 'order.spec.ts'],
+  ['playwright', 'JavaScript', 'order.spec.js'],
+  ['playwright', 'Python', 'test_order.py'],
+  ['playwright', 'Java', 'OrderTest.java'],
+  ['playwright', 'C#', 'OrderTests.cs'],
+  ['selenium', 'Java', 'OrderTest.java'],
+  ['selenium', 'Python', 'test_order.py'],
+  ['selenium', 'JavaScript', 'order.test.js'],
+  ['selenium', 'C#', 'OrderTests.cs'],
 ];
 
 /** LLM-12 Dev mode, the mock base URL and a fake key. */
@@ -29,18 +29,18 @@ async function useMockGroq(panel, sw) {
 /** Dev mode, the mock base URL and a fake key; record a short flow; generate 6 cases. */
 async function recordAndGenerate(context, sw, extensionId, consoleErrors, until) {
   await mockReset();
-  const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
   const panel = await openPanel(context, extensionId, tabId, consoleErrors);
   await useMockGroq(panel, sw);
 
   await panel.getByRole('tab', { name: /Record/ }).click();
   await startRecording(panel, sw);
   await page.bringToFront();
-  await page.getByLabel('Opportunity Name').fill('Mock Opp');
-  await page.getByLabel('Opportunity Name').press('Tab');
+  await page.getByLabel('Order Name').fill('Mock Opp');
+  await page.getByLabel('Order Name').press('Tab');
   await page.getByLabel('Contact Email').fill('jane.doe@example.com');
   await page.getByLabel('Contact Email').press('Tab');
-  await page.getByTestId('save-opportunity').click();
+  await page.getByTestId('save-order').click();
   await waitForStorage(sw, 'recording', until || ((r) => r.events.some((e) => e.type === 'click')));
   await panel.bringToFront();
   await stopRecording(panel, sw);
@@ -74,13 +74,13 @@ test('decision 91 one malformed locator entry does not cost the user the scripts
   await panel.getByRole('tab', { name: 'Automation' }).click();
   await mockNext(['strayLocator']);
   const run = await generateFor(panel, sw, 'playwright', 'TypeScript');
-  expect(run.files.map((f) => f.name)).toEqual(['opportunity.spec.ts']);
+  expect(run.files.map((f) => f.name)).toEqual(['order.spec.ts']);
   expect(run.locators.map((l) => l.id)).toEqual(['L1', 'L2', 'L3']);
   expect(run.locatorReport).toMatchObject({ generated: 4, accepted: 3, dropped: 1, problems: [{ index: 2, errors: ['$: expected object, got string'] }] });
   expect(run.validity).toMatchObject({ raw: false, recovered: true });
   await expect(tab.getByText('Grounding: 2 of 3 locators from the recording.')).toBeVisible();
   await expect(tab.getByText(/1 of 4 structured locator\(s\) did not match the format/)).toBeVisible();
-  await expect(tab.getByRole('region', { name: 'opportunity.spec.ts' }).getByText('may use rejected locator #2', { exact: false })).toBeVisible();
+  await expect(tab.getByRole('region', { name: 'order.spec.ts' }).getByText('may use rejected locator #2', { exact: false })).toBeVisible();
 });
 
 test('decisions 106 and 107: an XPath with a null name is kept; a placeholder that code runs blocks the script, one in a comment does not', async ({ context, sw, extensionId, consoleErrors }) => {
@@ -98,22 +98,22 @@ test('decisions 106 and 107: an XPath with a null name is kept; a placeholder th
   const status = tab.getByRole('group', { name: 'Validation status' });
   await expect(status.getByText(/^Blocked: do not run/)).toBeVisible();
   await expect(status.getByText(/"\/\* TODO: Amount locator \*\/" only says that something is missing\..*Record a step on this element/)).toBeVisible();
-  await expect(tab.getByRole('region', { name: 'opportunity.spec.ts' }).getByText('needs correction')).toBeVisible();
+  await expect(tab.getByRole('region', { name: 'order.spec.ts' }).getByText('needs correction')).toBeVisible();
   await tab.getByText('Locators by class (diagnostic)').click();
   await expect(tab.getByText('Placeholder used by code that runs: 1 (L8)')).toBeVisible();
   await expect(tab.getByText('Reported as missing (placeholder, not used by code that runs): 1 (L9)')).toBeVisible();
   await expect(tab.getByText(/^Concrete locators from the recording: \d of 4\./)).toBeVisible();
 });
 
-/** The ID of the Opportunity the fixture made while recording. */
+/** The ID of the Order the fixture made while recording. */
 async function createdId(sw) {
   const r = await waitForStorage(sw, 'recording', (x) => x.events.length);
-  return /\/lightning\/r\/Opportunity\/([a-zA-Z0-9]{15,18})\/view/.exec(r.events.map((e) => e.url).join('\n'))[1];
+  return /\/orders\/(\d+)/.exec(r.events.map((e) => e.url).join('\n'))[1];
 }
 
 test('decisions 100 and 104: the ID of the created record never leaves the computer; the recording keeps it; a copied reference is blocked', async ({ context, sw, extensionId, consoleErrors, servers }) => {
   test.setTimeout(90_000);
-  const { panel } = await recordAndGenerate(context, sw, extensionId, consoleErrors, (r) => r.events.some((e) => e.type === 'navigate' && /\/lightning\/r\/Opportunity\//.test(e.url)));
+  const { panel } = await recordAndGenerate(context, sw, extensionId, consoleErrors, (r) => r.events.some((e) => e.type === 'navigate' && /\/orders\/\d+/.test(e.url)));
   const id = await createdId(sw);
   const tab = panel.locator('#panel-automation');
   await panel.getByRole('tab', { name: /Results/ }).click();
@@ -125,19 +125,19 @@ test('decisions 100 and 104: the ID of the created record never leaves the compu
   expect(servers.groq.requests.length).toBeGreaterThanOrEqual(2);
   for (const body of servers.groq.requests) {
     expect(JSON.stringify(body).toLowerCase()).not.toContain(id.slice(0, 15).toLowerCase());
-    expect(body.messages[1].content).toContain('Navigate to /lightning/r/Opportunity/<NEW_OPPORTUNITY_ID_1>/view');
+    expect(body.messages[1].content).toContain('Navigate to /orders/<NEW_ORDER_ID_1>');
   }
   const kept = await waitForStorage(sw, 'recording', (x) => x.events.length);
-  expect(JSON.stringify(kept)).toContain(`/lightning/r/Opportunity/${id}/view`);
-  expect(run.files[0].recordIds).toMatchObject([{ id: '<NEW_OPPORTUNITY_ID_1>', use: 'navigation', object: 'Opportunity', reference: true }]);
+  expect(JSON.stringify(kept)).toContain(`/orders/${id}`);
+  expect(run.files[0].recordIds).toMatchObject([{ id: '<NEW_ORDER_ID_1>', use: 'navigation', object: 'order', reference: true }]);
   const status = tab.getByRole('group', { name: 'Validation status' });
   await expect(status).toContainText('Blocked: do not run these scripts');
-  await expect(status.getByRole('listitem').filter({ hasText: /is only a name for the ID of the Opportunity record created while recording, not a value/ })).toHaveCount(1);
+  await expect(status.getByRole('listitem').filter({ hasText: /is only a name for the ID of the order record created while recording, not a value/ })).toHaveCount(1);
 });
 
 test('decisions 96 and 97: an escaped file stays blocked with a copy to look at; a hardcoded record ID needs correction', async ({ context, sw, extensionId, consoleErrors }) => {
   test.setTimeout(90_000);
-  const { panel } = await recordAndGenerate(context, sw, extensionId, consoleErrors, (r) => r.events.some((e) => e.type === 'navigate' && /\/lightning\/r\/Opportunity\//.test(e.url)));
+  const { panel } = await recordAndGenerate(context, sw, extensionId, consoleErrors, (r) => r.events.some((e) => e.type === 'navigate' && /\/orders\/\d+/.test(e.url)));
   const tab = panel.locator('#panel-automation');
   await panel.getByRole('tab', { name: /Results/ }).click();
   await panel.getByLabel('Select TC-001 for automation').check();
@@ -145,23 +145,23 @@ test('decisions 96 and 97: an escaped file stays blocked with a copy to look at;
   const id = await createdId(sw);
   await mockNext(['escapedRecordId'], undefined, id);
   const run = await generateFor(panel, sw, 'playwright', 'TypeScript');
-  expect(run.files[0]).toMatchObject({ doubleEscaped: true, recovery: { status: 'candidate', encoding: 'line-breaks' }, recordIds: [{ use: 'navigation', object: 'Opportunity' }] });
-  const file = tab.getByRole('region', { name: 'opportunity.spec.ts' });
+  expect(run.files[0]).toMatchObject({ doubleEscaped: true, recovery: { status: 'candidate', encoding: 'line-breaks' }, recordIds: [{ use: 'navigation', object: 'order' }] });
+  const file = tab.getByRole('region', { name: 'order.spec.ts' });
   await expect(file.getByText('blocked', { exact: true })).toBeVisible();
   await expect(file.getByText('needs correction', { exact: true })).toBeVisible();
   const status = tab.getByRole('group', { name: 'Validation status' });
   await expect(status).toContainText('Blocked: do not run these scripts');
-  await expect(status.getByRole('listitem').filter({ hasText: /\(navigation\): hardcoded ID \w{18} of the Opportunity record that was created while recording/ })).toHaveCount(1);
+  await expect(status.getByRole('listitem').filter({ hasText: /\(navigation\): hardcoded ID \d+ of the order record that was created while recording/ })).toHaveCount(1);
   await expect(status.getByRole('definition').nth(3)).toHaveText('blocked 1 file cannot run');
   if (process.env.TW_SHOT) { await panel.setViewportSize({ width: 360, height: 900 }); await status.scrollIntoViewIfNeeded(); await panel.screenshot({ path: process.env.TW_SHOT }); }
   // The original is shown first; the copy only when asked for, and it says that nothing checked it.
   const code = file.locator('pre');
   await expect(code).toContainText("import { test } from '@playwright/test';\\n");
-  await file.getByRole('button', { name: 'Show recovered copy of opportunity.spec.ts' }).click();
+  await file.getByRole('button', { name: 'Show recovered copy of order.spec.ts' }).click();
   await expect(code).not.toContainText('\\n');
   await expect(code).toContainText('page.locator("[data-testid=\\"save-opp\\"]")');
   await expect(file.getByText('Shown: the recovered copy. Its syntax was not checked here.')).toBeVisible();
-  const [download] = await Promise.all([panel.waitForEvent('download'), file.getByRole('button', { name: 'Download opportunity.spec.ts', exact: true }).click()]);
+  const [download] = await Promise.all([panel.waitForEvent('download'), file.getByRole('button', { name: 'Download order.spec.ts', exact: true }).click()]);
   expect(await readFile(await download.path(), 'utf8')).toBe(run.files[0].content);
 });
 
@@ -208,7 +208,7 @@ test('AUTO-01 AUTO-07 AUTO-09 AUTO-10 decision 16 one script per framework and l
     await expect(tab.getByText('The Stage picklist values were not recorded', { exact: true })).toBeVisible();
     // Appendix B.4 prompt for this pair; SEC-02 / decision 16: masked input only.
     const req = servers.groq.requests.at(-1);
-    expect(req.messages[0].content).toContain(`writes ${fw === 'playwright' ? 'Playwright' : 'Selenium'} tests in ${lang}`);
+    expect(req.messages[0].content).toContain(`writes ${fw === 'playwright' ? 'Playwright' : 'Selenium'} end-to-end tests in ${lang}`);
     expect(req.messages[1].content).toContain('<EMAIL_1>');
     expect(req.messages[1].content).not.toContain('jane.doe@example.com');
     expect(req.response_format).toEqual({ type: 'json_object' });
@@ -220,24 +220,24 @@ test('AUTO-01 AUTO-07 AUTO-09 AUTO-10 decision 16 one script per framework and l
   await tab.getByLabel('Framework').selectOption('playwright');
   await tab.getByLabel('Language').selectOption('TypeScript');
   await generateFor(panel, sw, 'playwright', 'TypeScript');
-  const code = tab.getByRole('region', { name: 'opportunity.spec.ts' }).locator('pre');
+  const code = tab.getByRole('region', { name: 'order.spec.ts' }).locator('pre');
   await expect(code).toContainText("fill('<EMAIL_1>')");
   await tab.getByLabel('Original values (local only)').check();
   await expect(code).toContainText("fill('jane.doe@example.com')");
   await expect(tab.getByText('Showing original values.', { exact: false })).toBeVisible();
 
   // AUTO-10 downloads: native name, .txt, all files as .md (original values in this mode).
-  const [dl] = await Promise.all([panel.waitForEvent('download'), tab.getByRole('button', { name: 'Download opportunity.spec.ts', exact: true }).click()]);
-  expect(dl.suggestedFilename()).toBe('opportunity.spec.ts');
+  const [dl] = await Promise.all([panel.waitForEvent('download'), tab.getByRole('button', { name: 'Download order.spec.ts', exact: true }).click()]);
+  expect(dl.suggestedFilename()).toBe('order.spec.ts');
   expect(await readFile(await dl.path(), 'utf8')).toContain("fill('jane.doe@example.com')");
-  const [txt] = await Promise.all([panel.waitForEvent('download'), tab.getByRole('button', { name: 'Download opportunity.spec.ts as .txt' }).click()]);
-  expect(txt.suggestedFilename()).toBe('opportunity.spec.ts.txt');
+  const [txt] = await Promise.all([panel.waitForEvent('download'), tab.getByRole('button', { name: 'Download order.spec.ts as .txt' }).click()]);
+  expect(txt.suggestedFilename()).toBe('order.spec.ts.txt');
   await tab.getByLabel('Masked values (default)').check();
   await expect(code).toContainText("fill('<EMAIL_1>')");
   const [md] = await Promise.all([panel.waitForEvent('download'), tab.getByRole('button', { name: 'All files as .md' }).click()]);
   expect(md.suggestedFilename()).toMatch(/^tracewright-automation-[a-z0-9-]+-\d{8}-\d{4}\.md$/);
   const mdText = await readFile(await md.path(), 'utf8');
-  expect(mdText).toContain('## tests/opportunity.spec.ts');
+  expect(mdText).toContain('## tests/order.spec.ts');
   expect(mdText).toContain('```typescript\n');
   expect(mdText).toContain('## Gaps\n\n- The Stage picklist values were not recorded');
   expect(mdText).not.toContain('jane.doe@example.com');
@@ -279,10 +279,10 @@ test('AUTO-02 decision 13 AUTO-09 a reference script is sent with deviations sho
   await expect(tab.getByRole('heading', { name: 'Deviations from reference' })).toBeVisible();
   await expect(tab.getByText('The reference uses .first(); the script filters on visibility instead.')).toBeVisible();
 
-  // Without a reference the stored choice is kept, but the frontdoor login is used (AUTO-05).
+  // Without a reference the stored choice is kept, but a saved session is used (AUTO-05).
   await tab.getByRole('button', { name: 'Clear reference' }).click();
-  await expect(tab.getByText('No reference script for this language: the frontdoor login (SF_FRONTDOOR_URL) is used instead.')).toBeVisible();
-  await tab.getByLabel(/Frontdoor URL/).check();
+  await expect(tab.getByText('No reference script for this language: a saved browser session (APP_STORAGE_STATE) is used instead.')).toBeVisible();
+  await tab.getByLabel(/Saved browser session/).check();
   await expect(tab.getByLabel("The reference script's own login")).toBeDisabled();
 
   // AUTO-09: a truncated answer keeps TC-001 and offers TC-002; the follow-up is merged into the same run.
@@ -296,7 +296,7 @@ test('AUTO-02 decision 13 AUTO-09 a reference script is sent with deviations sho
   const merged = await waitForStorage(sw, 'automation', (a) => a && a.continuations === 1, 20_000);
   expect(merged.id).toBe(cut.id);
   expect(merged.caseIds).toEqual(['TC-001', 'TC-002']);
-  expect(merged.files.map((f) => f.name)).toEqual(['opportunity.spec.ts', 'opportunity-2.spec.ts']);
+  expect(merged.files.map((f) => f.name)).toEqual(['order.spec.ts', 'order-2.spec.ts']);
   expect(merged.missingCases).toEqual([]);
   expect(servers.groq.requests.at(-1).messages[1].content).toContain('tests for TC-002 as one JSON object');
   await expect(tab.getByRole('heading', { name: 'Playwright TypeScript: 2 files' })).toBeVisible();
@@ -322,12 +322,12 @@ test('decision 17 AUTO-05 GEN-01 recorded login steps are marked on the Record t
   await page.getByLabel('Password').fill('not-a-real-secret');
   await page.getByLabel('Password').press('Tab');
   await page.getByRole('button', { name: 'Log In' }).click();
-  await page.waitForURL('**/lightning/o/Opportunity/new');
-  await page.getByLabel('Opportunity Name').fill('Mock Opp');
-  await page.getByLabel('Opportunity Name').press('Tab');
-  await page.getByTestId('save-opportunity').click();
-  // The Save click on the Lightning-like page (after the sign-in navigation).
-  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'click' && String(e.url).includes('/lightning/')));
+  await page.waitForURL('**/orders/new');
+  await page.getByLabel('Order Name').fill('Mock Opp');
+  await page.getByLabel('Order Name').press('Tab');
+  await page.getByTestId('save-order').click();
+  // The Save click on the demo page (after the sign-in navigation).
+  await waitForStorage(sw, 'recording', (r) => r.events.some((e) => e.type === 'click' && String(e.url).includes('/orders')));
   await panel.bringToFront();
   const rec = await stopRecording(panel, sw);
   expect(rec.events.some((e) => e.type === 'change' && e.value === 'qa.fixture.user')).toBe(true);

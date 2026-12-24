@@ -125,9 +125,8 @@ function pwTargetSteps(c, target) {
     case 'placeholder': return [{ kind: 'placeholder', value: c.value }];
     case 'title': return [{ kind: 'title', value: c.value }];
     case 'text': return [{ kind: 'text', value: c.value }];
-    case 'sfField':
     case 'attr': {
-      if (c.strategy === 'attr' && !c.ancestor) return [{ kind: 'css', css: c.css }];
+      if (!c.ancestor) return [{ kind: 'css', css: c.css }];
       const innerTag = c.innerTag || (target && target.tag) || '';
       const inner = c.inner && c.inner !== innerTag ? { kind: 'role', role: c.inner } : { kind: 'css', css: innerTag || '*' };
       return [{ kind: 'css', css: c.css }, inner];
@@ -181,8 +180,6 @@ function seleniumBy(c, target, inShadow, dq) {
       return c.css ? { kind: 'css', value: c.css } : null;
     case 'attr':
       return { kind: 'css', value: c.ancestor ? `${c.css} ${tag}` : c.css };
-    case 'sfField':
-      return { kind: 'css', value: `${c.css} ${c.innerTag || tag}` };
     case 'text':
       return inShadow ? null : { kind: 'xpath', value: `//${c.tag || tag}[normalize-space(.)=${xpathLiteral(c.value, dq)}]` };
     case 'role': {
@@ -334,7 +331,7 @@ export function locatorHint(event, framework, language) {
       // Owner decision 18: a field known only by its label stays a gap. No structural label-to-input XPath is made up.
       const label = candidates.find((x) => x.strategy === 'label');
       out.gaps.push(label
-        ? `Field associated with label "${label.value}" could not be uniquely identified for Selenium: its label is the only recorded locator. Find a stable attribute on the field (name, id or a data-target-selection-name container) and add the locator by hand.`
+        ? `Field associated with label "${label.value}" could not be uniquely identified for Selenium: its label is the only recorded locator. Find a stable attribute on the field (name, id or a test attribute) and add the locator by hand.`
         : 'None of the recorded locators can be expressed in Selenium for this element.');
       return out;
     }

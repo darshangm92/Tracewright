@@ -79,26 +79,26 @@ test('EVAL-01 decision 101: cost uses all billed tokens when the trace fits, els
 });
 
 test('EVAL-01 decision 101: quality counts only the cases every result finished; the failed one still shows in reliability', async () => {
-  const a = await mockRun(['date-pick', 'new-opportunity'], 'one');
-  const b = await mockRun(['date-pick', 'new-opportunity'], 'two');
+  const a = await mockRun(['date-pick', 'new-order'], 'one');
+  const b = await mockRun(['date-pick', 'new-order'], 'two');
   b.cases = b.cases.map((c) => (c.id === 'date-pick' ? { id: c.id, usage: c.usage, requests: [], error: 'HTTP 503', errorKind: 'infrastructure' } : c));
   const md = providerReport([{ name: 'A', result: a }, { name: 'B', result: b }]);
-  assert.match(md, /compared over the 1 case\(s\) every result finished: new-opportunity\..*Unfinished/);
+  assert.match(md, /compared over the 1 case\(s\) every result finished: new-order\..*Unfinished/);
   assert.match(md, /\| Test cases received \/ requested \| 5 \/ 5 \(100\.0 %\) \| 5 \/ 5 \(100\.0 %\) \|/, 'the finished case only, for both');
   assert.match(md, /\| Cases finished \| 2 \/ 2 \(100\.0 %\) \| 1 \/ 2 \(50\.0 %\) \|/);
   assert.match(md, /\| Failed cases \| none \| date-pick \(infrastructure\) \|/);
-  const given = a.cases.find((c) => c.id === 'new-opportunity').integrity.gapTrace;
+  const given = a.cases.find((c) => c.id === 'new-order').integrity.gapTrace;
   const n = (k) => given.filter((g) => g[k]).length;
   assert.ok(n('todo') > 0, 'the mock writes a TODO for its gaps');
   assert.ok(md.includes(`| ${n('reported')} / ${n('namesStep')} / ${n('todo')} of ${given.length} |`), 'the TODO count is the measured one');
 });
 
 test('EVAL-01 decision 101: a script answer refused as a whole counts against the model and does not stop the report', async () => {
-  const a = await mockRun(['new-opportunity'], 'one');
-  const c = loadCases().find((x) => x.id === 'new-opportunity');
+  const a = await mockRun(['new-order'], 'one');
+  const c = loadCases().find((x) => x.id === 'new-order');
   const bad = await runCase(c, { live: false }, async ({ task, system, user }) => ({ text: task === 'testcases' ? mockAnswer(system, user) : '{"framework":"playwright","language":"TypeScript","files":["{path"]}', truncated: false, usage: { inputTokens: 1, outputTokens: 1 } }), grounding);
   const md = providerReport([{ name: 'A', result: a }, { name: 'B', result: { ...a, cases: [bad] } }]);
-  assert.match(md, /every result finished: new-opportunity/);
+  assert.match(md, /every result finished: new-order/);
   assert.match(md, /\| Automated tests accepted \/ requested \| 2 \/ 2 \(100\.0 %\) \| 0 \/ 2 \(0\.0 %\) \|/);
   assert.match(md, /\| Required gaps reported, any truthful wording \| 1 \/ 1 \(100\.0 %\) \| 0 \/ 1 \(0\.0 %\) \|/);
   assert.doesNotMatch(md, /undefined|NaN|\[object/);

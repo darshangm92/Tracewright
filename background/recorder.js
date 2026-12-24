@@ -1,13 +1,14 @@
-// Recording state, event store and snapshot collection (REC-01, REC-02, REC-05, REC-06, REC-07, REC-08, REC-11, SF-02,
+// Recording state, event store and snapshot collection (REC-01, REC-02, REC-05, REC-06, REC-07, REC-08, REC-11, SEC-05,
 // SF-04, SF-10, GEN-10), REC-09 screenshots and REC-10 errors (options per recording), REC-12 multi-tab.
 import { STORAGE_KEYS, MAX_EVENTS, CONTENT_FILES, AUTO_EVENT_TYPES } from '../shared/constants.js';
 import { startErrorCapture, stopErrorCapture, addErrorTab, restoreErrorCapture } from './net-errors.js';
 import { scheduleCapture, setScreenshotHooks, prune as pruneShots } from './screenshots.js';
-import { sfUrl } from '../shared/dual.js';
+import { pageUrl } from '../shared/dual.js';
+import { siteProblem, senderAllowed, sitePatterns } from './sites.js';
 import { normalizeEvent, mergeTarget, targetKey, foldEvent } from './events.js';
 import { applyStepEdit } from '../shared/step-edit.js';
 import { portableRecording, normalizeStory, normalizeRunningUser } from '../shared/recording-io.js';
-import { serial, getLocal, setLocal, getSettings, effectiveSfConfig } from './store.js';
+import { serial, getLocal, setLocal, getSettings, effectiveSiteConfig } from './store.js';
 import { recordingStopped } from './onboarding.js';
 
 const KEY = STORAGE_KEYS.recording;
@@ -25,11 +26,11 @@ export async function getRecording() {
 /** Content script configuration sent with every state change. */
 async function contentConfig(rec) {
   const settings = await getSettings();
-  const cfg = effectiveSfConfig(settings);
+  const cfg = effectiveSiteConfig(settings);
   return {
     recording: !!(rec && rec.active),
     recordingId: rec ? rec.id : '',
-    sfConfig: cfg,
+    siteConfig: cfg,
     sensitiveFieldPattern: settings.masking.sensitiveFieldPattern,
     maskAllTyped: rec ? !!rec.options.maskAllTyped : false,
     assertMode: !!(rec && rec.active && rec.assertMode),
@@ -47,6 +48,15 @@ export function recordedTabs(r) {
 export function tabIndexOf(r, tabId) {
   const t = recordedTabs(r).find((x) => x.tabId === tabId && !x.closed);
   return t ? t.index : -1;
+}
+
+/** SEC-05 The origins the recorded tabs show now. */
+export async function recordedOrigins(r) {
+  const out = [];
+  for (const id of openTabIds(r)) {
+    try { out.push(pageUrl.detectSite((await chrome.tabs.get(id)).url || '').origin); } catch { /* closed */ }
+  }
+  return out;
 }
 
 function openTabIds(r) {
@@ -83,27 +93,19 @@ async function ensureContentScript(tabId) {
 }
 
 /**
- * SF-02 Start recording in a tab. Refused on Production orgs unless the host is allowlisted. REC-09 / REC-10 options
- * come from Settings (`capture`); screenshots need the optional <all_urls> permission (owner decision 38).
+ * SEC-05 Start recording in a tab. Refused on a site the user has not confirmed as a test environment. REC-09 / REC-10
+ * options come from Settings (`capture`); screenshots need the optional <all_urls> permission (owner decision 38).
  * @param {number} tabId
  * @param {{maskAllTyped?:boolean, screenshots?:boolean, captureErrors?:boolean}} options
  */
 export async function startRecording(tabId, options = {}) {
   const tab = await chrome.tabs.get(tabId);
   const settings = await getSettings();
-  const cfg = effectiveSfConfig(settings);
-  const org = sfUrl.detectOrg(tab.url || '', cfg);
-  const guard = sfUrl.guardFor(org, settings.productionAllowlist);
-  if (guard.blocked) {
-    return { ok: false, error: 'This is a Production org. Recording is blocked. To allow it, add the exact host to the production allowlist in Settings.' };
-  }
-  if (!/^https?:/.test(tab.url || '')) {
-    return { ok: false, error: 'This page cannot be recorded. Open a Salesforce page in this tab and try again.' };
-  }
+  const problem = await siteProblem(tab.url || '');
+  if (problem) return { ok: false, error: problem };
+  const site = pageUrl.detectSite(tab.url || '');
   const injected = await ensureContentScript(tabId);
-  if (!injected) {
-    return { ok: false, error: 'Tracewright cannot access this page. Salesforce pages work by default; for other sites, allow "Record on any site" in Settings.' };
-  }
+  if (!injected) return { ok: false, error: 'Tracewright cannot access this page. Reload the page and try again.' };
   const wantShots = !!(options.screenshots ?? settings.capture.screenshots);
   const shotsGranted = wantShots && await chrome.permissions.contains({ origins: ['<all_urls>'] });
   const rec = await serial(async () => {
@@ -114,7 +116,7 @@ export async function startRecording(tabId, options = {}) {
       windowId: tab.windowId,
       startedAt: Date.now(),
       stoppedAt: null,
-      org: { host: org.host, orgType: org.orgType, overridden: guard.overridden },
+      site: { host: site.host, origin: site.origin, kind: site.kind },
       lang: '',
       options: {
         maskAllTyped: !!(options.maskAllTyped ?? settings.masking.maskAllTyped),
@@ -148,7 +150,7 @@ export async function startRecording(tabId, options = {}) {
     return r;
   });
   if (rec.options.captureErrors) {
-    try { await startErrorCapture([tabId], addSystemEvent); } catch { /* the recording works without error capture */ }
+    try { await startErrorCapture([tabId], addSystemEvent, await sitePatterns()); } catch { /* the recording works without error capture */ }
   }
   await broadcast(rec);
   requestSnapshot(400);
@@ -168,7 +170,7 @@ export async function screenshotPermissionLost() {
     }
     const settings = await getLocal(STORAGE_KEYS.settings);
     if (settings && settings.capture && settings.capture.screenshots) {
-      await setLocal(STORAGE_KEYS.settings, { ...settings, capture: { ...settings.capture, screenshots: false, grantedForScreenshots: false } });
+      await setLocal(STORAGE_KEYS.settings, { ...settings, capture: { ...settings.capture, screenshots: false } });
     }
   });
 }
@@ -290,6 +292,13 @@ function navigateEvent(url, fromUrl, tab) {
   return e;
 }
 
+/** Add a warning once. Returns true when it was new. */
+function addWarning(r, msg) {
+  if (r.warnings.includes(msg)) return false;
+  r.warnings.push(msg);
+  return true;
+}
+
 function tabEvent(type, tab, extra) {
   return { id: uid(), type, ts: Date.now(), url: '', frame: { isTop: true, frameId: 0 }, framePath: [], target: null, tab, ...extra };
 }
@@ -301,7 +310,7 @@ function enforceCap(r) {
   r.events.splice(0, over);
   r.dropped += over;
   const msg = `The ${MAX_EVENTS}-step limit was reached. The oldest steps are being dropped.`;
-  if (!r.warnings.includes(msg)) r.warnings.push(msg);
+  addWarning(r, msg);
 }
 
 /** REC-04 warn once when text-based locators are recorded in a non-English UI. */
@@ -311,7 +320,7 @@ function langWarning(r, event) {
   const top = event.target && event.target.candidates && event.target.candidates[0];
   if (!top || !['role', 'label', 'placeholder', 'title', 'text'].includes(top.strategy)) return;
   const msg = `The page language is "${lang}". Text-based locators were recorded and only work in that language.`;
-  if (!r.warnings.includes(msg)) r.warnings.push(msg);
+  addWarning(r, msg);
   event.langWarning = true;
 }
 
@@ -324,6 +333,7 @@ export async function addEvent(event, sender) {
   return serial(async () => {
     const r = await getRecording();
     if (!r || !r.active || !sender.tab) return { ok: false };
+    if (!senderAllowed(sender, (await getSettings()).sites)) return { ok: false }; // SEC-05
     const idx = tabIndexOf(r, sender.tab.id);
     if (idx < 0) return { ok: false };
     const valid = normalizeEvent(event);
@@ -363,6 +373,13 @@ export async function onTabUpdated(tabId, changeInfo) {
       if (!r || !r.active) return;
       const idx = tabIndexOf(r, tabId);
       if (idx < 0) return;
+      // SEC-05: the journey went to a site that is not a confirmed test site. Its address and steps stay out.
+      const site = pageUrl.detectSite(changeInfo.url);
+      if (site.kind === 'none') return;
+      if (!pageUrl.siteAllowed(site, (await getSettings()).sites)) {
+        if (addWarning(r, `The journey went to ${site.host}, which is not one of your test sites. Nothing was recorded there. To record it, allow the site on the Record tab and record again.`)) await setLocal(KEY, r);
+        return;
+      }
       const sameTab = (e) => (e.tab || 0) === idx;
       const lastNav = [...r.events].reverse().find((e) => e.type === 'navigate' && sameTab(e));
       if (lastNav && lastNav.url === changeInfo.url) return;
@@ -435,6 +452,10 @@ export async function followTab(tabId, follow) {
   }
   let tab;
   try { tab = await chrome.tabs.get(tabId); } catch { return { ok: false, error: 'The new tab was closed.' }; }
+  // SEC-05: a tab on another site is followed only when that site is allowed too. The question stays open.
+  const site = pageUrl.detectSite(tab.url || tab.pendingUrl || '');
+  const problem = site.kind === 'none' ? '' : await siteProblem(site.origin);
+  if (problem) return { ok: false, error: `The new tab is on ${site.host}, which is not one of your test sites. Add it in Settings, Test sites, then follow the tab.` };
   const injected = await ensureContentScript(tabId);
   const rec = await serial(async () => {
     const r = await getRecording();
@@ -447,7 +468,7 @@ export async function followTab(tabId, follow) {
     // Steps of tab 0 recorded so far get their index now that there is more than one tab.
     for (const e of r.events) if (e.tab == null) e.tab = 0;
     r.events.push(tabEvent('switchTab', index, { opened: true, from: opener }));
-    if (tab.url && /^https?:/.test(tab.url)) r.events.push(navigateEvent(tab.url, '', index));
+    if (site.kind !== 'none' && /^https?:/.test(tab.url || '')) r.events.push(navigateEvent(tab.url, '', index));
     r.activeTab = index;
     enforceCap(r);
     r.changedAt = Date.now();
@@ -478,7 +499,7 @@ export async function onTabActivated(info) {
 /** Content script hello: tell the frame whether it is being recorded. */
 export async function hello(sender) {
   const r = await getRecording();
-  const inTab = !!(r && r.active && sender.tab && tabIndexOf(r, sender.tab.id) >= 0);
+  const inTab = !!(r && r.active && sender.tab && tabIndexOf(r, sender.tab.id) >= 0) && senderAllowed(sender, (await getSettings()).sites);
   return contentConfig(inTab ? r : null);
 }
 
@@ -493,8 +514,11 @@ export function requestSnapshot(delayMs) {
 export async function takeSnapshot() {
   const r0 = await getRecording();
   if (!r0 || r0.tabId == null) return { ok: false, error: 'No recording.' };
+  const { sites } = await getSettings();
   let snap;
   try {
+    // SEC-05: a page of a site that is not allowed is never read.
+    if (!pageUrl.siteAllowed(pageUrl.detectSite((await chrome.tabs.get(activeTabId(r0))).url || ''), sites)) return { ok: false, error: 'This page is not on one of your test sites, so it was not read.' };
     snap = await chrome.tabs.sendMessage(activeTabId(r0), { type: 'sw:snapshot' }, { frameId: 0 });
   } catch {
     return { ok: false, error: 'The page did not answer. Reload the tab and try again.' };
@@ -504,7 +528,12 @@ export async function takeSnapshot() {
     const r = await getRecording();
     if (!r || r.id !== r0.id) return;
     snap.takenAt = Date.now();
-    snap.context.orgType = r.org.orgType;
+    // SEC-05: frames of sites that are not allowed hold no recorder. Say so once per host.
+    for (const origin of snap.frameOrigins || []) {
+      const site = pageUrl.detectSite(origin);
+      if (site.kind === 'site' && !pageUrl.siteAllowed(site, sites)) addWarning(r, `This page shows a frame from ${site.host}. Steps inside it are not recorded. To record them, add ${site.origin} in Settings, Test sites, and record again.`);
+    }
+    delete snap.frameOrigins;
     r.snapshots = r.snapshots.filter((s) => s.url !== snap.url);
     r.snapshots.push(snap);
     if (r.snapshots.length > MAX_SNAPSHOTS) r.snapshots.splice(0, r.snapshots.length - MAX_SNAPSHOTS);
@@ -574,7 +603,7 @@ export async function setStory(story) {
   });
 }
 
-/** SF-10 / owner decision 21 The running user (profile, permission sets, role), stored with the recording. */
+/** SF-10 / owner decision 21 The user's role, stored with the recording. */
 export async function setRunningUser(user) {
   return serial(async () => {
     const r = await getRecording();
@@ -621,33 +650,5 @@ export async function markSaved({ libraryId, name, tags, savedAt, keepChanged })
     r.tags = tags || [];
     if (!keepChanged) { r.savedAt = savedAt; r.changedAt = savedAt; }
     await setLocal(KEY, r);
-  });
-}
-
-/**
- * SF-06 Latest Quote Line Editor snapshot from the line editor frame: columns and lines (capped in the content
- * script). Its arrival also tags the recording as CPQ (`detectedProduct`), which the Context tab can override.
- */
-export async function setLineSnapshot(snapshot, sender) {
-  return serial(async () => {
-    const r = await getRecording();
-    if (!r || !r.active || !sender.tab || sender.tab.id !== r.tabId) return { ok: false };
-    if (!snapshot || typeof snapshot !== 'object' || !Array.isArray(snapshot.lines) || !Array.isArray(snapshot.columns)) return { ok: false };
-    const clip = (v) => String(v == null ? '' : v).slice(0, 120);
-    r.lineSnapshot = {
-      name: clip(snapshot.name),
-      url: clip(snapshot.url),
-      product: snapshot.product === 'cpq' ? 'cpq' : '',
-      takenAt: Date.now(),
-      truncated: !!snapshot.truncated,
-      columns: snapshot.columns.slice(0, 40).map((c) => ({ header: clip(c.header), field: clip(c.field), quantity: !!c.quantity, price: !!c.price })),
-      lines: snapshot.lines.slice(0, 50).map((l) => ({
-        rowKey: clip(l.rowKey), rowLabel: clip(l.rowLabel), quantity: clip(l.quantity),
-        prices: Object.fromEntries(Object.entries(l.prices || {}).slice(0, 20).map(([k, v]) => [clip(k), clip(v)])),
-      })),
-    };
-    if (r.lineSnapshot.product) r.detectedProduct = r.lineSnapshot.product;
-    await setLocal(KEY, r);
-    return { ok: true };
   });
 }

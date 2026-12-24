@@ -3,11 +3,11 @@ import { test, expect, openFixture, openPanel, storage, waitForStorage, MOCK_BAS
 
 /** A small stopped recording, stored directly: these tests are about the Groq call, not the recorder. */
 function seededRecording(tabId) {
-  const url = 'http://localhost:4310/lightning/o/Opportunity/new';
+  const url = 'http://localhost:4310/orders/new';
   const target = { tag: 'button', role: 'button', accessibleName: 'Save', candidates: [{ strategy: 'role', role: 'button', name: 'Save', exact: true, value: 'button', score: 95, matchCount: 1, totalCount: 1 }], shadowPath: [] };
   return {
     id: 'rec-seeded', active: false, tabId, windowId: 1, startedAt: Date.now() - 60_000, stoppedAt: Date.now(),
-    org: { host: 'localhost', orgType: 'Not Salesforce', overridden: false }, lang: 'en', options: { maskAllTyped: false },
+    site: { host: 'localhost', origin: 'http://localhost:4310', kind: 'local' }, lang: 'en', options: { maskAllTyped: false },
     events: [
       { id: 'e1', type: 'navigate', ts: Date.now() - 50_000, url, fromUrl: '', frame: { isTop: true, frameId: 0 }, framePath: [], target: null },
       { id: 'e2', type: 'click', ts: Date.now() - 40_000, url, frame: { isTop: true }, framePath: [], target },
@@ -18,7 +18,7 @@ function seededRecording(tabId) {
 
 async function setup(context, sw, extensionId, consoleErrors) {
   await mockReset();
-  const { tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+  const { tabId } = await openFixture(context, sw, '/orders/new');
   await sw.evaluate(async (rec) => chrome.storage.local.set({ recording: rec }), seededRecording(tabId));
   // These tests are about one Groq call: one batch (GEN-06) and no first-run preview (GEN-03).
   await sw.evaluate(async () => chrome.storage.local.set({ settings: { generation: { batchSize: 25, previewSeen: true } } }));

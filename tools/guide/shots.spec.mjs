@@ -1,4 +1,4 @@
-// User guide screenshots: one example journey on the fixture pages (New Opportunity), with the example model server
+// User guide screenshots: one example journey on the fixture pages (New Order), with the example model server
 // (tools/guide/example-model.mjs) standing in for Groq. Saves PNGs to docs/guide/img. Run: npm run guide:shots
 // Set GUIDE_FULL=1 to also save full-page captures of the panel to test-results/guide-full (for choosing crops).
 import path from 'node:path';
@@ -60,23 +60,16 @@ async function altClick(page, locator) {
   await page.keyboard.up('Alt');
 }
 
-const fld = (name, type, extra = {}) => ({ name, label: name.replace(/Id$/, '').replace(/([a-z])([A-Z])/g, '$1 $2'), type, nillable: true, createable: true, updateable: true, length: 0, picklistValues: [], referenceTo: [], ...extra });
-/** Field metadata as `sf sobject describe --json` returns it, trimmed to the fields of the example. */
-const DESCRIBE = {
-  Account: { status: 0, result: { name: 'Account', label: 'Account', fields: [fld('Id', 'id', { createable: false, nillable: false }), fld('Name', 'string', { length: 255, nillable: false })] } },
-  Opportunity: { status: 0, result: { name: 'Opportunity', label: 'Opportunity', fields: [fld('Name', 'string', { length: 120, nillable: false }), fld('StageName', 'picklist', { nillable: false, picklistValues: ['Prospecting', 'Qualification', 'Needs Analysis', 'Proposal', 'Closed Won', 'Closed Lost'].map((v) => ({ value: v, label: v, active: true })) }), fld('CloseDate', 'date', { nillable: false }), fld('AccountId', 'reference', { referenceTo: ['Account'] }), fld('Amount', 'currency'), fld('Description', 'textarea', { length: 32000 })] } },
-};
-
-const STORY = `As a sales rep, I want to create an opportunity from the New Opportunity form so that I can track the deal.
-AC1: Given every required field is filled, when I click Save, then the opportunity is created and its record page opens.
+const STORY = `As a sales employee, I want to create an order from the New Order form so that the warehouse can plan it.
+AC1: Given every required field is filled, when I click Save, then the order is created and its page opens.
 AC2: Given a required field is empty, when I click Save, then an error names the field and nothing is saved.
-AC3: Given I pick an account in Account Name, then the opportunity is linked to that account.`;
+AC3: Given I pick a customer in Customer Name, then the order is linked to that customer.`;
 
 test('guide screenshots', async ({ context, sw, extensionId }) => {
   const model = await startExampleModel(4330);
   try {
     await sw.evaluate(async (base) => chrome.storage.local.set({ settings: { dev: { enabled: true, baseUrl: base } } }), EXAMPLE_BASE);
-    const { page, tabId } = await openFixture(context, sw, '/lightning/o/Opportunity/new');
+    const { page, tabId } = await openFixture(context, sw, '/orders/new');
     await page.setViewportSize({ width: 960, height: 640 });
     const panel = await context.newPage();
     await panel.setViewportSize(PANEL);
@@ -105,15 +98,15 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await panel.getByRole('button', { name: 'Start recording' }).click();
     await waitForStorage(sw, 'recording', (r) => r && r.active);
     await page.bringToFront();
-    await page.getByLabel('Opportunity Name').fill('Acme - 200 Widgets');
-    await page.getByLabel('Opportunity Name').press('Tab');
-    await page.getByRole('combobox', { name: 'Account Name' }).pressSequentially('Acme', { delay: 30 });
+    await page.getByLabel('Order Name').fill('Acme - 200 Widgets');
+    await page.getByLabel('Order Name').press('Tab');
+    await page.getByRole('combobox', { name: 'Customer Name' }).pressSequentially('Acme', { delay: 30 });
     await page.getByRole('option', { name: 'Acme Corp' }).click();
-    await page.getByTitle('Select a date for Close Date').click();
+    await page.getByTitle('Select a date for Delivery Date').click();
     await page.getByRole('gridcell', { name: '31', exact: true }).click();
     await page.evaluate(() => { const c = document.querySelector('.calendar'); if (c) c.hidden = true; });
     await page.getByRole('combobox', { name: /Stage/ }).click();
-    await page.getByRole('option', { name: 'Qualification' }).click();
+    await page.getByRole('option', { name: 'Confirmed' }).click();
     await page.getByLabel('Contact Email').fill('jane.doe@example.com');
     await page.getByLabel('Contact Email').press('Tab');
     await page.getByLabel('Partner Portal Password').fill('S3cret!pass');
@@ -124,11 +117,11 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await panel.waitForTimeout(400);
     await shot(panel, 'record-recording');
 
-    // Assert mode: Alt+click the Opportunity Name field and add a "Value equals" check.
+    // Assert mode: Alt+click the Order Name field and add a "Value equals" check.
     await panel.getByLabel('Assert mode').check();
     await waitForStorage(sw, 'recording', (r) => r.assertMode === true);
     await page.bringToFront();
-    await altClick(page, page.getByLabel('Opportunity Name'));
+    await altClick(page, page.getByLabel('Order Name'));
     await expect.poll(() => page.evaluate(() => document.activeElement && document.activeElement.tagName)).toBe('TRACEWRIGHT-ASSERT');
     await page.waitForTimeout(300);
     await shot(page, 'page-assert');
@@ -137,32 +130,27 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await panel.bringToFront();
     await panel.getByLabel('Assert mode').uncheck();
     await page.bringToFront();
-    await page.getByTestId('save-opportunity').click();
-    await expect(page).toHaveURL(/\/view$/);
+    await page.getByTestId('save-order').click();
+    await expect(page).toHaveURL(/\/orders\/\d+$/);
     await waitForStorage(sw, 'recording', (r) => r.events.some((e) => JSON.stringify(e).includes('was created')));
     await page.waitForTimeout(600);
     await panel.bringToFront();
     await panel.getByRole('button', { name: 'Stop recording' }).click();
     await waitForStorage(sw, 'recording', (r) => r && !r.active);
     await panel.waitForTimeout(400);
-    for (const d of Object.values(DESCRIBE)) {
-      const r = await panel.evaluate((text) => chrome.runtime.sendMessage({ type: 'meta:import', host: 'localhost', text }), JSON.stringify(d));
-      expect(r.ok).toBe(true);
-    }
     await panel.reload();
     await expect(panel.locator('#panel-record')).toBeVisible();
     await scrollTo(panel.getByRole('heading', { name: /^Steps/ }));
     await shot(panel, 'record-steps');
 
-    // 4. Context: detected context, user story, running user.
+    // 4. Context: detected context, user story, user role.
     await tab(/^Context/).click();
     await scrollTop(panel);
     await shot(panel, 'context-detected');
     const ctx = panel.locator('#panel-context');
     await ctx.getByLabel('Story and criteria').fill(STORY);
     await expect(ctx.getByText('3 criteria found.')).toBeVisible();
-    await ctx.getByLabel('Profile').fill('Sales User');
-    await ctx.getByLabel('Role').fill('Account Executive');
+    await ctx.getByLabel('Role').fill('Sales employee');
     await panel.waitForTimeout(600);
     await scrollTo(ctx.getByRole('heading', { name: 'User story and acceptance criteria' }));
     await shot(panel, 'context-story');
@@ -218,10 +206,10 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await shot(panel, 'automation-checks');
     await scrollTo(auto.locator('.file-name').first(), 16);
     await shot(panel, 'automation-files');
-    await page.goto(FIXTURE + '/lightning/o/Opportunity/new');
-    await expect(page.getByRole('dialog', { name: 'New Opportunity' })).toBeVisible();
+    await page.goto(FIXTURE + '/orders/new');
+    await expect(page.getByRole('dialog', { name: 'New Order' })).toBeVisible();
     const verify = auto.locator('#verify-section');
-    await expect.poll(async () => panel.evaluate(() => (document.querySelector('#verify-section p.hint') || {}).textContent || '')).toContain('/lightning/o/Opportunity/new');
+    await expect.poll(async () => panel.evaluate(() => (document.querySelector('#verify-section p.hint') || {}).textContent || '')).toContain('/orders/new');
     await verify.getByRole('button', { name: 'Verify locators' }).click();
     await expect(verify.locator('#verify-summary')).toBeVisible();
     await scrollTo(verify);
@@ -236,7 +224,7 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
       if (await fix.getByRole('button', { name: 'Accept' }).isEnabled()) await fix.getByRole('button', { name: 'Accept' }).click();
     }
 
-    // 8. Tools: bug report and test data setup.
+    // 8. Tools: bug report and model comparison.
     await tab('Tools').click();
     const bug = panel.locator('#tool-bug');
     await bug.getByLabel('What went wrong').fill('Saving without a name shows "We hit a snag" at the top; I expected only the field error.');
@@ -245,15 +233,6 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await panel.waitForTimeout(400);
     await scrollTo(bug);
     await shot(panel, 'tools-bug');
-    const data = panel.locator('#tool-data');
-    const plan = data.getByRole('button', { name: 'Plan test data' });
-    if (await plan.isEnabled()) {
-      await plan.click();
-      await waitForStorage(sw, 'dataSetup', (d) => d && d.records, 30_000);
-      await panel.waitForTimeout(400);
-      await scrollTo(data);
-      await shot(panel, 'tools-data');
-    }
     const cmp = panel.locator('#tool-compare');
     await scrollTo(cmp);
     await cmp.getByLabel(/^openai\/gpt-oss-120b/).check();
@@ -268,8 +247,8 @@ test('guide screenshots', async ({ context, sw, extensionId }) => {
     await lib.click();
     const save = panel.getByRole('button', { name: 'Save to library' });
     if (await save.count()) {
-      await panel.getByLabel('Name', { exact: true }).fill('New opportunity for Acme Corp');
-      await panel.getByLabel('Tags', { exact: true }).fill('opportunity, smoke');
+      await panel.getByLabel('Name', { exact: true }).fill('New order for Acme Corp');
+      await panel.getByLabel('Tags', { exact: true }).fill('orders, smoke');
       await save.click();
       await expect(panel.getByText(/Saved recordings \(1\)/)).toBeVisible();
     }

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeDistribution, apportion } from '../shared/distribution.js';
-import { buildTestCasePrompt, formatSteps } from '../background/prompts/testcases.js';
+import { buildTestCasePrompt, formatSteps, contextRows } from '../background/prompts/testcases.js';
 import { buildGenerationRequest } from '../background/generate-input.js';
 import {
   DEFAULT_PACKS, effectivePacks, PACK_EVIDENCE_CLAUSE, PACK_EXPECTED_BASE, PACK_BODY_MAX, packProblem, packsToMarkdown, packsFromMarkdown,
@@ -15,30 +15,30 @@ function sampleRecording() {
   const cand = (o) => ({ score: 90, matchCount: 1, ...o });
   return {
     id: 'rec-1',
-    org: { host: 'acme--uat.sandbox.lightning.force.com', orgType: 'Sandbox' },
+    site: { host: 'shop.example.test', origin: 'https://shop.example.test', kind: 'site' },
     lang: 'en-US',
     contextOverride: null,
     events: [
-      { type: 'navigate', url: 'https://acme--uat.sandbox.lightning.force.com/lightning/o/Opportunity/new', target: null, framePath: [] },
-      { type: 'change', value: 'Acme - 200 Widgets', target: { tag: 'input', role: 'textbox', label: 'Opportunity Name', candidates: [cand({ strategy: 'label', value: 'Opportunity Name' })], shadowPath: [] }, framePath: [] },
+      { type: 'navigate', url: 'https://shop.example.test/orders/new', target: null, framePath: [] },
+      { type: 'change', value: 'Acme - 200 Widgets', target: { tag: 'input', role: 'textbox', label: 'Order Name', candidates: [cand({ strategy: 'label', value: 'Order Name' })], shadowPath: [] }, framePath: [] },
       { type: 'change', value: 'jane@acme.com', target: { tag: 'input', role: 'textbox', label: 'Contact Email', candidates: [cand({ strategy: 'label', value: 'Contact Email' })], shadowPath: [] }, framePath: [] },
       { type: 'change', value: '<MASKED>', masked: true, target: { tag: 'input', label: 'Partner Portal Password', candidates: [cand({ strategy: 'label', value: 'Partner Portal Password' })], shadowPath: [] }, framePath: [] },
       { type: 'click', target: { tag: 'button', role: 'combobox', accessibleName: 'Stage', candidates: [cand({ strategy: 'role', role: 'combobox', name: 'Stage', value: 'combobox' })], shadowPath: [] }, framePath: [] },
-      { type: 'click', target: { tag: 'div', role: 'option', accessibleName: 'Qualification', candidates: [cand({ strategy: 'role', role: 'option', name: 'Qualification', value: 'option' })], shadowPath: [] }, framePath: [] },
-      { type: 'change', value: '12', target: { tag: 'input', role: 'spinbutton', label: 'Quantity', candidates: [cand({ strategy: 'label', value: 'Quantity', matchCount: 2 })], shadowPath: [] }, framePath: [{ selector: 'iframe[title="Quote Line Editor"]' }] },
+      { type: 'click', target: { tag: 'div', role: 'option', accessibleName: 'Confirmed', candidates: [cand({ strategy: 'role', role: 'option', name: 'Confirmed', value: 'option' })], shadowPath: [] }, framePath: [] },
+      { type: 'change', value: '12', target: { tag: 'input', role: 'spinbutton', label: 'Quantity', candidates: [cand({ strategy: 'label', value: 'Quantity', matchCount: 2 })], shadowPath: [] }, framePath: [{ selector: 'iframe[title="Cart editor"]' }] },
       { type: 'change', value: 'note', target: { tag: 'textarea', label: 'Private Note', candidates: [cand({ strategy: 'label', value: 'Private Note' })], shadowPath: [{ host: 'c-secret-note', closed: true }] }, framePath: [] },
-      { type: 'click', target: { tag: 'button', role: 'button', accessibleName: 'Save', candidates: [cand({ strategy: 'testid', attr: 'data-testid', value: 'save-opportunity', score: 95 })], shadowPath: [] }, framePath: [] },
+      { type: 'click', target: { tag: 'button', role: 'button', accessibleName: 'Save', candidates: [cand({ strategy: 'testid', attr: 'data-testid', value: 'save-order', score: 95 })], shadowPath: [] }, framePath: [] },
       { type: 'click', ignored: true, target: { tag: 'button', accessibleName: 'Ignored' }, framePath: [] },
     ],
     snapshots: [{
-      url: 'https://acme--uat.sandbox.lightning.force.com/lightning/r/Opportunity/006Hn00000AbCdEIAV/view',
-      context: { pageType: 'record-view', objectApiName: 'Opportunity', recordId: '006Hn00000AbCdEIAV', keyPrefix: '006', recordName: 'Acme - 200 Widgets', appName: 'Sales', pathCurrent: 'Qualification', pathStages: ['Prospecting', 'Qualification', 'Proposal'], lang: 'en-US', quickActions: ['Edit', 'Clone'], relatedLists: ['Quotes'] },
+      url: 'https://shop.example.test/orders/1042',
+      context: { path: '/orders/1042', pageTitle: 'Acme - 200 Widgets | Shop', heading: 'Acme - 200 Widgets', breadcrumb: ['Orders', 'Acme - 200 Widgets'], activeTab: 'Details', recordId: '1042', lang: 'en-US', actions: ['Edit', 'Clone'], sections: ['Contacts', 'Quotes'] },
       fields: [
-        { label: 'Opportunity Name', apiName: 'Name', required: true, readOnly: false, value: 'Acme - 200 Widgets' },
-        { label: 'Probability (%)', apiName: 'Probability', required: false, readOnly: true, value: '20' },
+        { label: 'Order Name', name: 'name', required: true, readOnly: false, value: 'Acme - 200 Widgets' },
+        { label: 'Probability (%)', name: 'probability', required: false, readOnly: true, value: '20' },
       ],
       buttons: ['Edit', 'Clone', 'Delete'],
-      links: [{ text: 'Acme Corp', href: '/lightning/r/Account/001Hn00000AbCdEIAV/view' }],
+      links: [{ text: 'Acme Corp', href: '/customers/2077' }],
     }],
   };
 }
@@ -67,9 +67,9 @@ test('GEN-04 prompt states exact count, consecutive ids, distribution and enums 
   const rec = sampleRecording();
   const p = buildTestCasePrompt({
     events: rec.events,
-    context: { orgType: 'Sandbox', ...rec.snapshots[0].context },
+    context: rec.snapshots[0].context,
     snapshots: rec.snapshots,
-    packs: effectivePacks().filter((x) => x.id === 'core-lightning'),
+    packs: effectivePacks().filter((x) => x.id === 'forms-validation'),
     promptMode: 'custom',
     customPrompt: 'Use the team naming convention "TC - <object> - <action>".',
     options: { language: 'US English', maxCases: 12, coverage: ['Functional', 'Negative', 'Boundary'], priorities: ['High', 'Medium', 'Low'], detail: 'standard' },
@@ -94,7 +94,7 @@ test('GEN-04 / REC-11 at most 300 steps are sent', () => {
 
 test('GEN-04 steps list frames, shadow hosts, masking and locators', () => {
   const text = formatSteps(sampleRecording().events.slice(6, 8));
-  assert.match(text, /frame iframe\[title="Quote Line Editor"\]/);
+  assert.match(text, /frame iframe\[title="Cart editor"\]/);
   assert.match(text, /shadow c-secret-note \(closed\)/);
 });
 
@@ -103,45 +103,41 @@ test('SEC-02 / GEN-01 generation request masks emails before sending, keeps reco
   const req = buildGenerationRequest(settings, sampleRecording());
   assert.doesNotMatch(req.user, /jane@acme\.com/);
   assert.match(req.user, /<EMAIL_1>/);
-  assert.match(req.user, /006Hn00000AbCdEIAV/);
+  assert.match(req.user, /1042/);
   assert.equal(req.maskedValues, 1);
   assert.equal(req.options.maxCases, 15);
   assert.ok(req.estimate.inputTokens > 0);
 });
 
-test('SF-04 user corrections override detected context', () => {
+test('SF-04 decision 163 (item 11) the page context in one order, empty parts left out; user corrections win', () => {
+  assert.deepEqual(contextRows(sampleRecording().snapshots[0].context), [
+    ['Path', '/orders/1042'], ['Page title', 'Acme - 200 Widgets | Shop'], ['Main heading', 'Acme - 200 Widgets'], ['Breadcrumb', 'Orders > Acme - 200 Widgets'],
+    ['Active tab', 'Details'], ['Record ID', '1042'], ['UI language', 'en-US'], ['Page actions', 'Edit, Clone'], ['Sections', 'Contacts, Quotes'],
+  ]);
+  assert.deepEqual(contextRows({ path: '/', breadcrumb: [], actions: [] }), [['Path', '/']]);
+  assert.deepEqual(contextRows(null), []);
   const rec = sampleRecording();
-  rec.contextOverride = { objectApiName: 'SBQQ__Quote__c', recordName: 'Q-00042' };
+  rec.contextOverride = { heading: 'Order 1042', breadcrumb: 'Shop > Orders' };
   const req = buildGenerationRequest(defaultSettings(), rec);
-  assert.equal(req.context.objectApiName, 'SBQQ__Quote__c');
-  assert.match(req.user, /Object: SBQQ__Quote__c/);
-  assert.match(req.user, /Record name: Q-00042/);
+  assert.match(req.user, /- Main heading: Order 1042\n- Breadcrumb: Shop > Orders\n/);
 });
 
-test('SF-09 every prompt pack is at most 1,500 characters and covers section 7.1', () => {
-  assert.equal(DEFAULT_PACKS.length, 10);
+test('SF-09 decision 163 (item 6) six general packs of at most 1,500 characters, each with its own areas', () => {
   const packs = effectivePacks();
   for (const p of packs) assert.ok(p.text.length <= PROMPT_PACK_MAX, `${p.name} is ${p.text.length} characters`);
   const byId = Object.fromEntries(packs.map((p) => [p.id, p.text]));
-  // Section 7.1 areas (one or more terms per area), plus the owner's per-pack changes (decision 12).
   const areas = {
-    'core-lightning': [/clone and delete/, /required fields/, /validation rules/, /record types and page layouts/, /inline edit/, /list views and filters/, /related lists/, /\bPath\b/, /field-level security and sharing/, /duplicate rules/, /the toast message/, /field values after save/, /validation or error text shown/],
-    'sales-cloud': [/lead conversion/, /stages and probability/, /price books/, /forecasting fields/, /Use the exact stage names, field labels, picklist values, and statuses shown in the recording\./],
-    'service-cloud': [/case creation and assignment/, /escalation/, /entitlements and milestones/, /case comments and emails/, /case feed activity/, /omni-channel routing/, /case closure/],
-    'cpq-quote-lifecycle': [/quote creation from an opportunity/, /primary quote/, /synchronization/, /quote status/, /ordering/, /contracting/],
-    'cpq-products-bundles': [/Product Selection/, /bundle features and options/, /option min and max/, /dependencies/, /configuration attributes/, /^ {2}- Validation:/m, /^ {2}- Selection:/m, /^ {2}- Alert:/m, /^ {2}- Filter:/m],
-    'cpq-pricing': [/List Price, Special Price, Prorated List Price, Regular Price, Customer Price, Partner Price, Net Price/, /SBQQ__ListPrice__c through SBQQ__NetPrice__c/, /price rules/, /range vs slab, volume vs term/, /block pric/, /contracted prices/, /percent vs amount/, /partner and distributor discounts/, /markup/, /rounding/, /Compute expected values only when sufficient inputs are visible in the recording\./],
-    'cpq-subscriptions': [/subscription term/, /start and end dates/, /proration/, /MDQ \(segmented\)/, /Only calculate proration when the required term or date inputs are visible\./],
-    'cpq-amend-renew': [/co-termination to the contract end date/, /delta lines/, /renewal quote and opportunity/, /renewal uplift/, /renewal pricing method/, /resulting quantities, dates, pricing, and subscription impacts/],
-    'cpq-approvals-docs': [/Advanced Approvals/, /quote templates and document generation/, /e-signature/, /rejection and resubmission/],
-    'revenue-cloud': [/^- Product configuration:/m, /^- Pricing procedures:/m, /^- Transaction Line Editor:/m, /^- Ramp deals:/m, /^- Asset lifecycle changes:/m, /^- Orders:/m, /^- Billing:/m, /amend, renew and cancel/],
+    'forms-validation': [/required and optional fields/, /formats, lengths and limits/, /unsaved changes/, /one submit creates one record/],
+    'search-filter-tables': [/sorting by column/, /paging/, /empty state/, /result count/],
+    'cart-checkout': [/quantities and their limits/, /discount code/, /refused payment/, /line totals and order total/],
+    'login-sessions': [/wrong or missing credentials/, /password reset/, /Never write a real password or token/],
+    'file-uploads': [/type/, /size/],
+    'roles-permissions': [/role/, /permission|access/],
   };
-  assert.deepEqual(Object.keys(areas).sort(), Object.keys(byId).sort());
+  assert.deepEqual(Object.keys(byId), Object.keys(areas));
   for (const [id, res] of Object.entries(areas)) for (const re of res) assert.match(byId[id], re, `${id} misses ${re}`);
-  // CPQ: Quote lifecycle follows the user flow.
-  const order = ['quote creation', 'primary quote', 'synchronization', 'quote status', 'ordering', 'contracting'].map((t) => byId['cpq-quote-lifecycle'].indexOf(t));
-  assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  const edited = effectivePacks({ 'sales-cloud': { text: 'X' } }).find((p) => p.id === 'sales-cloud');
+  assert.doesNotMatch(JSON.stringify(packs), /Salesforce|Lightning|CPQ|\bpicklist|\bprofile\b|permission set/i);
+  const edited = effectivePacks({ 'cart-checkout': { text: 'X' } }).find((p) => p.id === 'cart-checkout');
   assert.equal(edited.body, 'X');
   assert.equal(edited.text, `X\n${PACK_EVIDENCE_CLAUSE}`, 'decision 26: the clause is added to an edited pack too');
 });
@@ -159,7 +155,7 @@ test('SF-09 every prompt pack follows the decision 12 structure and ends with th
     assert.doesNotMatch(t, /\([^)]*,[^)]*,[^)]*,[^)]*\)/, `${p.name} has a long parenthetical list; use bullets`);
   }
   // Owner decision 26: exact wording, read-only.
-  assert.equal(PACK_EVIDENCE_CLAUSE, 'Only generate tests for functionality that is visible, executed, or clearly evidenced in the recording. Do not infer configuration, metadata, permissions, workflows, package customizations, or business rules that are not shown.');
+  assert.equal(PACK_EVIDENCE_CLAUSE, 'Only generate tests for functionality that is visible, executed, or clearly evidenced in the recording. Do not infer configuration, permissions, workflows, integrations, or business rules that are not shown.');
   for (const p of DEFAULT_PACKS) assert.ok(!p.body.includes(PACK_EVIDENCE_CLAUSE), `${p.name}: the clause is not part of the editable body`);
 });
 
@@ -180,9 +176,9 @@ test('TOOL-04 packs round-trip through Markdown without the clause; bad packs ar
   const packs = effectivePacks({}, [{ id: 'custom-a', name: 'Team A', body: 'Focus on:\n- approvals\n## not a heading inside? no' }]);
   const md = packsToMarkdown(packs.slice(-2));
   assert.ok(!md.includes(PACK_EVIDENCE_CLAUSE));
-  assert.match(md, /^## Revenue Cloud Advanced$/m);
+  assert.match(md, /^## Roles and permissions$/m);
   const back = packsFromMarkdown(md);
-  assert.deepEqual(back.packs.map((p) => p.name), ['Revenue Cloud Advanced', 'Team A', 'not a heading inside? no'].slice(0, back.packs.length));
+  assert.deepEqual(back.packs.map((p) => p.name), ['Roles and permissions', 'Team A', 'not a heading inside? no'].slice(0, back.packs.length));
   assert.equal(back.packs[0].body, stripClause(packs.at(-2).body));
   const bad = packsFromMarkdown(`## Huge\n${'x'.repeat(PACK_BODY_MAX + 5)}\n## Empty\n\n## Fine\nFocus on: x\n${PACK_EVIDENCE_CLAUSE}`);
   assert.deepEqual(bad.packs, [{ name: 'Fine', body: 'Focus on: x' }]);
@@ -261,51 +257,31 @@ test('GEN-02 the built-in prompt can be built without a recording, for the Advan
 function depthRecording() {
   const r = sampleRecording();
   r.events.splice(2, 0, { type: 'note', text: 'Discount above 50% needs approval', framePath: [] });
-  r.story = { text: 'As a sales rep I want to create opportunities.\nAC1: Required fields are enforced\nAC2: Stage is saved' };
-  r.runningUser = { profile: 'Sales User', permissionSets: 'CPQ User', role: '' };
+  r.story = { text: 'As a sales rep I want to create orders.\nAC1: Required fields are enforced\nAC2: Stage is saved' };
+  r.runningUser = { role: 'Sales manager' };
   return r;
 }
 
-const METADATA = [{
-  key: 'acme--uat.sandbox.lightning.force.com|Opportunity',
-  object: { name: 'Opportunity', label: 'Opportunity' },
-  fields: [
-    { name: 'Name', label: 'Opportunity Name', type: 'string', length: 120, nillable: false, createable: true, updateable: true, defaultedOnCreate: false, calculated: false, picklistValues: [], precision: null, scale: null, referenceTo: [] },
-    { name: 'StageName', label: 'Stage', type: 'picklist', length: 255, nillable: false, createable: true, updateable: true, defaultedOnCreate: false, calculated: false, picklistValues: [{ value: 'Prospecting', label: 'Prospecting' }, { value: 'Qualification', label: 'Qualification' }], precision: null, scale: null, referenceTo: [] },
-    { name: 'Discount__c', label: 'Discount', type: 'percent', length: null, nillable: true, createable: true, updateable: true, defaultedOnCreate: false, calculated: false, picklistValues: [], precision: 5, scale: 2, referenceTo: [] },
-    { name: 'Other__c', label: 'Other', type: 'string', length: 10, nillable: true, createable: true, updateable: true, defaultedOnCreate: false, calculated: false, picklistValues: [], precision: null, scale: null, referenceTo: [] },
-  ],
-  validationRules: 'Discount__c must not exceed 50 without approval.',
-  priceRules: '',
-  selected: ['Discount__c'],
-}, {
-  key: 'acme--uat.sandbox.lightning.force.com|Account', object: { name: 'Account', label: 'Account' }, fields: [], validationRules: '', priceRules: '', selected: [],
-}];
-
-test('GEN-10 SF-08 SF-10 REC-07 prompt with story, criteria, running user, metadata rules and notes (snapshot)', () => {
+test('GEN-10 SF-10 REC-07 prompt with story, criteria, user role and notes (snapshot)', () => {
   const s = defaultSettings();
   s.generation.maxCases = 5;
-  const req = buildGenerationRequest(s, depthRecording(), { metadata: METADATA });
+  const req = buildGenerationRequest(s, depthRecording());
   assert.deepEqual(req.criteria.map((c) => c.id), ['AC-1', 'AC-2']);
-  assert.deepEqual(req.metadata, [{ object: 'Opportunity', sent: 3, total: 4, dropped: [] }]);
   assert.match(req.system, /"acceptanceCriteria" lists the ids/);
-  assert.match(req.user, /## Running user\n- Profile: Sales User\n- Permission sets: CPQ User/);
+  assert.match(req.user, /## User role\n- Sales manager/);
   assert.match(req.user, /3\. Tester note: Discount above 50% needs approval/);
-  assert.match(req.user, /- Opportunity Name \(Name, string 120\): required on create; boundaries: 120 characters/);
-  assert.ok(!req.user.includes('Other__c'), 'unobserved, optional, unselected fields are not sent (decision 23)');
-  assert.ok(!req.user.includes('### Account'), 'objects outside the recording are not sent');
   golden('prompt-testcases-depth.system.txt', req.system);
   golden('prompt-testcases-depth.user.txt', req.user);
 });
 
 test('GEN-10 uncovered-criteria run: one case per criterion, IDs continue, existing titles listed', () => {
   const s = defaultSettings();
-  const req = buildGenerationRequest(s, depthRecording(), { focus: { criteria: ['AC-2'], avoidTitles: ['Create an opportunity'], startId: 16 } });
+  const req = buildGenerationRequest(s, depthRecording(), { focus: { criteria: ['AC-2'], avoidTitles: ['Create an order'], startId: 16 } });
   assert.equal(req.options.maxCases, 1);
   assert.equal(req.startId, 16);
   assert.match(req.system, /IDs are consecutive: TC-016 to TC-016/);
   assert.match(req.system, /which no case covers yet: AC-2/);
-  assert.match(req.user, /## Cases that already exist \(do not repeat these\)\n- Create an opportunity/);
+  assert.match(req.user, /## Cases that already exist \(do not repeat these\)\n- Create an order/);
 });
 
 test('GEN-04 without a story the system prompt has no criteria rule (goldens unchanged)', () => {
@@ -322,26 +298,26 @@ test('GEN-06 batch 2 of 2: own ID range and distribution slice, earlier titles l
   assert.equal(all.batches.length, 2);
   assert.equal(all.estimate.calls, 2);
   assert.equal(all.estimate.inputTokens, all.batches[0].estimate.inputTokens + all.batches[1].estimate.inputTokens);
-  const req = buildGenerationRequest(s, sampleRecording(), { batchIndex: 1, avoidTitles: ['Create an opportunity with all required fields'] });
+  const req = buildGenerationRequest(s, sampleRecording(), { batchIndex: 1, avoidTitles: ['Create an order with all required fields'] });
   assert.match(req.system, /This is batch 2 of 2 of one suite/);
   assert.match(req.system, /Return exactly 6 test cases/);
   assert.match(req.system, /IDs are consecutive: TC-007 to TC-012/);
-  assert.match(req.user, /## Cases that already exist \(do not repeat these\)\n- Create an opportunity with all required fields/);
+  assert.match(req.user, /## Cases that already exist \(do not repeat these\)\n- Create an order with all required fields/);
   assert.match(req.user, /Generate exactly 6 test cases \(TC-007 to TC-012\)/);
   golden('prompt-testcases-batch2.system.txt', req.system);
   golden('prompt-testcases-batch2.user.txt', req.user);
 });
 
-test('GEN-03 section toggles remove the snapshot, metadata and prompt pack sections', () => {
+test('GEN-03 section toggles remove the snapshot and prompt pack sections', () => {
   const s = defaultSettings();
   s.generation.maxCases = 5;
   const on = buildGenerationRequest(s, sampleRecording());
   assert.match(on.user, /## Page snapshot 1 of 1/);
   assert.match(on.user, /## Focus areas \(prompt packs\)/);
-  s.generation.sections = { snapshot: false, metadata: false, packs: false };
+  s.generation.sections = { snapshot: false, packs: false };
   const off = buildGenerationRequest(s, sampleRecording());
   assert.doesNotMatch(off.user, /## Page snapshot/);
   assert.doesNotMatch(off.user, /## Focus areas/);
-  assert.deepEqual(off.sections, { snapshot: false, metadata: false, packs: false, errors: true });
+  assert.deepEqual(off.sections, { snapshot: false, packs: false, errors: true });
   assert.ok(off.estimate.inputTokens < on.estimate.inputTokens);
 });

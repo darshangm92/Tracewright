@@ -2,10 +2,10 @@
 // state (STORAGE_KEYS.milestones): clearing the recording or the results never unticks them. Each milestone is stored
 // only from state the worker checks itself; none is fabricated from guesses about earlier activity.
 import { STORAGE_KEYS, DEFAULT_MODELS } from '../shared/constants.js';
-import { sfUrl } from '../shared/dual.js';
-import { initialMilestones, withMilestone, SUPPORTED_ORG_TYPES, MIN_RECORDED_STEPS } from '../shared/onboarding.js';
+import { siteProblem } from './sites.js';
+import { initialMilestones, withMilestone, MIN_RECORDED_STEPS } from '../shared/onboarding.js';
 import { availableModels, isLocalModel } from '../shared/local-model.js';
-import { getLocal, setLocal, serial, getSettings, effectiveSfConfig, allKeyStatus } from './store.js';
+import { getLocal, setLocal, serial, getSettings, allKeyStatus } from './store.js';
 import { idbCount, STORES } from './idb.js';
 
 async function countOrNull(store) {
@@ -67,16 +67,16 @@ export async function generationDone() {
 
 /**
  * UX-02 steps 1 and 3, asked by the panel when it sees them live; checked here again before storing.
- * - 'org': the tab is on a Sandbox, Developer, scratch or Trailhead org.
- * - 'provider': a Groq key is saved, or the local provider is on and its model list is loaded.
+ * - 'site': the tab shows a page that can be recorded (a local page or an allowed test site).
+ * - 'provider': a cloud provider's key is saved, or the local provider is on and its model list is loaded.
  * @param {{id:string, tabId?:number}} msg
  */
 export async function markFromPanel(msg) {
-  if (msg.id === 'org') {
+  if (msg.id === 'site') {
     let url = '';
     try { url = (await chrome.tabs.get(Number(msg.tabId))).url || ''; } catch { url = ''; }
-    const org = sfUrl.detectOrg(url, effectiveSfConfig(await getSettings()));
-    if (!SUPPORTED_ORG_TYPES.includes(org.orgType)) return { ok: false, error: 'This tab is not on a supported org.' };
+    const problem = await siteProblem(url);
+    if (problem) return { ok: false, error: problem };
   } else if (msg.id === 'provider') {
     const settings = await getSettings();
     const local = availableModels(null, await getLocal(STORAGE_KEYS.localModels), settings, DEFAULT_MODELS).some(isLocalModel);

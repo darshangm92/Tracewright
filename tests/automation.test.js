@@ -2,20 +2,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FRAMEWORKS, LANGUAGE_INFO, REFERENCE_MAX } from '../shared/constants.js';
-import { defaultSettings, mergeSettings, effectiveSfConfig } from '../shared/settings.js';
-import { sfConfig, masking } from '../shared/dual.js';
+import { defaultSettings, mergeSettings, effectiveSiteConfig } from '../shared/settings.js';
+import { siteConfig, masking } from '../shared/dual.js';
 import { validate, AUTOMATION_SCHEMA } from '../shared/schema.js';
 import {
   isLoginEvent, splitLoginSteps, withoutLoginSnapshots, codeIssues, todoComments, gapHasTodo, ensureGapTodos, missingCases, processAutomation,
   mergeRuns, filesForMode, filesToMarkdown, fallbackScriptName,
 } from '../shared/automation.js';
 import { nativeFilename, classNameIn, scriptBaseName } from '../shared/exporters/filenames.js';
-import { buildAutomationPrompt, SELENIUM_HELPERS, formatAutomationStep } from '../background/prompts/automation.js';
+import { buildAutomationPrompt, SELENIUM_HELPERS, formatAutomationStep, loginFormLines } from '../background/prompts/automation.js';
 import { buildAutomationRequest, automationTarget, expectedAutomationTokens } from '../background/automate-input.js';
 import { automationFromText } from '../background/parse-automation.js';
 import { buildGenerationRequest } from '../background/generate-input.js';
 import { buildReviewRequest } from '../background/quality-input.js';
-import { buildDataSetupRequest } from '../background/datasetup-input.js';
 import { buildBugRequest } from '../background/bug-input.js';
 import { AUTHENTICATED_PRECONDITION } from '../background/prompts/testcases.js';
 import { locatorHint } from '../shared/locator-hints.js';
@@ -23,37 +22,37 @@ import { mockAutomation } from '../e2e/mock-groq.mjs';
 import { golden } from './helpers.js';
 
 const PAIRS = Object.entries(FRAMEWORKS).flatMap(([fw, f]) => f.languages.map((l) => [fw, l]));
-const HOST = 'https://acme--uat.sandbox.lightning.force.com';
+const HOST = 'https://shop.example.test';
 const cand = (o) => ({ matchCount: 1, totalCount: 1, ...o });
 
 function recording() {
   return {
     id: 'rec-1',
-    org: { host: 'acme--uat.sandbox.lightning.force.com', orgType: 'Sandbox' },
+    site: { host: 'shop.example.test', origin: 'https://shop.example.test', kind: 'site' },
     lang: 'en-US',
     events: [
-      { type: 'navigate', url: 'https://acme--uat.sandbox.my.salesforce.com/', target: null, framePath: [] },
-      { type: 'change', url: 'https://acme--uat.sandbox.my.salesforce.com/', value: 'qa.user@acme.com', target: { tag: 'input', id: 'username', candidates: [] }, framePath: [] },
-      { type: 'change', url: 'https://acme--uat.sandbox.my.salesforce.com/', value: '<MASKED>', masked: true, target: { tag: 'input', id: 'password', candidates: [] }, framePath: [] },
-      { type: 'click', url: 'https://acme--uat.sandbox.my.salesforce.com/', target: { tag: 'input', id: 'Login', candidates: [] }, framePath: [] },
-      { type: 'navigate', url: `${HOST}/lightning/o/Opportunity/new`, target: null, framePath: [] },
-      { type: 'change', url: `${HOST}/lightning/o/Opportunity/new`, value: 'Acme - 200 Widgets', target: { tag: 'input', role: 'textbox', label: 'Opportunity Name', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Opportunity Name', exact: true }), cand({ strategy: 'name', value: 'Name', css: 'input[name="Name"]' })] }, framePath: [] },
-      { type: 'change', url: `${HOST}/lightning/o/Opportunity/new`, value: 'jane@acme.com', target: { tag: 'input', role: 'textbox', label: 'Contact Email', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Contact Email', exact: true })] }, framePath: [] },
-      { type: 'click', url: `${HOST}/lightning/o/Opportunity/new`, target: { tag: 'button', role: 'combobox', accessibleName: 'Stage', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'combobox', name: 'Stage', exact: true })] }, framePath: [] },
-      { type: 'click', url: `${HOST}/lightning/o/Opportunity/new`, target: { tag: 'div', role: 'option', accessibleName: 'Qualification', text: 'Qualification', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'option', name: 'Qualification', exact: true })] }, framePath: [] },
-      { type: 'check', url: `${HOST}/lightning/o/Opportunity/new`, checked: true, target: { tag: 'input', role: 'checkbox', label: 'Private', checkState: 'checked', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Private', exact: true }), cand({ strategy: 'name', value: 'IsPrivate', css: 'input[name="IsPrivate"]' })] }, framePath: [] },
-      { type: 'change', url: `${HOST}/apex/sbqq__sb`, value: '12', target: { tag: 'input', shadowPath: [], candidates: [cand({ strategy: 'attr', attr: 'field', value: 'SBQQ__Quantity__c', css: '[field="SBQQ__Quantity__c"]', ancestor: true, inner: 'input', matchCount: 2, totalCount: 2 })] }, framePath: [{ selector: 'iframe[name="sb-frame"]', shadowPath: [] }] },
-      { type: 'change', url: `${HOST}/lightning/o/Opportunity/new`, value: 'note', target: { tag: 'textarea', label: 'Private Note', shadowPath: [{ host: 'c-secret-note', tag: 'c-secret-note', closed: true }], candidates: [cand({ strategy: 'label', value: 'Private Note' })] }, framePath: [] },
-      { type: 'click', url: `${HOST}/lightning/o/Opportunity/new`, target: { tag: 'button', text: 'Save', accessibleName: 'Save', ariaLabel: '', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'button', name: 'Save', exact: true, totalCount: 2 }), cand({ strategy: 'testid', attr: 'data-testid', value: 'save-opportunity', css: '[data-testid="save-opportunity"]' })] }, framePath: [] },
-      { type: 'observe', kind: 'spinner', auto: true, durationMs: 820, selector: 'lightning-spinner', target: null },
-      { type: 'observe', kind: 'toast', auto: true, variant: 'success', text: 'Opportunity "Acme - 200 Widgets" was created.', selector: '.slds-notify_toast', target: null },
-      { type: 'assert', assertType: 'textEquals', expected: 'Qualification', auto: false, target: { tag: 'span', text: 'Qualification', shadowPath: [], candidates: [cand({ strategy: 'text', value: 'Qualification', tag: 'span' })] }, framePath: [] },
-      { type: 'assert', assertType: 'urlContains', expected: '/lightning/r/Opportunity/', auto: false, target: null, framePath: [] },
+      { type: 'navigate', url: `${HOST}/account`, target: null, framePath: [] },
+      { type: 'change', url: `${HOST}/account`, value: 'qa.user@acme.com', target: { tag: 'input', inputType: 'email', role: 'textbox', id: 'user', label: 'E-mail', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'textbox', name: 'E-mail', exact: true }), cand({ strategy: 'id', value: 'user', css: '#user' })] }, framePath: [] },
+      { type: 'change', url: `${HOST}/account`, value: '<MASKED>', masked: true, target: { tag: 'input', inputType: 'password', id: 'pw', label: 'Password', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Password', exact: true }), cand({ strategy: 'id', value: 'pw', css: '#pw' })] }, framePath: [] },
+      { type: 'click', url: `${HOST}/account`, target: { tag: 'button', role: 'button', accessibleName: 'Sign in', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'button', name: 'Sign in', exact: true })] }, framePath: [] },
+      { type: 'navigate', url: `${HOST}/orders/new`, target: null, framePath: [] },
+      { type: 'change', url: `${HOST}/orders/new`, value: 'Acme - 200 Widgets', target: { tag: 'input', role: 'textbox', label: 'Order Name', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Order Name', exact: true }), cand({ strategy: 'name', value: 'Name', css: 'input[name="Name"]' })] }, framePath: [] },
+      { type: 'change', url: `${HOST}/orders/new`, value: 'jane@acme.com', target: { tag: 'input', role: 'textbox', label: 'Contact Email', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Contact Email', exact: true })] }, framePath: [] },
+      { type: 'click', url: `${HOST}/orders/new`, target: { tag: 'button', role: 'combobox', accessibleName: 'Stage', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'combobox', name: 'Stage', exact: true })] }, framePath: [] },
+      { type: 'click', url: `${HOST}/orders/new`, target: { tag: 'div', role: 'option', accessibleName: 'Confirmed', text: 'Confirmed', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'option', name: 'Confirmed', exact: true })] }, framePath: [] },
+      { type: 'check', url: `${HOST}/orders/new`, checked: true, target: { tag: 'input', role: 'checkbox', label: 'Private', checkState: 'checked', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Private', exact: true }), cand({ strategy: 'name', value: 'IsPrivate', css: 'input[name="IsPrivate"]' })] }, framePath: [] },
+      { type: 'change', url: `${HOST}/cart`, value: '12', target: { tag: 'input', shadowPath: [], candidates: [cand({ strategy: 'attr', attr: 'data-field', value: 'quantity', css: '[data-field="quantity"]', ancestor: true, inner: 'input', matchCount: 2, totalCount: 2 })] }, framePath: [{ selector: 'iframe[name="cart-frame"]', shadowPath: [] }] },
+      { type: 'change', url: `${HOST}/orders/new`, value: 'note', target: { tag: 'textarea', label: 'Private Note', shadowPath: [{ host: 'c-secret-note', tag: 'c-secret-note', closed: true }], candidates: [cand({ strategy: 'label', value: 'Private Note' })] }, framePath: [] },
+      { type: 'click', url: `${HOST}/orders/new`, target: { tag: 'button', text: 'Save', accessibleName: 'Save', ariaLabel: '', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'button', name: 'Save', exact: true, totalCount: 2 }), cand({ strategy: 'testid', attr: 'data-testid', value: 'save-order', css: '[data-testid="save-order"]' })] }, framePath: [] },
+      { type: 'observe', kind: 'spinner', auto: true, durationMs: 820, selector: '[role="progressbar"]', target: null },
+      { type: 'observe', kind: 'toast', auto: true, variant: 'success', text: 'Order "Acme - 200 Widgets" was created.', selector: '[role="status"]', target: null },
+      { type: 'assert', assertType: 'textEquals', expected: 'Confirmed', auto: false, target: { tag: 'span', text: 'Confirmed', shadowPath: [], candidates: [cand({ strategy: 'text', value: 'Confirmed', tag: 'span' })] }, framePath: [] },
+      { type: 'assert', assertType: 'urlContains', expected: '/orders/', auto: false, target: null, framePath: [] },
       { type: 'click', ignored: true, target: { tag: 'button', accessibleName: 'Ignored', candidates: [] }, framePath: [] },
     ],
     snapshots: [{
-      context: { pageType: 'new-record', objectApiName: 'Opportunity', lang: 'en-US' },
-      fields: [{ label: 'Opportunity Name', apiName: 'Name', required: true, readOnly: false, value: '' }],
+      context: { path: '/orders/new', heading: 'New Order', lang: 'en-US' },
+      fields: [{ label: 'Order Name', name: 'Name', required: true, readOnly: false, value: '' }],
     }],
   };
 }
@@ -62,10 +61,10 @@ function results() {
   return {
     id: 'run-1',
     recordingId: 'rec-1',
-    context: { objectApiName: 'Opportunity', pageType: 'new-record' },
+    context: { path: '/orders/new', heading: 'New Order' },
     maskMap: [{ placeholder: '<EMAIL_1>', value: 'jane@acme.com' }],
     testCases: [
-      { id: 'TC-001', title: 'Create an opportunity with the recorded values', type: 'Functional', priority: 'High', preconditions: ['User can create opportunities'], dataSetup: [], testData: ['Contact Email = <EMAIL_1>'], steps: [{ step: 1, action: 'Enter "Acme - 200 Widgets" in "Opportunity Name"', expected: 'The value is shown' }, { step: 2, action: 'Click "Save"', expected: 'Toast "Opportunity "Acme - 200 Widgets" was created." appears' }], expectedResult: 'The opportunity is saved' },
+      { id: 'TC-001', title: 'Create an order with the recorded values', type: 'Functional', priority: 'High', preconditions: ['User can create orders'], dataSetup: [], testData: ['Contact Email = <EMAIL_1>'], steps: [{ step: 1, action: 'Enter "Acme - 200 Widgets" in "Order Name"', expected: 'The value is shown' }, { step: 2, action: 'Click "Save"', expected: 'Toast "Order "Acme - 200 Widgets" was created." appears' }], expectedResult: 'The order is saved' },
       { id: 'TC-002', title: 'Save is blocked without a name', type: 'Negative', priority: 'Medium', preconditions: [], dataSetup: [], testData: [], steps: [{ step: 1, action: 'Click "Save"', expected: 'Error "Complete this field."' }], expectedResult: 'The record is not saved' },
       { id: 'TC-003', title: 'Not selected', type: 'Functional', priority: 'Low', steps: [{ step: 1, action: 'x', expected: 'y' }], expectedResult: 'z' },
     ],
@@ -96,7 +95,7 @@ test('AUTO-01 every framework and language has default conventions, comment synt
 
 test('AUTO-01 AUTO-05 decision 16 automation settings: defaults, merge, invalid pair falls back to the default', () => {
   const d = defaultSettings().automation;
-  assert.deepEqual(d, { framework: 'playwright', language: 'TypeScript', loginStrategy: 'frontdoor', valueMode: 'masked', references: {}, structure: 'single', dataDriven: false });
+  assert.deepEqual(d, { framework: 'playwright', language: 'TypeScript', loginStrategy: 'session', valueMode: 'masked', references: {}, structure: 'single', dataDriven: false });
   const m = mergeSettings({ automation: { framework: 'selenium' } });
   assert.equal(m.automation.framework, 'selenium');
   assert.equal(m.automation.valueMode, 'masked');
@@ -107,34 +106,51 @@ test('AUTO-01 AUTO-05 decision 16 automation settings: defaults, merge, invalid 
 
 // ------------------------------------------------------------------ AUTO-05
 
-test('AUTO-05 login steps: login URLs, the login form on a My Domain root, and the navigation to it', () => {
-  const login = sfConfig.login;
-  assert.equal(isLoginEvent({ type: 'navigate', url: 'https://login.salesforce.com/' }, login), true);
-  assert.equal(isLoginEvent({ type: 'navigate', url: 'https://test.salesforce.com/?locale=us' }, login), true);
-  assert.equal(isLoginEvent({ type: 'navigate', url: `${HOST}/secur/frontdoor.jsp?sid=x` }, login), true);
-  assert.equal(isLoginEvent({ type: 'change', url: 'https://acme.my.salesforce.com/', target: { id: 'username' } }, login), true);
-  assert.equal(isLoginEvent({ type: 'change', url: 'https://acme.my.salesforce.com/', target: { id: 'Name' } }, login), false);
-  assert.equal(isLoginEvent({ type: 'change', url: `${HOST}/lightning/o/Opportunity/new`, target: { id: 'username' } }, login), false);
-  assert.equal(isLoginEvent({ type: 'navigate', url: `${HOST}/lightning/page/home` }, login), false);
+test('AUTO-05 login pages by address: common paths and hash routes, whole words only', () => {
+  const login = siteConfig.login;
+  const at = (path) => isLoginEvent({ type: 'navigate', url: `${HOST}${path}` }, login);
+  for (const p of ['/login', '/log-in?next=/', '/users/sign-in', '/signin/', '/SSO/start', '/oauth2/authorize', '/#/login', '/login.html', '/app/logon']) assert.equal(at(p), true, p);
+  for (const p of ['/', '/orders', '/login-history', '/blogin', '/authors', '/orders?from=/login', '/#top']) assert.equal(at(p), false, p);
+  assert.equal(isLoginEvent({ type: 'navigate' }, login), false);
+});
+
+test('AUTO-05 login steps by the form: one password field, the name before it, the click after it, the navigation to it', () => {
+  const login = siteConfig.login;
   const split = splitLoginSteps(recording().events, login);
-  assert.equal(split.removed.length, 4, 'the root navigation, username, password and Login');
+  assert.equal(split.removed.length, 4, 'the navigation, the e-mail, the password and Sign in');
   assert.deepEqual(split.typedValues, ['qa.user@acme.com'], 'masked values are not kept');
-  assert.equal(split.kept[0].url, `${HOST}/lightning/o/Opportunity/new`);
+  assert.equal(split.kept[0].url, `${HOST}/orders/new`);
+  assert.deepEqual([split.form.username.target.id, split.form.password.target.id, split.form.submit.target.accessibleName], ['user', 'pw', 'Sign in']);
+
+  const pw = (id) => ({ type: 'change', url: `${HOST}/account`, value: '<MASKED>', masked: true, target: { tag: 'input', inputType: 'password', id }, framePath: [] });
+  const text = (id, value = id) => ({ type: 'change', url: `${HOST}/account`, value, target: { tag: 'input', inputType: 'text', id }, framePath: [] });
+  const save = { type: 'click', url: `${HOST}/account`, target: { tag: 'button', id: 'save' }, framePath: [] };
+  assert.equal(splitLoginSteps([text('user'), pw('new'), pw('again'), save], login).removed.length, 0, 'a sign-up or a password change is a journey, not a login');
+  assert.equal(splitLoginSteps([text('first'), text('last'), text('mail'), pw('pw'), save], login).removed.length, 0, 'neither is a longer form with a password');
+  // Found with the user guide's New Order journey: a drop-down between the fields hid the ones before it.
+  const click = (role, accessibleName) => ({ type: 'click', url: `${HOST}/account`, target: { tag: 'button', role, accessibleName }, framePath: [] });
+  assert.equal(splitLoginSteps([text('order'), click('combobox', 'Stage'), click('option', 'Confirmed'), text('mail'), pw('pw'), save], login).removed.length, 0, 'nor one whose fields are split by a drop-down');
+  assert.equal(splitLoginSteps([text('mail'), pw('pw'), text('city'), text('zip'), save], login).removed.length, 0, 'nor one that goes on after the password');
+  assert.equal(splitLoginSteps([click('combobox', 'Company'), click('option', 'Acme'), text('user'), pw('pw'), save], login).removed.length, 3, 'a company list above the name is still a login');
+  const enter = splitLoginSteps([text('user'), pw('pw'), { type: 'keydown', key: 'Enter', url: `${HOST}/account`, target: { tag: 'input', id: 'pw' } }, save], login);
+  assert.deepEqual([enter.removed.length, enter.kept.length, enter.form.submit], [3, 1, null], 'signed in with Enter; the next click is the journey');
 });
 
 test('decision 159 AUTO-05: which page snapshots are of a login page', () => {
-  const login = effectiveSfConfig(defaultSettings()).login;
+  const login = effectiveSiteConfig(defaultSettings()).login;
   const snap = (url, fields = []) => ({ url, context: {}, fields });
   const user = { label: 'Username', value: 'qa.user@acme.com' };
+  const password = { label: 'Password', value: '<MASKED>', password: true };
   const left = (snapshots, events = []) => withoutLoginSnapshots({ events, snapshots }, login).snapshots.map((s) => s.url);
-  const root = 'https://acme--uat.sandbox.my.salesforce.com/';
-  const app = `${HOST}/lightning/o/Opportunity/new`;
-  assert.deepEqual(left([snap('https://test.salesforce.com/', [user]), snap(`${HOST}/login`, [user]), snap(app)]), [app]);
-  // A My Domain root: login steps were recorded on it (a query string does not matter), or its form shows a masked field.
-  assert.deepEqual(left([snap(`${root}?ec=302`, [user]), snap(app)], recording().events), [app]);
-  assert.deepEqual(left([snap(root, [user, { label: 'Password', value: '<MASKED>' }])]), []);
-  // Not a login: a root without a login form, and a masked field on any other page.
-  assert.deepEqual(left([snap(root), snap(app, [{ label: 'Portal Password', value: '<MASKED>' }])]), [root, app]);
+  const form = `${HOST}/account`;
+  const app = `${HOST}/orders/new`;
+  assert.deepEqual(left([snap(`${HOST}/login`, [user]), snap(app)]), [app]);
+  // A login form on any address: its steps were recorded (a query string does not matter), or it is a short form.
+  const other = { label: 'x', value: '' };
+  assert.deepEqual(left([snap(`${form}?ec=302`, [user, password, other, other, other]), snap(app)], recording().events), [app]);
+  assert.deepEqual(left([snap(form, [user, password])]), []);
+  // Not a login: no password field, a password in a longer form nobody signed in with, and a new password typed twice.
+  assert.deepEqual(left([snap(form), snap(app, [password, other, other, other, other]), snap(`${HOST}/profile`, [password, password])]), [form, app, `${HOST}/profile`]);
   // Nothing to leave out: the same recording. The stored recording is never changed.
   const clean = { events: [], snapshots: [snap(app)] };
   assert.equal(withoutLoginSnapshots(clean, login), clean);
@@ -145,40 +161,64 @@ test('decision 159 AUTO-05: which page snapshots are of a login page', () => {
 });
 
 test('decision 159 decision 17: no request carries the snapshot of a login page, whatever its position', () => {
-  const loginSnap = { url: 'https://acme--uat.sandbox.my.salesforce.com/', takenAt: 1, context: { pageType: 'other', recordName: 'qa.user@acme.com' }, fields: [{ label: 'Username', value: 'qa.user@acme.com', required: true }, { label: 'Password', value: '<MASKED>' }], buttons: ['Log In to Sandbox'], links: [] };
+  const loginSnap = { url: `${HOST}/account`, takenAt: 1, context: { path: '/account', heading: 'Hello qa.user@acme.com' }, fields: [{ label: 'Username', value: 'qa.user@acme.com', required: true }, { label: 'Password', value: '<MASKED>', password: true }], buttons: ['Sign in to the shop'], links: [] };
   const s = { ...settingsFor('playwright', 'TypeScript') };
   s.masking = { ...s.masking, detectors: [] }; // the e-mail detector must not be what hides the username
   const base = recording();
-  const metadata = [{ object: { name: 'Opportunity', label: 'Opportunity' }, fields: [{ name: 'Name', label: 'Name', type: 'string' }] }];
   for (const snapshots of [[loginSnap, ...(base.snapshots || [])], [...(base.snapshots || []), loginSnap]]) {
     const rec = { ...base, snapshots };
     const run = { ...results(), recordingId: rec.id };
     const sent = {
       generate: buildGenerationRequest(s, rec),
       automate: buildAutomationRequest(s, rec, run, ['TC-001']),
-      review: buildReviewRequest(s, run, rec, 'openai/gpt-oss-20b', metadata),
-      data: buildDataSetupRequest(s, rec, run, metadata),
+      review: buildReviewRequest(s, run, rec, 'openai/gpt-oss-20b'),
       bug: buildBugRequest(s, rec, { from: 1, to: rec.events.length, description: 'It failed.' }),
     };
-    for (const [k, r] of Object.entries(sent)) assert.doesNotMatch(`${r.system}\n${r.user}`, /qa\.user@acme\.com|Log In to Sandbox|\bUsername\b/, k);
+    for (const [k, r] of Object.entries(sent)) assert.doesNotMatch(`${r.system}\n${r.user}`, /qa\.user@acme\.com|Sign in to the shop|\bUsername\b/, k);
   }
 });
 
 test('AUTO-05 the prompt never carries login steps and states the login strategy per framework', () => {
   const req = buildAutomationRequest(settingsFor('playwright', 'TypeScript'), recording(), results(), ['TC-001']);
   assert.equal(req.loginStepsRemoved, 4);
-  assert.doesNotMatch(req.user, /qa\.user@acme\.com|username/);
-  assert.match(req.system, /global setup file \(role "setup", for example global-setup\.ts\) that opens SF_FRONTDOOR_URL/);
-  assert.match(req.system, /Credentials and session URLs never appear in code/);
-  const creds = buildAutomationRequest(settingsFor('selenium', 'Python', { loginStrategy: 'credentials' }), recording(), results(), ['TC-001']);
-  assert.match(creds.system, /a login helper in the spec file, called before each test, that opens SF_LOGIN_URL and signs in with SF_USERNAME and SF_PASSWORD\./);
-  assert.match(creds.system, /\n- Salesforce login form \(starting values, verify\): username #username, password #password, submit #Login\.\n/);
+  assert.doesNotMatch(req.user, /qa\.user@acme\.com|Sign in|## Login form/);
+  assert.match(req.system, /When the environment variable APP_STORAGE_STATE is set, every test's browser context loads the Playwright storage state file it names/);
+  assert.match(req.system, /User names, passwords, tokens and cookies never appear in code/);
   const noRef = buildAutomationRequest(settingsFor('playwright', 'Python', { loginStrategy: 'reference' }), recording(), results(), ['TC-001']);
-  assert.match(noRef.system, /cannot be used: use the frontdoor strategy/);
-  assert.match(noRef.user, /Login strategy: reference \(no reference script: use frontdoor\)/);
+  assert.match(noRef.system, /cannot be used: use the saved session strategy below/);
+  assert.match(noRef.user, /Login strategy: reference \(no reference script: use the saved session\)/);
   const ref = buildAutomationRequest(settingsFor('playwright', 'Python', { loginStrategy: 'reference', references: { 'playwright:Python': 'def test_x(page):\n    pass\n' } }), recording(), results(), ['TC-001']);
   assert.match(ref.system, /keep the reference script's existing authentication exactly as it is/);
-  assert.doesNotMatch(ref.system, /SF_FRONTDOOR_URL/);
+  assert.doesNotMatch(ref.system, /APP_STORAGE_STATE/);
+});
+
+test('AUTO-05 decision 163 (item 7): the credentials strategy gives the recorded locators of the login form, never its values', () => {
+  const pw = buildAutomationRequest(settingsFor('playwright', 'TypeScript', { loginStrategy: 'credentials' }), recording(), results(), ['TC-001']);
+  assert.match(pw.system, /APP_USERNAME/);
+  assert.match(pw.system, /APP_PASSWORD/);
+  assert.ok(pw.user.includes(`## Login form (recorded; its steps are not replayed)
+- Login page: /account
+- User name field: page.getByRole('textbox', { name: 'E-mail', exact: true })
+- Password field: page.getByLabel('Password', { exact: true })
+- Sign-in button: page.getByRole('button', { name: 'Sign in', exact: true })
+`));
+  assert.doesNotMatch(pw.user, /qa\.user@acme\.com/);
+  const se = buildAutomationRequest(settingsFor('selenium', 'Java', { loginStrategy: 'credentials' }), recording(), results(), ['TC-001']);
+  assert.match(se.user, /- User name field: .*#user/);
+  assert.match(se.user, /- Password field: .*#pw/);
+  // Nothing recorded: three gaps, no guess.
+  const none = loginFormLines(null, 'playwright', 'TypeScript');
+  assert.equal(none.gaps.length, 3);
+  assert.ok(none.lines.every((l) => /GAP: It was not recorded\. Record the sign-in once, or add its locator by hand\./.test(l)));
+  const noLogin = buildAutomationRequest(settingsFor('playwright', 'TypeScript', { loginStrategy: 'credentials' }), { ...recording(), events: recording().events.slice(4) }, results(), ['TC-001']);
+  assert.equal(noLogin.stepGaps.filter((g) => g.startsWith('Login (')).length, 3);
+});
+
+test('decision 163 (item 7): the base URL is the recorded origin, read from APP_URL', () => {
+  const req = buildAutomationRequest(settingsFor('playwright', 'TypeScript'), recording(), results(), ['TC-001']);
+  assert.match(req.user, /- Base URL \(APP_URL\), default: https:\/\/shop\.example\.test\n/);
+  const none = buildAutomationPrompt({ framework: 'playwright', language: 'TypeScript', cases: [], events: [{ type: 'note', text: 'x', target: null, framePath: [] }], context: null, loginStrategy: 'session', siteConfig });
+  assert.match(none.user, /default: not recorded; stop with a clear message when APP_URL is not set/);
 });
 
 // ------------------------------------------------------------------ AUTO-06 / Appendix B.4
@@ -198,12 +238,11 @@ test('AUTO-06 Appendix B.4 golden: Selenium Java system and user messages', () =
 test('AUTO-06 every pair: locator hints per step, observations as waits, asserts, gaps for closed shadow roots', () => {
   for (const [fw, lang] of PAIRS) {
     const req = buildAutomationRequest(settingsFor(fw, lang), recording(), results(), ['TC-001']);
-    assert.match(req.system, new RegExp(`writes ${FRAMEWORKS[fw].label} tests in ${lang.replace('#', '\\#')}`));
+    assert.match(req.system, new RegExp(`writes ${FRAMEWORKS[fw].label} end-to-end tests in ${lang.replace('#', '\\#')}`));
     assert.match(req.system, /Never \.first\(\)|never narrow it by position/);
-    assert.match(req.user, /wait\/assert: wait until the spinner \(lightning-spinner\) is hidden or gone/);
-    assert.match(req.user, /wait\/assert: wait for the toast \(\.slds-notify_toast\) and assert its message equals/);
-    assert.match(req.user, /variant success: \.slds-theme--success or \.slds-theme_success/);
-    assert.match(req.user, /assert: urlContains "\/lightning\/r\/Opportunity\/" \(on the page URL\)/);
+    assert.match(req.user, /wait\/assert: wait until the spinner \(\[role="progressbar"\]\) is hidden or gone/);
+    assert.match(req.user, /wait\/assert: wait for the message \(\[role="status"\]\) and assert its text equals/);
+    assert.match(req.user, /assert: urlContains "\/orders\/" \(on the page URL\)/);
     assert.match(req.user, /GAP: The element is inside a closed shadow root \(c-secret-note\)/);
     assert.match(req.user, /GAP: The best recorded locator matches 2 elements/);
     assert.doesNotMatch(req.user, /Ignored/);
@@ -220,8 +259,8 @@ test('AUTO-06 every pair: locator hints per step, observations as waits, asserts
 
 test('AUTO-06 decision 7 check 5: the check state of a checkbox step is in the prompt', () => {
   const e = recording().events.find((x) => x.type === 'check');
-  assert.match(formatAutomationStep(e, 1, 'playwright', 'TypeScript', sfConfig).text, /check state: isChecked\(\)/);
-  assert.match(formatAutomationStep(e, 1, 'selenium', 'Python', sfConfig).text, /check state: is_selected\(\)/);
+  assert.match(formatAutomationStep(e, 1, 'playwright', 'TypeScript', siteConfig).text, /check state: isChecked\(\)/);
+  assert.match(formatAutomationStep(e, 1, 'selenium', 'Python', siteConfig).text, /check state: is_selected\(\)/);
 });
 
 test('AUTO-02 decision 13 a reference script is a template for structure and style; the locator rules win', () => {
@@ -234,7 +273,7 @@ test('AUTO-02 decision 13 a reference script is a template for structure and sty
   assert.doesNotMatch(req.system, /# Conventions \(AUTO-01/);
   assert.ok(req.user.includes(`<<<REFERENCE\n${ref.trim()}\nREFERENCE>>>`));
   const long = 'x'.repeat(REFERENCE_MAX + 50);
-  const capped = buildAutomationPrompt({ framework: 'playwright', language: 'TypeScript', cases: [], events: [], context: null, reference: long, loginStrategy: 'frontdoor', sfConfig });
+  const capped = buildAutomationPrompt({ framework: 'playwright', language: 'TypeScript', cases: [], events: [], context: null, reference: long, loginStrategy: 'session', siteConfig });
   assert.match(capped.user, new RegExp(`Reference script \\(TypeScript, ${REFERENCE_MAX} characters\\)`));
   const none = buildAutomationRequest(settingsFor('playwright', 'TypeScript'), recording(), results(), ['TC-001']);
   assert.match(none.system, /# Conventions \(AUTO-01, no reference script\)\n@playwright\/test in TypeScript/);
@@ -294,14 +333,14 @@ test('AUTO-07 gaps become TODO comments: matched loosely, otherwise added at the
 test('AUTO-07 AUTO-10 processAutomation: files named natively, invalid files dropped, deviations need a reference', () => {
   const parsed = {
     framework: 'playwright', language: 'TypeScript', followsReference: true,
-    files: [{ path: 'tests/opportunity.spec.ts', role: 'spec', content: SPEC_TS }, { path: '', content: '' }, { path: 'global-setup.ts', role: 'setup', content: 'export default async () => {};\n' }],
+    files: [{ path: 'tests/order.spec.ts', role: 'spec', content: SPEC_TS }, { path: '', content: '' }, { path: 'global-setup.ts', role: 'setup', content: 'export default async () => {};\n' }],
     locators: [{ id: 'L1', strategy: 'role', value: 'button', name: 'Save' }, { id: 'L2', strategy: 'magic', value: 'x' }],
     gaps: ['The Stage picklist values were not recorded', 'Private Note is inside a closed shadow root'],
-    assumptions: ['SF_FRONTDOOR_URL is set'],
+    assumptions: ['APP_STORAGE_STATE is set'],
     deviations: ['The reference used .first()'],
   };
-  const run = processAutomation(parsed, { framework: 'playwright', language: 'TypeScript', caseIds: ['TC-001', 'TC-002'], hasReference: false, fallbackName: 'opportunity' });
-  assert.deepEqual(run.files.map((f) => [f.name, f.role]), [['opportunity.spec.ts', 'spec'], ['global-setup.ts', 'setup']]);
+  const run = processAutomation(parsed, { framework: 'playwright', language: 'TypeScript', caseIds: ['TC-001', 'TC-002'], hasReference: false, fallbackName: 'order' });
+  assert.deepEqual(run.files.map((f) => [f.name, f.role]), [['order.spec.ts', 'spec'], ['global-setup.ts', 'setup']]);
   assert.equal(run.locators.length, 1);
   assert.deepEqual(run.deviations, []);
   assert.equal(run.followsReference, false);
@@ -312,7 +351,7 @@ test('AUTO-07 AUTO-10 processAutomation: files named natively, invalid files dro
   // Decision 81 (2): the warning names each malformed locator and its schema errors.
   assert.match(w, /1 of \d+ structured locator\(s\) did not match the format and were dropped .*: #\d+/);
   assert.match(w, /deviations, but no reference script/);
-  assert.match(w, /1 gap\(s\) had no TODO comment in the code\. They were added at the top of opportunity\.spec\.ts/);
+  assert.match(w, /1 gap\(s\) had no TODO comment in the code\. They were added at the top of order\.spec\.ts/);
   assert.match(w, /No test was found for TC-002/);
   const withRef = processAutomation(parsed, { framework: 'playwright', language: 'TypeScript', caseIds: ['TC-001'], hasReference: true });
   assert.deepEqual(withRef.deviations, ['The reference used .first()']);
@@ -338,9 +377,9 @@ test('decision 13 code checks: .first(), fixed sleeps, contains(), implicit wait
     "page.locator('#input-123').fill('x');",
     'driver.findElement(By.id("combobox-button-45"));',
     "await page.fill('#username', 'qa.user@acme.com');",
-    "await page.goto('https://x.my.salesforce.com/secur/frontdoor.jsp?sid=00D');",
+    "await page.goto('https://shop.example.test/start?access_token=abcdef123');",
   ];
-  const issues = codeIssues([{ name: 'a.spec.ts', content: lines.join('\n') }], { unstablePatterns: sfConfig.unstablePatterns, loginValues: ['qa.user@acme.com'] });
+  const issues = codeIssues([{ name: 'a.spec.ts', content: lines.join('\n') }], { unstablePatterns: siteConfig.unstablePatterns, loginValues: ['qa.user@acme.com'] });
   const by = (line) => issues.filter((i) => i.line === line).map((i) => i.check);
   for (const l of [1, 2, 3, 4]) assert.ok(by(l).includes('first'), `line ${l}`);
   for (const l of [5, 6, 7, 8, 9, 10]) assert.ok(by(l).includes('sleep'), `line ${l}`);
@@ -353,15 +392,15 @@ test('decision 13 code checks: .first(), fixed sleeps, contains(), implicit wait
   assert.ok(by(17).includes('session'));
   const clean = [
     "test.setTimeout(120000);",
-    "page.locator('[role=\"dialog\"]:not(#auraError)');",
-    'By.xpath("//article[contains(concat(\' \', normalize-space(@class), \' \'), \' slds-card \')]")',
+    "page.locator('[role=\"dialog\"]:not(.old)');",
+    'By.xpath("//article[contains(concat(\' \', normalize-space(@class), \' \'), \' ui-card \')]")',
     'const firstName = row.first_name;',
     'hits.get(0); hits[0];',
     '// await page.waitForTimeout(1000); a comment is not code',
     '# time.sleep(1) a Python comment',
     "await page.locator('#pcSave').click();",
   ];
-  assert.deepEqual(codeIssues([{ name: 'b', content: clean.join('\n') }], { unstablePatterns: sfConfig.unstablePatterns }), []);
+  assert.deepEqual(codeIssues([{ name: 'b', content: clean.join('\n') }], { unstablePatterns: siteConfig.unstablePatterns }), []);
 });
 
 // ------------------------------------------------------------------ AUTO-10
@@ -380,11 +419,11 @@ test('AUTO-10 native filenames for every framework and language', () => {
   assert.equal(nativeFilename(f('src/test/java/Whatever.java', java), 'selenium', 'Java'), 'QuotePricingTest.java');
   assert.equal(nativeFilename(f('Tests/x.cs', 'namespace T;\n[TestFixture]\npublic sealed class QuoteTests : PageTest\n{\n}\n'), 'playwright', 'C#'), 'QuoteTests.cs');
   assert.equal(nativeFilename(f('quote-pricing.java', 'no class here'), 'selenium', 'Java'), 'QuotePricing.java');
-  assert.equal(nativeFilename(f(''), 'playwright', 'TypeScript', 'opportunity-new-record'), 'opportunity-new-record.spec.ts');
+  assert.equal(nativeFilename(f(''), 'playwright', 'TypeScript', 'order-new-record'), 'order-new-record.spec.ts');
   assert.equal(classNameIn('internal class Foo {}'), 'Foo');
   assert.equal(scriptBaseName('a/b/test_quote.spec.py'), 'quote');
-  assert.equal(fallbackScriptName({ objectApiName: 'SBQQ__Quote__c', pageType: 'visualforce' }), 'sbqq-quote-c-visualforce');
-  assert.equal(fallbackScriptName(null), 'salesforce-flow');
+  assert.equal(fallbackScriptName({ path: '/orders/1042/edit' }), 'order-edit');
+  assert.equal(fallbackScriptName(null), 'web-flow');
 });
 
 test('AUTO-10 file names are unique within a run', () => {
@@ -404,7 +443,7 @@ test('AUTO-10 all files as Markdown: one fenced block per file with its path, th
 
 test('AUTO-09 truncated output keeps complete files and names the missing cases; a follow-up run is merged', () => {
   const user = '- Framework: Playwright\n- Language: TypeScript\nWrite the Playwright TypeScript tests for TC-001, TC-002 as one JSON object.';
-  const opts = { framework: 'playwright', language: 'TypeScript', caseIds: ['TC-001', 'TC-002'], truncated: true, fallbackName: 'opportunity' };
+  const opts = { framework: 'playwright', language: 'TypeScript', caseIds: ['TC-001', 'TC-002'], truncated: true, fallbackName: 'order' };
   const first = automationFromText(mockAutomation('truncated', user), opts);
   assert.equal(first.files.length, 1);
   assert.deepEqual(first.missingCases, ['TC-002']);
@@ -419,7 +458,7 @@ test('AUTO-09 truncated output keeps complete files and names the missing cases;
     { ...next, id: 'auto-2', createdAt: 2, caseIds: ['TC-002'], language: 'TypeScript', recordingGaps: ['s1', 's2'], usage: { inputTokens: 20, outputTokens: 7 }, costUsd: 0.2 });
   assert.deepEqual(merged.recordingGaps, ['s1', 's2']);
   assert.equal(merged.id, 'auto-1');
-  assert.deepEqual(merged.files.map((f) => f.name), ['opportunity.spec.ts', 'opportunity-2.spec.ts']);
+  assert.deepEqual(merged.files.map((f) => f.name), ['order.spec.ts', 'order-2.spec.ts']);
   assert.deepEqual(merged.missingCases, []);
   assert.deepEqual(merged.usage, { inputTokens: 30, outputTokens: 12, reasoningTokens: 0, estimated: false });
   assert.equal(merged.continuations, 1);
@@ -449,8 +488,8 @@ test('TEST-04 the mock automation answer is valid A.2 for every framework and la
 test('decision 17 GEN-01 test case generation drops recorded login steps and states the authenticated precondition', () => {
   const req = buildGenerationRequest(defaultSettings(), recording());
   assert.equal(req.loginStepsRemoved, 4);
-  assert.doesNotMatch(req.user, /qa\.user@acme\.com|username|Login/);
-  assert.match(req.user, /## Recorded steps \(13, 4 login steps removed\)\nRecorded login steps were removed\. Add this precondition to every case and write no login steps: "User is authenticated using the configured login method\."\n1\. Navigate to \/lightning\/o\/Opportunity\/new/);
+  assert.doesNotMatch(req.user, /qa\.user@acme\.com|E-mail|Sign in/);
+  assert.match(req.user, /## Recorded steps \(13, 4 login steps removed\)\nRecorded login steps were removed\. Add this precondition to every case and write no login steps: "User is authenticated using the configured login method\."\n1\. Navigate to \/orders\/new/);
   assert.equal(AUTHENTICATED_PRECONDITION, 'User is authenticated using the configured login method.');
   const noLogin = { ...recording(), events: recording().events.slice(4) };
   const plain = buildGenerationRequest(defaultSettings(), noLogin);
@@ -467,7 +506,7 @@ test('decision 18 AUTO-06 a Selenium field known only by its label stays a gap w
     const h = locatorHint(e, 'selenium', lang);
     assert.equal(h.code, '');
     assert.equal(h.unique, false);
-    assert.deepEqual(h.gaps, ['Field associated with label "Contact Email" could not be uniquely identified for Selenium: its label is the only recorded locator. Find a stable attribute on the field (name, id or a data-target-selection-name container) and add the locator by hand.']);
+    assert.deepEqual(h.gaps, ['Field associated with label "Contact Email" could not be uniquely identified for Selenium: its label is the only recorded locator. Find a stable attribute on the field (name, id or a test attribute) and add the locator by hand.']);
     assert.doesNotMatch(JSON.stringify(h), /following|preceding|label\[/);
   }
   assert.equal(locatorHint(e, 'playwright', 'TypeScript').code, "page.getByLabel('Contact Email', { exact: true })");
@@ -479,29 +518,29 @@ test('decision 19 dynamic toast values: assert the fixed part, the owner\'s TODO
   for (const [fw, lang] of PAIRS) {
     const c = LANGUAGE_INFO[lang].comment;
     const req = buildAutomationRequest(settingsFor(fw, lang), recording(), results(), ['TC-001']);
-    assert.ok(req.system.includes(`\n${c} TODO: Dynamic value omitted from assertion. Dynamic record name not available in recording.\n${c} Verify toast message manually.\n`), `${fw} ${lang}`);
+    assert.ok(req.system.includes(`\n${c} TODO: Dynamic value omitted from assertion. Dynamic record name not available in recording.\n${c} Verify the message manually.\n`), `${fw} ${lang}`);
     assert.match(req.system, /When the test sets the value itself \(it typed the record name\), build the expected text from that value and assert all of it\./);
-    assert.match(req.user, /assert its message equals "Opportunity \\"Acme - 200 Widgets\\" was created\."; .*Apply the dynamic-value rule/);
+    assert.match(req.user, /assert its text equals "Order \\"Acme - 200 Widgets\\" was created\."\. Apply the dynamic-value rule/);
   }
-  const code = '// TODO: Dynamic value omitted from assertion. Dynamic record name not available in recording.\n// Verify toast message manually.\nawait expect(toast).toContainText(\'was created.\');\n';
+  const code = '// TODO: Dynamic value omitted from assertion. Dynamic record name not available in recording.\n// Verify the message manually.\nawait expect(toast).toContainText(\'was created.\');\n';
   const gap = 'Dynamic value omitted from assertion. Dynamic record name not available in recording.';
   assert.equal(gapHasTodo(gap, todoComments(code)), true);
   assert.deepEqual(ensureGapTodos([{ path: 'a.spec.ts', role: 'spec', content: code }], [gap], 'TypeScript').added, []);
 });
 
-// ------------------------------------------------------------------ Phase 3 step types (REC-13, REC-14, SF-06)
+// ------------------------------------------------------------------ Phase 3 step types (REC-13, REC-14)
 
 function depthEvents() {
   const cand = (o) => ({ score: 95, matchCount: 1, totalCount: 1, exact: true, ...o });
-  const frame = [{ selector: 'iframe[name="sb-frame"]', src: '/apex/sbqq__sb' }];
+  const frame = [{ selector: 'iframe[name="cart-frame"]', src: '/cart' }];
   return [
-    { type: 'navigate', url: 'https://acme--uat.sandbox.lightning.force.com/apex/sbqq__sb?id=a0x000000000001AAA', target: null, framePath: [] },
-    { type: 'gridEdit', framePath: frame, rowKey: 'WID-200', rowKeyFrom: 'column', rowKeyColumn: 'Product Code', rowLabel: 'Widget Premium', gridName: 'Quote Lines', column: 'Additional Disc. (%)', columnField: 'SBQQ__AdditionalDiscount__c', oldValue: '0', newValue: '15',
-      target: { tag: 'input', role: 'spinbutton', accessibleName: 'Additional Disc. (%)', shadowPath: [{ host: 'sb-line-editor', tag: 'sb-line-editor', closed: false }], candidates: [cand({ strategy: 'role', role: 'spinbutton', name: 'Additional Disc. (%)', value: 'spinbutton', matchCount: 2, totalCount: 2 })] } },
-    { type: 'click', cpqAction: 'Calculate', framePath: frame, target: { tag: 'paper-button', role: 'button', accessibleName: 'Calculate', shadowPath: [{ host: 'sb-line-editor', tag: 'sb-line-editor', closed: false }], candidates: [cand({ strategy: 'role', role: 'button', name: 'Calculate', value: 'button' })] } },
+    { type: 'navigate', url: 'https://shop.example.test/cart', target: null, framePath: [] },
+    { type: 'gridEdit', framePath: frame, rowKey: 'WID-200', rowKeyFrom: 'column', rowKeyColumn: 'Product Code', rowLabel: 'Widget Premium', gridName: 'Cart lines', column: 'Additional Disc. (%)', columnField: 'discount', oldValue: '0', newValue: '15',
+      target: { tag: 'input', role: 'spinbutton', accessibleName: 'Additional Disc. (%)', shadowPath: [{ host: 'cart-editor', tag: 'cart-editor', closed: false }], candidates: [cand({ strategy: 'role', role: 'spinbutton', name: 'Additional Disc. (%)', value: 'spinbutton', matchCount: 2, totalCount: 2 })] } },
+    { type: 'click', framePath: frame, target: { tag: 'c-button', role: 'button', accessibleName: 'Calculate', shadowPath: [{ host: 'cart-editor', tag: 'cart-editor', closed: false }], candidates: [cand({ strategy: 'role', role: 'button', name: 'Calculate', value: 'button' })] } },
     { type: 'gridEdit', framePath: [], rowKey: 'row 4', rowKeyFrom: 'aria-rowindex', column: 'Quantity', columnField: '', oldValue: '1', newValue: '2',
       target: { tag: 'input', role: 'spinbutton', accessibleName: 'Quantity', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'spinbutton', name: 'Quantity', value: 'spinbutton', matchCount: 3, totalCount: 3 })] } },
-    { type: 'pickDate', value: '12/15/2026', framePath: [], target: { tag: 'input', role: 'textbox', label: 'Close Date', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Close Date' })] } },
+    { type: 'pickDate', value: '12/15/2026', framePath: [], target: { tag: 'input', role: 'textbox', label: 'Delivery Date', shadowPath: [], candidates: [cand({ strategy: 'label', value: 'Delivery Date' })] } },
     { type: 'hover', popup: 'menu', framePath: [], target: { tag: 'button', role: 'button', accessibleName: 'More actions', shadowPath: [], candidates: [cand({ strategy: 'role', role: 'button', name: 'More actions', value: 'button' })] } },
     { type: 'drag', method: 'native', framePath: [], target: { tag: 'li', role: 'listitem', text: 'Low', shadowPath: [], candidates: [cand({ strategy: 'text', tag: 'li', value: 'Low' })] },
       dropTarget: { tag: 'li', role: 'listitem', text: 'High', shadowPath: [], candidates: [cand({ strategy: 'text', tag: 'li', value: 'High' })] } },
@@ -510,28 +549,27 @@ function depthEvents() {
   ];
 }
 
-test('REC-13 REC-14 SF-06 AUTO-06 automation prompt: row scope, cell, actions, drop target, upload gap (snapshot)', () => {
-  const cases = [{ id: 'TC-001', title: 'Discount a line', type: 'Pricing & Calculation', priority: 'High', preconditions: [], dataSetup: [], testData: [], steps: [{ step: 1, action: 'Set discount', expected: 'Net Total changes' }], expectedResult: 'ok' }];
-  const p = buildAutomationPrompt({ framework: 'playwright', language: 'TypeScript', cases, events: depthEvents(), context: null, snapshot: null, loginStrategy: 'frontdoor', sfConfig });
+test('REC-13 REC-14 AUTO-06 automation prompt: row scope, cell, actions, drop target, upload gap (snapshot)', () => {
+  const cases = [{ id: 'TC-001', title: 'Discount a line', type: 'Functional', priority: 'High', preconditions: [], dataSetup: [], testData: [], steps: [{ step: 1, action: 'Set discount', expected: 'Net Total changes' }], expectedResult: 'ok' }];
+  const p = buildAutomationPrompt({ framework: 'playwright', language: 'TypeScript', cases, events: depthEvents(), context: null, snapshot: null, loginStrategy: 'session', siteConfig });
   assert.match(p.system, /Grid rows \(REC-14\): locate the row by its key cell/);
   assert.match(p.system, /- Upload: setInputFiles\(path\)/);
-  assert.match(p.user, /row: the row of grid "Quote Lines" whose "Product Code" cell is exactly "WID-200" \(Widget Premium\)/);
-  assert.match(p.user, /cell: the \[field="SBQQ__AdditionalDiscount__c"\] cell of that row/);
+  assert.match(p.user, /row: the row of grid "Cart lines" whose "Product Code" cell is exactly "WID-200" \(Widget Premium\)/);
+  assert.match(p.user, /cell: the \[data-field="discount"\] cell of that row/);
   assert.match(p.user, /action: set it to "15" \(was "0"\)/);
-  assert.match(p.user, /note: CPQ named step "Calculate"/);
   assert.match(p.user, /drop target: page\.getByText\('High', \{ exact: true \}\)/);
   assert.ok(!p.stepGaps.some((g) => /Step 2 .*not unique/.test(g)), 'a row-scoped control need not be unique on its own');
   assert.ok(p.stepGaps.some((g) => /Step 4 .*Line known only by its position \(row 4\)/.test(g)), 'plan assumption 9');
   assert.ok(p.stepGaps.some((g) => /File to upload not recorded \(quote\.pdf\)/.test(g)), 'plan assumption 6');
   golden('prompt-automation-depth-playwright-ts.user.txt', p.user);
-  const sel = buildAutomationPrompt({ framework: 'selenium', language: 'Java', cases, events: depthEvents(), context: null, snapshot: null, loginStrategy: 'frontdoor', sfConfig });
+  const sel = buildAutomationPrompt({ framework: 'selenium', language: 'Java', cases, events: depthEvents(), context: null, snapshot: null, loginStrategy: 'session', siteConfig });
   assert.match(sel.system, /Inside shadow roots \(no XPath\): findElements on the row CSS through shadowPath/);
   assert.match(sel.system, /new Actions\(driver\)\.moveToElement/);
 });
 
 test('AUTO-06 prompts without Phase 3 steps carry no interaction rules (goldens unchanged)', () => {
   const cases = [{ id: 'TC-001', title: 'T', type: 'Functional', priority: 'High', steps: [] }];
-  const p = buildAutomationPrompt({ framework: 'playwright', language: 'TypeScript', cases, events: [{ type: 'navigate', url: 'https://x/', target: null, framePath: [] }], context: null, snapshot: null, loginStrategy: 'frontdoor', sfConfig });
+  const p = buildAutomationPrompt({ framework: 'playwright', language: 'TypeScript', cases, events: [{ type: 'navigate', url: 'https://x/', target: null, framePath: [] }], context: null, snapshot: null, loginStrategy: 'session', siteConfig });
   assert.ok(!p.system.includes('Grid rows (REC-14)'));
   assert.ok(!p.system.includes('- Hover:'));
 });

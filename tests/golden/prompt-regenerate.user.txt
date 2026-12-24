@@ -1,51 +1,50 @@
-## Salesforce context
-- Object: Opportunity
+## Page context
+- Main heading: Order
 
 ## The case to change
 {
  "id": "TC-001",
- "title": "Create an opportunity with all required fields",
- "module": "Opportunities",
- "sfObject": "Opportunity",
+ "title": "Create an order with all required fields",
+ "module": "Orders",
  "type": "Functional",
  "priority": "High",
  "tags": [
   "smoke",
-  "opportunity"
+  "order"
  ],
  "acceptanceCriteria": [
   "AC-1"
  ],
  "userContext": "Sales User",
  "preconditions": [
-  "User can create opportunities",
-  "Account \"Acme Corp\" exists"
+  "User can create orders",
+  "Customer \"Acme Corp\" exists"
  ],
  "dataSetup": [
-  "Account \"Acme Corp\""
+  "Customer \"Acme Corp\""
  ],
  "testData": [
-  "Opportunity Name = Acme - 200 Widgets",
-  "Stage = Qualification"
+  "Order Name = Acme - 200 Widgets",
+  "Stage = Confirmed"
  ],
  "steps": [
   {
    "step": 1,
-   "action": "Click \"New\" on the Opportunities list view",
-   "expected": "The \"New Opportunity\" dialog opens"
+   "action": "Click \"New\" on the Orders list view",
+   "expected": "The \"New Order\" dialog opens"
   },
   {
    "step": 2,
-   "action": "Enter \"Acme - 200 Widgets\" in \"Opportunity Name\"",
+   "action": "Enter \"Acme - 200 Widgets\" in \"Order Name\"",
    "expected": "The value is shown"
   },
   {
    "step": 3,
    "action": "Click \"Save\"",
-   "expected": "Toast \"Opportunity \"Acme - 200 Widgets\" was created.\" appears"
+   "expected": "Toast \"Order \"Acme - 200 Widgets\" was created.\" appears"
   }
  ],
- "expectedResult": "The opportunity record page opens with Stage \"Qualification\"",
+ "expectedResult": "The order record page opens with Stage \"Confirmed\"",
  "automationCandidate": {
   "value": true,
   "reason": "Stable, repeatable flow"

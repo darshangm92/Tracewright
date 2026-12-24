@@ -1,16 +1,9 @@
 // REC-01 / REC-13 / REC-14 / SEC-02 owner decision 134: Escape, Enter and Tab commit a text entry's value only when the
-// value changed. Found on a real org (decision 132, T5 step 9): Escape in an untouched Close Date recorded `Enter ""`.
-// The key itself stays a step. The Close Date field and its picker are the org fixtures' (SEEN, test-pages-org/); every
-// other form here is INVENTED and lives in this test.
+// value changed. Escape in an untouched Delivery Date recorded `Enter ""`.
+// The key itself stays a step. The Delivery Date field and its picker are the demo app's; every other form here lives in
+// this test.
 import { test, expect, openFixture, openPanel, waitForStorage, startRecording, stopRecording, storage } from './fixtures.mjs';
-import { startOrgFixtureServer } from '../tools/fixture-server-org.mjs';
 
-let server;
-let base;
-test.beforeAll(async () => { server = await startOrgFixtureServer(); base = `http://localhost:${server.port}`; });
-test.afterAll(async () => { await server.close(); });
-
-const NEW = '/lightning/o/Opportunity/new?count=1&useRecordTypeCheck=1';
 const VALUE_STEPS = ['change', 'pickDate', 'gridEdit'];
 
 /** Start recording and wait for the first snapshot before acting (the page may not record yet; decisions 124 to 127). */
@@ -121,17 +114,17 @@ test('REC-01 decision 134 a field focused before recording started: an untouched
   expect(consoleErrors).toEqual([]);
 });
 
-test('REC-13 decision 134 date picker (org fixture, SEEN): opening and closing Close Date without a pick records no value; a pick is one step', async ({ context, sw, extensionId, consoleErrors }) => {
-  const { page, tabId } = await openFixture(context, sw, NEW, base);
-  await expect(page.getByRole('dialog', { name: 'New Opportunity', exact: true })).toBeVisible();
+test('REC-13 decision 134 date picker: opening and closing Delivery Date without a pick records no value; a pick is one step', async ({ context, sw, extensionId, consoleErrors }) => {
+  const { page, tabId } = await openFixture(context, sw, '/orders/new');
+  await expect(page.getByRole('dialog', { name: 'New Order', exact: true })).toBeVisible();
   const panel = await begin(context, sw, extensionId, consoleErrors, tabId, page);
-  const date = page.getByRole('textbox', { name: 'Close Date' });
-  // As on the org (T5 steps 8 to 10): into the field, then Escape.
+  const date = page.getByRole('textbox', { name: 'Delivery Date' });
+  // Into the field, then Escape.
   await date.click();
   await page.keyboard.press('Escape');
   // Open the calendar, back into the field, close with Escape, then Tab out: still nothing typed or picked.
   // The button's name is its icon; its title says what it does.
-  await page.getByTitle('Select a date for Close Date').click();
+  await page.getByTitle('Select a date for Delivery Date').click();
   await date.click();
   await page.keyboard.press('Escape');
   await page.keyboard.press('Tab');
@@ -141,7 +134,7 @@ test('REC-13 decision 134 date picker (org fixture, SEEN): opening and closing C
   await date.click();
   await page.keyboard.press('Escape');
   const rec = await finish(panel, sw, 4);
-  expect(valueSteps(rec)).toEqual([['pickDate', 'Close Date', '12/15/2026']]);
+  expect(valueSteps(rec)).toEqual([['pickDate', 'Delivery Date', '12/15/2026']]);
   expect(keySteps(rec).map((k) => k[1])).toEqual(['Escape', 'Escape', 'Tab', 'Escape']);
   expect(consoleErrors).toEqual([]);
 });

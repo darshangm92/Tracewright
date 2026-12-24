@@ -3,15 +3,15 @@
 import { REVIEW_TOKENS_BASE, REVIEW_TOKENS_PER_CASE, CHANGE_NOTE_MAX } from '../shared/constants.js';
 import { masking } from '../shared/dual.js';
 import { withoutFakePaths } from '../shared/fake-path.js';
-import { effectiveSfConfig } from '../shared/settings.js';
+import { effectiveSiteConfig } from '../shared/settings.js';
 import { splitLoginSteps, withoutLoginSnapshots } from '../shared/automation.js';
 import { recordIdEvidence } from '../shared/record-ids.js';
 import { recordRefs, sendableText } from '../shared/record-refs.js';
-import { isRequired } from '../shared/metadata.js';
 import { groundCases } from '../shared/case-grounding.js';
 import { buildReviewPrompt } from './prompts/review.js';
+import { formatContext } from './prompts/testcases.js';
 import { buildRegeneratePrompt } from './prompts/regenerate.js';
-import { buildGenerationRequest, recordingObjects } from './generate-input.js';
+import { buildGenerationRequest } from './generate-input.js';
 import { estimateRun, expectedOutputTokens } from './llm/usage.js';
 
 /** Local-only flags are not sent to the model. */
@@ -27,21 +27,13 @@ function sameRecording(results, recording) {
 
 /** Decision 100 The created records of a run: as stored with it, and as its recording shows them. */
 function refsOf(settings, results, recording) {
-  return recordRefs(results.createdRecords, recording ? recordIdEvidence(recording.events, effectiveSfConfig(settings)).created : []);
+  return recordRefs(results.createdRecords, recording ? recordIdEvidence(recording.events, effectiveSiteConfig(settings)).created : []);
 }
 
-/**
- * GEN-09 / plan assumption 7 Required field labels the judge checks for negative cases: required snapshot fields and
- * fields required on create in the imported metadata for the recording's objects.
- */
-export function requiredFieldLabels(recording, metadata) {
+/** GEN-09 / plan assumption 7 The labels of the required fields the snapshots show: the judge looks for a negative case. */
+export function requiredFieldLabels(recording) {
   const out = new Set();
   for (const s of (recording && recording.snapshots) || []) for (const f of s.fields || []) if (f.required && f.label) out.add(f.label);
-  const objects = new Set([...recordingObjects(recording)].map((o) => o.toLowerCase()));
-  for (const m of metadata || []) {
-    if (!m.object || !objects.has(String(m.object.name).toLowerCase())) continue;
-    for (const f of m.fields || []) if (isRequired(f)) out.add(f.label || f.name);
-  }
   return [...out];
 }
 
@@ -52,11 +44,10 @@ export function requiredFieldLabels(recording, metadata) {
  * @param {any} results
  * @param {any} recording current recording (used only when it is the run's)
  * @param {string} model the review model (owner decision 30)
- * @param {any[]} [metadata]
  */
-export function buildReviewRequest(settings, results, recording, model, metadata) {
-  const rec = withoutLoginSnapshots(sameRecording(results, recording), effectiveSfConfig(settings).login); // decision 159
-  const events = rec ? splitLoginSteps(rec.events || [], effectiveSfConfig(settings).login).kept : [];
+export function buildReviewRequest(settings, results, recording, model) {
+  const rec = withoutLoginSnapshots(sameRecording(results, recording), effectiveSiteConfig(settings).login); // decision 159
+  const events = rec ? splitLoginSteps(rec.events || [], effectiveSiteConfig(settings).login).kept : [];
   const snaps = (rec && rec.snapshots) || [];
   const snap = snaps[snaps.length - 1];
   const cases = (results.testCases || []).map(caseForModel);
@@ -66,10 +57,10 @@ export function buildReviewRequest(settings, results, recording, model, metadata
     snapshotFields: snap ? snap.fields || [] : [],
     context: results.context || null,
     criteria: (results.rtm && results.rtm.criteria) || [],
-    requiredFields: rec ? requiredFieldLabels(rec, metadata) : [],
+    requiredFields: rec ? requiredFieldLabels(rec) : [],
     language: results.options && results.options.language,
     // GRD-03 compared with the run's own recording only; masked below with the rest of the message.
-    hints: groundCases(cases, rec, metadata || [], (results.rtm && results.rtm.criteria) || []),
+    hints: groundCases(cases, rec, (results.rtm && results.rtm.criteria) || []),
   });
   // SEC-02: everything sent is masked; the run's placeholders are reused.
   const masker = masking.createMasker({ detectors: settings.masking.detectors, seed: results.maskMap || [] });
@@ -89,7 +80,7 @@ export function buildReviewRequest(settings, results, recording, model, metadata
  * @param {any} recording
  * @param {string} caseId
  * @param {string} note
- * @param {{metadata?:any[], issues?:string[]}} [extras]
+ * @param {{issues?:string[]}} [extras]
  */
 export function buildRegenerateRequest(settings, results, recording, caseId, note, extras = {}) {
   const c = (results.testCases || []).find((x) => x.id === caseId);
@@ -99,11 +90,10 @@ export function buildRegenerateRequest(settings, results, recording, caseId, not
   if (rec) {
     // The run's own options (language, coverage) with one case, so the context matches the generation.
     const s = { ...settings, generation: { ...settings.generation, ...(results.options || {}), maxCases: 5 } };
-    const gen = buildGenerationRequest(s, rec, { metadata: extras.metadata || [], maskSeed: results.maskMap || [] });
+    const gen = buildGenerationRequest(s, rec, { maskSeed: results.maskMap || [] });
     context = gen.user.replace(/\n*Generate exactly \d+ test cases[^\n]*$/, '');
   } else {
-    const ctx = results.context || {};
-    context = ['## Salesforce context', ...Object.entries(ctx).filter(([, v]) => v && typeof v !== 'object').map(([k, v]) => `- ${k}: ${v}`),
+    context = ['## Page context', formatContext(results.context),
       '', 'The recording of this run is not open, so its steps are not included. Keep the case grounded in what it already says.'].join('\n');
   }
   const prompt = buildRegeneratePrompt({

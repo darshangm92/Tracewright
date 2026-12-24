@@ -4,17 +4,20 @@
   'use strict';
   const TW = (root.TW = root.TW || {});
 
-  const ALL_DETECTORS = ['SESSION', 'SID', 'EMAIL', 'IBAN', 'CARD', 'SSN', 'PHONE'];
+  const ALL_DETECTORS = ['SESSION', 'SID', 'TOKEN', 'EMAIL', 'IBAN', 'CARD', 'SSN', 'PHONE'];
   const DEFAULT_SENSITIVE_FIELD_PATTERN = 'pass|secret|token|otp|cvv|card|ssn|iban|account.?number';
   const MASKED = '<MASKED>';
 
   /**
    * SEC-02 Detector definitions, applied in order. Each has a placeholder kind.
-   * Record ids (15/18 alphanumerics) are never matched: every detector needs separators, '@', '!' or digits-only runs.
+   * Plain record ids are never matched: every detector needs separators, '@', '!' or digits-only runs.
    */
   const DETECTORS = [
     // Salesforce session id: 00D + 12 or 15 characters + '!' followed by the rest of the token.
     { kind: 'SESSION', re: /\b00D[a-zA-Z0-9]{12}(?:[a-zA-Z0-9]{3})?![A-Za-z0-9._\-]+/g },
+    // A JSON Web Token (three base64url parts, the first starts with {" = eyJ) and the value of a Bearer header.
+    { kind: 'TOKEN', re: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/g },
+    { kind: 'TOKEN', re: /(?<=\bBearer\s+)[A-Za-z0-9._~+/-]{12,}=*/gi },
     { kind: 'EMAIL', re: /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g },
     { kind: 'IBAN', re: /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b/g },
     { kind: 'CARD', re: /\b(?:\d[ -]?){12,18}\d\b/g, check: luhn },
@@ -45,15 +48,19 @@
   }
 
   /**
-   * Is a field sensitive by its name, id, label, aria-label, placeholder or Salesforce API name (`apiName`, decision 124)?
-   * Password inputs are always sensitive.
+   * Is a field sensitive by its name, id, label, aria-label, placeholder or the text beside it (`near`)? Password inputs
+   * are always sensitive, and so are the fields a page marks for the browser's autofill as a password, a one-time code or
+   * payment card data (the HTML `autocomplete` tokens).
    */
+  const SENSITIVE_AUTOCOMPLETE = /(?:^|\s)(?:current-password|new-password|one-time-code|cc-[a-z-]+)(?:\s|$)/i;
+
   function isSensitiveField(info, pattern) {
     if (!info) return false;
     if ((info.inputType || '').toLowerCase() === 'password') return true;
+    if (SENSITIVE_AUTOCOMPLETE.test(info.autocomplete || '')) return true;
     let re;
     try { re = new RegExp(pattern || DEFAULT_SENSITIVE_FIELD_PATTERN, 'i'); } catch { re = new RegExp(DEFAULT_SENSITIVE_FIELD_PATTERN, 'i'); }
-    return [info.name, info.id, info.label, info.ariaLabel, info.placeholder, info.apiName].some((v) => v && re.test(String(v)));
+    return [info.name, info.id, info.label, info.ariaLabel, info.placeholder, info.near].some((v) => v && re.test(String(v)));
   }
 
   /**
