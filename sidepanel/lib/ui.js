@@ -130,13 +130,15 @@ export function downloadBlob(filename, blob) {
   toast(`Downloaded ${filename}`);
 }
 
-/** EXP-12 Copy to clipboard. */
+/** EXP-12 Copy to clipboard. Resolves false when Chrome refused. */
 export async function copyText(text, what = 'Text') {
   try {
     await navigator.clipboard.writeText(text);
     toast(`${what} copied to the clipboard.`);
+    return true;
   } catch {
     toast('Copy failed. Click inside the panel and try again.');
+    return false;
   }
 }
 

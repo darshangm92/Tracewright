@@ -8,6 +8,8 @@ import { buildGenerationRequest, uncoveredFocus } from './generate-input.js';
 import { suiteFromText } from './parse-suite.js';
 import { getSettings, getLocal, setLocal } from './store.js';
 import { openRun } from './model-call.js';
+import { openManual, closeManual } from './manual.js';
+import { manualError } from './manual-input.js';
 import { getRecording } from './recorder.js';
 import { dropUnknownCriteria, traceability } from '../shared/criteria.js';
 import { formatId } from '../shared/testcases.js';
@@ -25,13 +27,15 @@ const byId = (a, b) => idNum(a.id) - idNum(b.id);
  * - default: a new run, in GEN-06 batches when Max cases is above the batch size.
  * - `mode: 'uncovered'` (GEN-10): one case per uncovered criterion, appended with continuing IDs.
  * - `mode: 'retryBatch'` (GEN-06): re-run one failed batch with its own ID range and distribution slice.
- * @param {{mode?:string, batchIndex?:number, budget?:{confirmed?:boolean}}} params
+ * - `mode: 'pasted'` (T33): `text` is the answer of the user's own AI tool to the prompt copied before.
+ * @param {{mode?:string, batchIndex?:number, text?:string, budget?:{confirmed?:boolean}}} params
  * @param {{signal:AbortSignal, progress:(s:string, data?:object)=>void}} ctx
  */
 export async function runGenerate(params, ctx) {
   const mode = (params && params.mode) || '';
-  let settings = await getSettings();
-  const recording = await getRecording();
+  const manual = mode === 'pasted' ? await openManual('testcases', params.text) : null;
+  let settings = manual ? manual.settings : await getSettings();
+  const recording = manual ? manual.recording : await getRecording();
   if (!recording || !recording.events || recording.events.length === 0) {
     throw new LlmError('no_recording', 'Record a flow first.');
   }
@@ -55,11 +59,11 @@ export async function runGenerate(params, ctx) {
     // The retry uses the run's own model and options, so the batch matches the others.
     settings = { ...settings, model: previous.model || settings.model, generation: { ...settings.generation, ...pickOptions(previous.options) } };
   }
-  const model = settings.model;
+  const model = manual ? '' : settings.model; // T33: nobody told us which model answered
   const seed = previous ? previous.maskMap : null;
   const extras = { focus, maskSeed: seed, batchSpec };
-  const req = buildGenerationRequest(settings, recording, extras);
-  const run = await openRun(ctx, { settings, estimate: req.estimate, approval: params && params.budget });
+  const req = manual ? manual.req : buildGenerationRequest(settings, recording, extras);
+  const run = manual ? manual.run : await openRun(ctx, { settings, estimate: req.estimate, approval: params && params.budget });
 
   const n = batchSpec ? 1 : req.batches.length;
   const multi = batchSpec ? batchSpec.total > 1 : n > 1;
@@ -81,7 +85,7 @@ export async function runGenerate(params, ctx) {
       : { system: req.system, user: req.user, batchEstimate: req.batchEstimate, maskMap: req.maskMap };
     maskMap = mergeMaskMaps(maskMap, msg.maskMap);
     const state = { index: spec.index, firstId: spec.firstId, count: spec.count, byType: spec.byType, byPriority: spec.byPriority };
-    ctx.progress(`${label}: waiting for ${model} (about ${msg.batchEstimate.inputTokens.toLocaleString('en-US')} input tokens)...`, { batch: spec.index + 1, batches: batchSpec ? batchSpec.total : n });
+    if (!manual) ctx.progress(`${label}: waiting for ${model} (about ${msg.batchEstimate.inputTokens.toLocaleString('en-US')} input tokens)...`, { batch: spec.index + 1, batches: batchSpec ? batchSpec.total : n });
     try {
       const res = await run.call({ task: 'testcases', model, system: msg.system, user: msg.user, json: true, label, data: { batch: spec.index + 1, batches: batchSpec ? batchSpec.total : n } });
       ctx.progress(`${label}: checking the response...`);
@@ -111,6 +115,7 @@ export async function runGenerate(params, ctx) {
     }
   }
 
+  if (!cases.length && manual) throw manualError(firstError);
   if (!cases.length) throw firstError || new LlmError('no_cases', 'No valid test cases in the response. Generate again or pick another model.');
   const totals = run.summary();
   // Owner decision 11: results hold what was sent (masked); the panel restores values locally.
@@ -168,6 +173,7 @@ export async function runGenerate(params, ctx) {
     updatedAt: now,
     recordingId: recording.id,
     model,
+    ...(manual ? { source: 'pasted' } : {}),
     options: req.options,
     // Owner decision 31: the model and prompt-pack settings of the run.
     settingsUsed: {
@@ -200,6 +206,7 @@ export async function runGenerate(params, ctx) {
   };
   await setLocal(STORAGE_KEYS.results, results);
   await chrome.storage.local.remove(STORAGE_KEYS.resultsUndo);
+  if (manual) await closeManual('testcases', manual.at);
   return { summaryText: `Generated ${cases.length} test case(s).${failText}` };
 }
 

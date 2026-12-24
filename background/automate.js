@@ -7,26 +7,31 @@ import { validateDataDriven } from '../shared/data-driven.js';
 import { automationFromText } from './parse-automation.js';
 import { getSettings, getLocal, setLocal } from './store.js';
 import { openRun } from './model-call.js';
+import { openManual, closeManual } from './manual.js';
+import { manualError } from './manual-input.js';
 import { getRecording } from './recorder.js';
 
 /**
  * AUTO-01..07 / AUTO-09 Automation job runner.
- * @param {{caseIds?:string[], continueRun?:boolean}} params `continueRun` appends to the current run ("Generate the
+ * @param {{caseIds?:string[], continueRun?:boolean, mode?:string, text?:string}} params `mode: 'pasted'` (T33): `text` is
+ *   the answer of the user's own AI tool to the prompt copied before; `continueRun` appends to the current run ("Generate the
  *   remaining cases" after a truncated answer).
  * @param {{signal:AbortSignal, progress:(s:string)=>void}} ctx
  */
 export async function runAutomate(params, ctx) {
-  const settings = await getSettings();
-  const results = await getLocal(STORAGE_KEYS.results);
-  const caseIds = Array.isArray(params && params.caseIds) ? params.caseIds : [];
+  const manual = params && params.mode === 'pasted' ? await openManual('automation', params.text) : null;
+  const settings = manual ? manual.settings : await getSettings();
+  const results = manual ? manual.results : await getLocal(STORAGE_KEYS.results);
+  const caseIds = manual ? manual.caseIds : Array.isArray(params && params.caseIds) ? params.caseIds : [];
+  const model = manual ? '' : settings.model;
   if (!results || !results.testCases || !caseIds.length) throw new LlmError('no_cases', 'Select test cases on the Results tab first.');
-  const recording = await getRecording();
-  const req = buildAutomationRequest(settings, recording, results, caseIds);
+  const recording = manual ? manual.recording : await getRecording();
+  const req = manual ? manual.req : buildAutomationRequest(settings, recording, results, caseIds);
   if (!req.cases.length) throw new LlmError('no_cases', 'The selected test cases are no longer in the results. Select them again on the Results tab.');
   const fwLabel = FRAMEWORKS[req.framework].label;
   // Owner decision 34: one run for the budget; every call recorded.
-  const session = await openRun(ctx, { settings, estimate: req.estimate, approval: params && params.budget });
-  ctx.progress(`Writing ${fwLabel} ${req.language} for ${req.cases.length} case(s) with ${settings.model} (about ${req.estimate.inputTokens.toLocaleString('en-US')} input tokens)...`);
+  const session = manual ? manual.run : await openRun(ctx, { settings, estimate: req.estimate, approval: params && params.budget });
+  if (!manual) ctx.progress(`Writing ${fwLabel} ${req.language} for ${req.cases.length} case(s) with ${settings.model} (about ${req.estimate.inputTokens.toLocaleString('en-US')} input tokens)...`);
 
   const res = await session.call({ task: 'automation', model: settings.model, system: req.system, user: req.user, json: true, label: 'Scripts' });
 
@@ -45,7 +50,8 @@ export async function runAutomate(params, ctx) {
     reference: q.reference,
     recordingGaps: q.gapEvidence,
   });
-  let run = parse(res, req);
+  let run;
+  try { run = parse(res, req); } catch (e) { throw manual ? manualError(e) : e; }
   let truncated = res.truncated;
   // AUTO-04 / owner decision 32: code is the authority on provenance and completeness. An answer that fails the
   // checks falls back to separate tests (one more call in the same run, so the budget covers it).
@@ -65,6 +71,7 @@ export async function runAutomate(params, ctx) {
       run.warnings.push(req.groups.length ? 'Data-driven: the model kept every case as a separate test.' : 'Data-driven: no selected cases have the same steps, so each case is a separate test.');
     }
   }
+  if (!run.files.length && manual) throw manualError(new LlmError('no_files', ''));
   if (!run.files.length && !truncated) {
     throw new LlmError('no_files', 'No script files in the response. ' + run.warnings.slice(0, 2).join(' ') + ' Generate again or pick another model.');
   }
@@ -78,7 +85,8 @@ export async function runAutomate(params, ctx) {
     createdAt: Date.now(),
     resultsId: results.id,
     recordingId: recording ? recording.id : null,
-    model: settings.model,
+    model,
+    ...(manual ? { source: 'pasted' } : {}),
     framework: req.framework,
     frameworkLabel: fwLabel,
     language: req.language,
@@ -103,6 +111,7 @@ export async function runAutomate(params, ctx) {
     stored = mergeRuns(prev, stored);
   }
   await setLocal(STORAGE_KEYS.automation, stored);
+  if (manual) await closeManual('automation', manual.at);
   const n = run.files.length;
   return { summaryText: `Generated ${n} script file${n === 1 ? '' : 's'}${run.missingCases.length ? `; ${run.missingCases.length} case(s) missing` : ''}.` };
 }

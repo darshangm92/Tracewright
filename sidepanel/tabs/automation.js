@@ -15,6 +15,7 @@ import { parseDataFile, rowsToCsv, rowsToJson } from '../../shared/data-file.js'
 import { h, setChildren, field, select, message, emptyState, downloadText, downloadBlob, copyText, debounce, announce, uid, checkbox } from '../lib/ui.js';
 import { state, saveSettings, jobRunning, keyBlock } from '../lib/store.js';
 import { startModelJob } from '../lib/budget.js';
+import { manualSection, runModelText, pastedCostText } from '../lib/manual.js';
 import { verifySection, verifyOnly, flaggedIds } from './automation/verify-view.js';
 import { notFromRecording } from '../../shared/grounding.js';
 import { locatorClassLines } from '../../shared/locator-classes.js';
@@ -44,6 +45,7 @@ let formKey = '';
 let actionKey = '';
 let outputKey = '';
 let lastError = '';
+let manual = null;
 
 export function mount(container, n) {
   nav = n;
@@ -53,7 +55,16 @@ export function mount(container, n) {
   els.action = h('div', { class: 'section' });
   els.output = h('div', { class: 'section' });
   els.verify = h('div', { class: 'section', id: 'verify-section' });
-  setChildren(container, els.cases, els.form, els.reference, els.action, els.output, els.verify);
+  // T30 keyless mode.
+  manual = manualSection({
+    kind: 'automation', job: 'automate',
+    input: () => ({ settings: state.settings, recording: state.recording, results: state.results, caseIds: selectedIds() }),
+    why: () => {
+      if (!state.results || !state.results.testCases || !state.results.testCases.length) return 'Generate test cases first.';
+      return selectedIds().length ? '' : 'Select test cases on the Results tab first.';
+    },
+  });
+  setChildren(container, els.cases, els.form, els.reference, els.action, h('div', { class: 'section' }, manual.el), els.output, els.verify);
   renderForm();
   renderDynamic();
 }
@@ -204,6 +215,7 @@ function renderDynamic() {
   const ids = selectedIds();
   renderCases(ids);
   renderAction(ids);
+  if (manual) manual.update();
   renderOutput();
   verifySection(els.verify);
 }
@@ -253,7 +265,7 @@ function renderAction(ids) {
     }),
     h('p', { class: 'hint', id: 'automate-why', text: why, style: 'margin-top:6px' }),
     lastError ? message('error', lastError) : null,
-    job && job.kind === 'automate' && job.status === 'failed' ? message('error', job.error || 'Script generation failed.') : null,
+    job && job.kind === 'automate' && job.mode !== 'pasted' && job.status === 'failed' ? message('error', job.error || 'Script generation failed.') : null,
     job && job.kind === 'automate' && job.status === 'cancelled' ? message('info', 'Script generation cancelled.') : null);
 }
 
@@ -295,9 +307,9 @@ function renderOutput() {
     h('h2', { text: `${run.frameworkLabel || run.framework} ${run.language}: ${files.length} file${files.length === 1 ? '' : 's'}` }),
     h('div', { class: 'stat-row' },
       h('span', {}, 'Cases ', h('strong', { text: (run.caseIds || []).join(', ') })),
-      h('span', {}, 'Model ', h('strong', { text: run.model })),
+      h('span', {}, 'Model ', h('strong', { text: runModelText(run) })),
       h('span', {}, 'Tokens ', h('strong', { text: `${(u.inputTokens || 0).toLocaleString()} in / ${(u.outputTokens || 0).toLocaleString()} out${u.estimated ? ' (estimated)' : ''}` })),
-      h('span', {}, 'Cost ', h('strong', { text: `${formatUsd(run.costUsd)}${run.costUsd != null && !run.priceVerified ? ' (check pricing)' : ''}` }))),
+      h('span', {}, 'Cost ', h('strong', { text: pastedCostText(run) || `${formatUsd(run.costUsd)}${run.costUsd != null && !run.priceVerified ? ' (check pricing)' : ''}` }))),
     run.framework !== t.framework || run.language !== t.language
       ? message('info', `These scripts are ${run.frameworkLabel || run.framework} ${run.language}. Generate again for ${FRAMEWORKS[t.framework].label} ${t.language}.`) : null,
     mode === 'original' && run.maskMap && run.maskMap.length ? message('info', 'Showing original values. They exist only on this computer; the model saw placeholders.') : null,

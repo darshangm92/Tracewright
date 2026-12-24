@@ -4,6 +4,7 @@ import { APP_NAME } from '../shared/constants.js';
 import { tabIndicators, nextSteps, keyPill } from '../shared/workflow.js';
 import { checklistState } from '../shared/onboarding.js';
 import { h, setChildren } from './lib/ui.js';
+import { promptCopied } from './lib/manual.js';
 import { state, init, subscribe, siteInfo, savePanel, cancelJob, jobRunning, localReady, nav, sendMessage, anyKeySaved, keySig } from './lib/store.js';
 import * as recordTab from './tabs/record.js';
 import * as contextTab from './tabs/context.js';
@@ -165,9 +166,9 @@ function renderNext(id) {
 const markTried = new Set();
 function markMilestones() {
   if (!state.milestones) return;
-  const c = checklistState({ siteReady: siteInfo().allowed, milestones: state.milestones, keySaved: anyKeySaved(), localReady: localReady() });
+  const c = checklistState({ siteReady: siteInfo().allowed, milestones: state.milestones, keySaved: anyKeySaved(), localReady: localReady(), promptCopied: promptCopied() });
   for (const id of c.toStore) {
-    const sig = `${id}|${state.tab.id}|${state.tab.url}|${keySig()}|${localReady()}`;
+    const sig = `${id}|${state.tab.id}|${state.tab.url}|${keySig()}|${localReady()}|${promptCopied()}`;
     if (markTried.has(sig)) continue;
     markTried.add(sig);
     sendMessage({ type: 'onboarding:mark', id, tabId: state.tab.id });

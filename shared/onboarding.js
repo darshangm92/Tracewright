@@ -23,11 +23,11 @@ export function readyLine(o) {
  * UX-02 / owner decision 60 The checklist from real state. A step is done when its durable milestone is stored, or,
  * for steps 1 and 3, when the live state shows it now (the panel then asks the worker to store the milestone).
  * Steps 2 and 4 come from milestones only: clearing the recording or the results never unticks them.
- * @param {{siteReady:boolean, milestones:any, keySaved:boolean, localReady:boolean}} s
+ * @param {{siteReady:boolean, milestones:any, keySaved:boolean, localReady:boolean, promptCopied?:boolean}} s `promptCopied`: T34
  */
 export function checklistState(s) {
   const m = (s.milestones && s.milestones.done) || {};
-  const live = { site: !!s.siteReady, provider: !!s.keySaved || !!s.localReady };
+  const live = { site: !!s.siteReady, provider: !!s.keySaved || !!s.localReady || !!s.promptCopied };
   const steps = [
     { id: 'site', title: 'Open the web app you want to test', done: !!m.site || live.site },
     { id: 'recorded', title: 'Record a short flow', done: !!m.recorded },

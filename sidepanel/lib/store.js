@@ -57,6 +57,7 @@ const MAP = {
   [STORAGE_KEYS.bugReport]: 'bugReport',
   [STORAGE_KEYS.comparison]: 'comparison',
   [STORAGE_KEYS.milestones]: 'milestones',
+  [STORAGE_KEYS.manual]: 'manual',
 };
 
 export async function sendMessage(msg) {

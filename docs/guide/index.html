@@ -47,7 +47,7 @@
   </div>
   <p class="small"><span class="tag set">Settings</span> add an API key for Groq (free tier), Anthropic (Claude), OpenAI,
     Google Gemini or OpenRouter, or turn on a local Ollama model. Budget caps, masking, your test sites and export
-    profiles live here too. At the top, <strong>Tools</strong>: bug report, model comparison and prompt packs. Recording works without any key.</p>
+    profiles live here too. At the top, <strong>Tools</strong>: bug report, model comparison and prompt packs. Recording works without any key, and <strong>Without an API key</strong> on Generate uses your own AI tool.</p>
 
   <h3>Where things live in the project</h3>
   <table class="files compact">
@@ -244,8 +244,8 @@
 <section class="page">
   <div class="sec"><div class="num">6</div><h2>The Generate tab and the preview</h2></div>
   <div class="cols c2">
-    <figure><div class="shot crop" style="height:118mm"><img src="img/generate.png" alt=""></div><figcaption>Model, language, number of cases and coverage</figcaption></figure>
-    <figure><div class="shot crop" style="height:118mm"><img src="img/generate-preview.png" alt=""></div><figcaption>Preview what will be sent, after masking</figcaption></figure>
+    <figure><div class="shot crop" style="height:96mm"><img src="img/generate.png" alt=""></div><figcaption>Model, language, number of cases and coverage</figcaption></figure>
+    <figure><div class="shot crop" style="height:96mm"><img src="img/generate-preview.png" alt=""></div><figcaption>Preview what will be sent, after masking</figcaption></figure>
   </div>
   <div class="cols c2" style="margin-top:5mm">
     <div>
@@ -259,6 +259,10 @@
       </ul>
       <p>More cases than the batch size (10 by default, <strong>Settings › Advanced</strong>) are generated in batches;
         a failed batch can be retried on the Results tab. Progress shows while the answer streams in.</p>
+      <h3>Without an API key</h3>
+      <p>At the bottom of the tab (and on Automation, for scripts): copy one masked prompt, paste it into your own AI tool,
+        then paste its answer back. It gets the same checks. Use only an AI tool your company allows for this data: names,
+        companies and amounts stay readable.</p>
     </div>
     <div>
       <h3 style="margin-top:0">Preview what will be sent</h3>

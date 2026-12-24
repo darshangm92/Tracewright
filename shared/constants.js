@@ -213,6 +213,8 @@ export const STORAGE_KEYS = {
   keyState: 'keyState',
   // UX-02 / owner decision 60: durable getting-started milestones, apart from recording and run state.
   milestones: 'milestones',
+  // T32 keyless mode: the inputs of each copied prompt until its answer is pasted ({testcases?, automation?}).
+  manual: 'manualPrompts',
 };
 
 /** REC-01, REC-05, REC-06, REC-07, REC-13, REC-14 event types a recording may hold. */

@@ -4,6 +4,7 @@
 import { formatUsd } from '../../../background/llm/usage.js';
 import { h, setChildren, field, select, message, confirmDialog, announce } from '../../lib/ui.js';
 import { sendMessage, state } from '../../lib/store.js';
+import { runModelText, pastedCostText } from '../../lib/manual.js';
 
 const ui = { open: false, runs: [], currentId: null, loaded: false, renaming: '', renameText: '', a: '', b: '', diff: null, msg: '' };
 let root = null;
@@ -66,7 +67,7 @@ function item(r) {
   const score = r.overallScore != null ? `, review ${r.overallScore} / 5` : '';
   return h('li', { class: `hist-item${current ? ' current' : ''}`, 'aria-label': label(r) },
     h('strong', { text: label(r) }), current ? h('span', { class: 'tag', text: 'current' }) : null,
-    h('div', { class: 'hint', text: `${r.caseCount} case${r.caseCount === 1 ? '' : 's'}${r.originalCount != null && r.originalCount !== r.caseCount ? ` (${r.originalCount} generated)` : ''}${score}; ${r.model}; ${r.calls} call${r.calls === 1 ? '' : 's'}${r.tokens != null ? `, ${r.tokens.toLocaleString('en-US')} tokens` : ''}; cost ${formatUsd(r.costUsd)}${r.edits ? `; ${r.edits} change${r.edits === 1 ? '' : 's'}` : ''}; updated ${new Date(r.updatedAt).toLocaleString()}` }),
+    h('div', { class: 'hint', text: `${r.caseCount} case${r.caseCount === 1 ? '' : 's'}${r.originalCount != null && r.originalCount !== r.caseCount ? ` (${r.originalCount} generated)` : ''}${score}; ${runModelText(r)}; ${r.calls} call${r.calls === 1 ? '' : 's'}${r.tokens != null ? `, ${r.tokens.toLocaleString('en-US')} tokens` : ''}; cost ${pastedCostText({ ...r, calls: new Array(r.calls || 0) }) || formatUsd(r.costUsd)}${r.edits ? `; ${r.edits} change${r.edits === 1 ? '' : 's'}` : ''}; updated ${new Date(r.updatedAt).toLocaleString()}` }),
     rename ? h('div', { class: 'row' },
       field('New name', h('input', { type: 'text', value: ui.renameText, maxlength: '120', on: { input: (e) => { ui.renameText = e.target.value; } } })),
       h('button', { type: 'button', class: 'btn btn-small btn-primary', text: 'Save name', on: { click: async () => {

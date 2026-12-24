@@ -26,6 +26,7 @@ import { exportScores } from '../../shared/review.js';
 import { h, setChildren, field, select, checkbox, message, emptyState, downloadText, copyText, confirmDialog, announce, uid } from '../lib/ui.js';
 import { state, updateResults, undoResults, savePanel, saveSettings, jobRunning, setLocal, keyBlock } from '../lib/store.js';
 import { startModelJob } from '../lib/budget.js';
+import { runModelText, pastedCostText } from '../lib/manual.js';
 import { caseEditor, isEditing, startEditing, stopEditing } from './results/case-editor.js';
 import { costComparison } from '../lib/cost-compare.js';
 import { remaskCase } from '../../shared/case-edit.js';
@@ -258,14 +259,14 @@ function renderSummary() {
     h('h2', { text: `${r.name ? `${r.name}: ` : ''}${r.testCases.length} test case${r.testCases.length === 1 ? '' : 's'}` }),
     r.summary ? h('p', { text: shownSummary() }) : null,
     h('div', { class: 'stat-row' },
-      h('span', {}, 'Model ', h('strong', { text: r.model })),
-      h('span', {}, 'Time ', h('strong', { text: `${((r.durationMs || 0) / 1000).toFixed(1)} s` })),
+      h('span', {}, 'Model ', h('strong', { text: runModelText(r) })),
+      r.durationMs || r.source !== 'pasted' ? h('span', {}, 'Time ', h('strong', { text: `${((r.durationMs || 0) / 1000).toFixed(1)} s` })) : null,
       h('span', {}, 'Tokens ', h('strong', { text: `${(u.inputTokens || 0).toLocaleString()} in / ${(u.outputTokens || 0).toLocaleString()} out${u.estimated ? ' (estimated)' : ''}` })),
       // Owner decision 34: an unknown cost says "unknown", never $0.00.
-      h('span', {}, 'Cost ', h('strong', { text: `${formatUsd(r.costUsd)}${r.costUsd != null && !r.priceVerified ? ' (check pricing)' : ''}` })),
+      h('span', {}, 'Cost ', h('strong', { text: pastedCostText(r) || `${formatUsd(r.costUsd)}${r.costUsd != null && !r.priceVerified ? ' (check pricing)' : ''}` })),
       calls ? h('span', {}, 'Calls ', h('strong', { text: String(calls) })) : null),
     // T24: the run's real calls, or its totals for a run saved without them.
-    costComparison({ where: 'run', calls: calls ? r.calls : [u], model: r.model, costUsd: r.costUsd }),
+    pastedCostText(r) ? null : costComparison({ where: 'run', calls: calls ? r.calls : [u], model: r.model, costUsd: r.costUsd }),
     batchList(r),
     r.warnings && r.warnings.length ? message('warning', 'Notes on this run', r.warnings) : null);
 }
@@ -445,7 +446,7 @@ function renderExports() {
       checkbox('Show original values locally', v.showOriginal, (on) => saveView({ showOriginal: on })),
       checkbox('Keep masked in exports', v.keepMaskedInExports, (on) => saveView({ keepMaskedInExports: on }))),
     h('p', { class: 'hint', text: masked
-      ? `${masked} value${masked === 1 ? ' was' : 's were'} masked before sending to Groq. Placeholders such as <EMAIL_1> are restored only on this computer; <MASKED> values cannot be restored.`
+      ? `${masked} value${masked === 1 ? ' was' : 's were'} masked before anything left this computer. Placeholders such as <EMAIL_1> are restored only on this computer; <MASKED> values cannot be restored.`
       : 'No values were masked in this run.' }));
   updateScope();
 }

@@ -12,6 +12,7 @@ import { state, saveSettings, jobRunning, modelIds, keyBlock, savedOptionLabel }
 import { modelLabel } from '../../shared/local-model.js';
 import { startModelJob } from '../lib/budget.js';
 import { costComparison } from '../lib/cost-compare.js';
+import { manualSection } from '../lib/manual.js';
 
 export const id = 'generate';
 export const label = 'Generate';
@@ -19,12 +20,22 @@ export const label = 'Generate';
 const els = {};
 let lastError = '';
 let actionKey = '';
+let manual = null;
 
 export function mount(container) {
   els.form = h('div', { class: 'section' });
   els.estimate = h('div', { class: 'section', 'aria-live': 'polite' });
   els.action = h('div', { class: 'section' });
-  setChildren(container, els.form, els.estimate, els.action);
+  // T30 keyless mode.
+  manual = manualSection({
+    kind: 'testcases', job: 'generate',
+    input: () => ({ settings: state.settings, recording: state.recording }),
+    why: () => {
+      if (!state.recording || !state.recording.events.length) return 'Record a flow first.';
+      return state.settings.generation.priorities.length ? '' : 'Select at least one priority.';
+    },
+  });
+  setChildren(container, els.form, els.estimate, els.action, h('div', { class: 'section' }, manual.el));
   renderForm();
   renderDynamic();
 }
@@ -193,6 +204,7 @@ function blocker() {
 
 function renderDynamic() {
   if (!els.estimate) return;
+  if (manual) manual.update();
   const r = state.recording;
   const s = state.settings;
   if (r && r.events.length) {
@@ -236,7 +248,7 @@ function renderDynamic() {
     // GEN-12 live progress: characters received and cases seen so far, per batch.
     live ? h('p', { class: 'hint', role: 'status', id: 'generate-progress', text: live }) : null,
     lastError ? message('error', lastError) : null,
-    job && job.kind === 'generate' && job.status === 'failed' ? message('error', job.error || 'Generation failed.') : null,
+    job && job.kind === 'generate' && job.mode !== 'pasted' && job.status === 'failed' ? message('error', job.error || 'Generation failed.') : null,
     job && job.kind === 'generate' && job.status === 'cancelled' ? message('info', 'Generation cancelled.') : null);
 }
 

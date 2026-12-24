@@ -17,6 +17,7 @@ function summaryOf(e) {
     createdAt: e.createdAt,
     updatedAt: e.updatedAt,
     model: r.model || '',
+    source: r.source || '',
     caseCount: (r.testCases || []).length,
     originalCount: r.original ? (r.original.testCases || []).length : null,
     overallScore: r.review ? r.review.overallScore : null,

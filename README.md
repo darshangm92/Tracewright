@@ -134,7 +134,14 @@ No build step is needed. `npm install` is only for the developer tests.
    rather than opening and resaving them in a spreadsheet. The ordinary CSV and RTM exports stay spreadsheet-safe.
 10. **Passphrase (Settings):** encrypts the remembered key of the provider shown; unlock it once per browser session.
     Each provider's key has its own passphrase.
-11. **Local model (Settings, optional, off by default):** run models on this computer with
+11. **Without an API key:** at the bottom of the Generate tab, and on the Automation tab for scripts, **Without an API
+    key** makes one masked prompt. **Preview and copy the prompt** shows the exact text; copy it, paste it into your own
+    AI tool, copy the code block it answers with, paste that into **Answer of your AI tool** and click **Use this
+    answer**. The answer goes through the same checks as a model's answer. Paste the prompt only into an AI tool that
+    your company allows for this data: names, companies, amounts and other text you typed stay readable. AI review,
+    Regenerate, cases for uncovered criteria, Fix with AI, bug reports and model comparison still need a key or a local
+    model. Scripts made this way are always separate tests, never data-driven.
+12. **Local model (Settings, optional, off by default):** run models on this computer with
     [Ollama](https://ollama.com) instead of Groq. Turn on **Use local models on this computer (Ollama)**, keep or change
     the URL (`http://localhost:11434/v1`; only `localhost`, `127.0.0.1` or `[::1]` are accepted), click **Refresh
     local models**, then **Test local model**. Ollama refuses requests from extensions until you allow this one: set
@@ -291,6 +298,9 @@ and actual results and the severity; the environment, steps and evidence in the 
 **Compare models** (Settings > Tools) sends the Generate request once to each compared model, then each suite (masked, without
 the name of the model that wrote it) to the judge model with the same request as Review suite.
 
+**Without an API key** Tracewright sends nothing: you copy the text yourself. It is the Generate or script request as one
+message, with every value detector on, also those turned off in Settings.
+
 **Masking before anything leaves the browser:**
 
 Tracewright provides best-effort sensitive-data masking. Masking does not guarantee complete removal of confidential
@@ -404,6 +414,9 @@ Everything stays in this Chrome profile:
   the oldest, or you delete them. Screenshots need Chrome's "access to all sites" permission, asked for only when you
   turn them on; turning them off removes it again. It never replaces
   the confirmation of a test site.
+- **Copied prompts:** after you copy a prompt without an API key, `chrome.storage.local` keeps the recording, the settings
+  and the selected cases it was made from (unmasked, like the recording itself), so the answer can be checked against
+  them. They are deleted when the answer is stored, when you clear the recording, and by "Clear all data".
 - **Tools output:** the latest bug report and model comparison in `chrome.storage.local`, masked, with
   their own placeholder-to-value tables.
 - **IndexedDB `tracewright`:** the recordings library (saved recordings, unmasked like the current one) and the **run history**: the last 20 test case runs, each with its

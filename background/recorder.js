@@ -282,7 +282,7 @@ export async function setAssertMode(on) {
 export async function clearRecording() {
   const r = await getRecording();
   if (r && r.active) await stopRecording();
-  await chrome.storage.local.remove([KEY, UNDO_KEY]);
+  await chrome.storage.local.remove([KEY, UNDO_KEY, STORAGE_KEYS.manual]); // T32: its copy for a keyless answer too
   return { ok: true };
 }
 

@@ -95,7 +95,7 @@ function render() {
   const shots = range.map((e) => ({ e, n: ev.indexOf(e) + 1, m: shotMeta(e.id) })).filter((x) => x.m && x.m.status === 'ok');
   if (shots.length) {
     parts.push(h('fieldset', {}, h('legend', { text: `Screenshots in these steps (${shots.length})` }),
-      h('p', { class: 'hint', text: 'Attached as files only; images are never sent to Groq.' }),
+      h('p', { class: 'hint', text: 'Attached as files only; images are never sent to a model.' }),
       h('div', { class: 'shot-pick' }, shots.map(({ e, n }) => {
         const img = h('img', { class: 'shot-thumb', alt: `Screenshot after step ${n}`, width: '96' });
         shotUrl(e.id).then((u) => { if (u) img.src = u; });
@@ -103,7 +103,7 @@ function render() {
       }))));
   }
   const desc = h('textarea', { rows: 4, maxlength: String(BUG_DESCRIPTION_MAX), value: sel.description, placeholder: 'What did you expect, and what happened instead?', on: { input: (e) => { sel.description = e.target.value; } } });
-  parts.push(field('What went wrong', desc, 'Your words are sent to Groq (masked). Say what you expected; otherwise the expected result is marked as needing confirmation.'));
+  parts.push(field('What went wrong', desc, 'Your words are sent to the model (masked). Say what you expected; otherwise the expected result is marked as needing confirmation.'));
   let req = null;
   try { req = buildBugRequest(state.settings, r, { ...params(), description: sel.description || 'x' }); } catch { req = null; }
   if (req) parts.push(h('p', { class: 'hint', text: `Model ${req.model}. Estimate: ~${req.estimate.inputTokens.toLocaleString()} in / ~${req.estimate.outputTokens.toLocaleString()} out tokens, cost ${estimateCostText(req.estimate)}.` }));

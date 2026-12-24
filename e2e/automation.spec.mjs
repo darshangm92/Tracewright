@@ -174,7 +174,7 @@ test('AUTO-01 AUTO-07 AUTO-09 AUTO-10 decision 16 one script per framework and l
   await panel.getByRole('tab', { name: 'Automation' }).click();
   await expect(tab.getByText('No cases selected.')).toBeVisible();
   await expect(tab.getByRole('button', { name: 'Generate Playwright TypeScript' })).toBeDisabled();
-  await expect(tab.getByText('Select test cases on the Results tab first.')).toBeVisible();
+  await expect(tab.locator('#automate-why')).toHaveText('Select test cases on the Results tab first.');
 
   // AUTO-09: more than 5 selected shows the batch warning.
   await panel.getByRole('tab', { name: /Results/ }).click();

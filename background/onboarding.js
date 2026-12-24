@@ -68,7 +68,8 @@ export async function generationDone() {
 /**
  * UX-02 steps 1 and 3, asked by the panel when it sees them live; checked here again before storing.
  * - 'site': the tab shows a page that can be recorded (a local page or an allowed test site).
- * - 'provider': a cloud provider's key is saved, or the local provider is on and its model list is loaded.
+ * - 'provider': a cloud provider's key is saved, the local provider is on and its model list is loaded, or a prompt was
+ *   copied for the user's own AI tool (T34).
  * @param {{id:string, tabId?:number}} msg
  */
 export async function markFromPanel(msg) {
@@ -82,7 +83,9 @@ export async function markFromPanel(msg) {
     const local = availableModels(null, await getLocal(STORAGE_KEYS.localModels), settings, DEFAULT_MODELS).some(isLocalModel);
     // LLM-13 / decision 65: a key of any cloud provider counts.
     const anyKey = Object.values(await allKeyStatus()).some((k) => k.saved);
-    if (!anyKey && !local) return { ok: false, error: 'No API key is saved and no local model is ready.' };
+    // T34: a prompt copied for the user's own AI tool counts as well.
+    const copied = Object.keys((await getLocal(STORAGE_KEYS.manual)) || {}).length > 0;
+    if (!anyKey && !local && !copied) return { ok: false, error: 'No API key is saved, no local model is ready and no prompt was copied.' };
   } else {
     return { ok: false, error: 'Unknown milestone.' };
   }
