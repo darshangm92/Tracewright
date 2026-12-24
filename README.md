@@ -83,7 +83,8 @@ No build step is needed. `npm install` is only for the developer tests.
    packs that fit: Forms and validation; Search, filters and tables; Cart and checkout; Login and sessions; File uploads;
    Roles and permissions.
 4. **Generate:** choose the model, the number of cases (1 to 15), coverage types, priorities, language and detail
-   level. The estimate shows the expected tokens and cost before you send anything. Click **Generate test cases**.
+   level. The estimate shows the expected tokens and cost before you send anything, and **Cost on other models** what the
+   same tokens would cost elsewhere. Click **Generate test cases**.
    The first time, **Preview what will be sent** opens instead: it shows the exact messages after masking, per
    batch, and lets you leave out the page snapshot or the prompt packs. More cases than the batch size
    (10 by default, **Settings > Advanced**) are generated in batches, one after the other; a failed batch can be
@@ -95,7 +96,10 @@ No build step is needed. `npm install` is only for the developer tests.
    required fields without a negative case); a case that quotes a name the recording and the
    criteria do not show says so on its card, as a hint and not as an error. **Apply fix** sends a suggestion back through Regenerate. A model never reviews its own output: the model that
    generated the cases is not offered as reviewer, and choosing it in Settings is refused. Download CSV,
-   TXT or Markdown (with review scores), or copy Markdown or text. **Run history** keeps the last 20 runs with every
+   TXT, Markdown or JSON (with review scores), or copy Markdown or text. Every download holds the cases as they are now,
+   with your edits. The JSON file is one object: `format` (`tracewright-testcases`), `formatVersion`, `masked`, `scope`,
+   `model`, `page`, `summary` and `testCases`, plus acceptance criteria and the review when the run has them.
+   **Cost on other models** shows what the run's tokens would cost on every model with a price. **Run history** keeps the last 20 runs with every
    change: open, rename, delete or compare two runs. The original model output of a run stays available.
 6. **Automation:** choose framework, language, a single file or page objects, and optionally data-driven tests (only
    cases with the same steps share one test and a data file; every value is checked). **Verify locators** checks each
@@ -368,8 +372,13 @@ provider instead of Groq, with that provider's key only:
 OpenRouter forwards each request to the vendor of the model you picked (named before the slash, for example
 `anthropic/...`), under OpenRouter's and that vendor's data policies. Reasoning effort is sent only to Groq's GPT-OSS
 models; Anthropic gets no JSON mode setting. Each provider's host is an optional Chrome permission, asked for when you
-save its key and given back when you remove it (or clear all data). These providers have no starting prices: until you add a row in
-**Settings > Advanced > Pricing**, their cost shows as unknown (and a budget cap asks before each run).
+save its key and given back when you remove it (or clear all data).
+
+**Prices:** Groq, Anthropic, OpenAI and Gemini have starting prices, read on their pricing pages in December 2026
+(standard prices per 1M tokens, without caching or batch discounts). Costs say "check pricing" until you mark a row
+Verified in **Settings > Advanced limits and pricing**. Some models charge more for a long prompt; the row says so and
+the cost follows it. Tables you saved earlier get the new rows once, and your own rows are not changed. OpenRouter
+models and any model without a row have an unknown cost, and a budget cap asks before each run.
 
 **Test key** and **Refresh model list** send only the chosen provider's key to its model list
 (`GET https://api.groq.com/openai/v1/models` for Groq; `/v1/models` of the other hosts; for OpenRouter, also

@@ -13,7 +13,7 @@ import { allShotMeta } from '../lib/shots.js';
 import { PRESETS, SOURCES, LAYOUTS, PROFILES_MAX, PROFILE_COLUMNS_MAX, allProfiles, duplicateProfile, validateProfile } from '../../shared/exporters/tm-profiles.js';
 import { h, setChildren, field, checkbox, select, message, debounce, confirmDialog, announce, toast } from '../lib/ui.js';
 import { state, saveSettings, savePanel, sendMessage, refreshKeyStatus, allowSite, modelIds, keyBlock, savedOptionLabel, unavailableReason, nav } from '../lib/store.js';
-import { PROVIDERS, CLOUD_PROVIDERS, PROVIDER_DEFAULT_MODELS, hostPermissionFor } from '../../shared/providers.js';
+import { PROVIDERS, CLOUD_PROVIDERS, firstModelFor, hostPermissionFor } from '../../shared/providers.js';
 import { checkLocalUrl, ollamaOriginsSetting, isLocalModel, modelLabel, toLocalModelId, DEFAULT_LOCAL_URL } from '../../shared/local-model.js';
 
 export const id = 'settings';
@@ -227,7 +227,7 @@ async function adoptDefaultModel(provider, models) {
   if (!ids.length || state.settings.model !== DEFAULT_MODEL || !keyBlock([state.settings.model])) return '';
   const groqState = (await chrome.storage.local.get(STORAGE_KEYS.keyState))[STORAGE_KEYS.keyState];
   if (groqState && groqState.version > 0) return '';
-  const first = (PROVIDER_DEFAULT_MODELS[provider] || []).find((m) => ids.includes(m)) || ids[0];
+  const first = firstModelFor(provider, ids);
   await saveSettings({ model: first });
   return ` Default model set to ${modelLabel(first)}.`;
 }
@@ -421,24 +421,44 @@ function renderBudget() {
 // ------------------------------------------------------------ LLM-03 / 05 / 08 / 09 advanced
 
 /** Generic editable table. Field edits save after a pause; add/remove re-render. */
-function editableTable(caption, columns, rows, onSave, blank) {
+/**
+ * An editable table. `opts.note(row)` gives a line shown under a row's first cell (or ''); `opts.changed(row, key)`
+ * runs after a cell changed and before it is saved. `opts.wide`: the first cell gets a line of its own, for ids that
+ * are too long for a column of the side panel.
+ */
+function editableTable(caption, columns, rows, onSave, blank, opts = {}) {
   let data = structuredClone(rows);
   const wrap = h('div');
   const save = debounce(() => onSave(data), 400);
+  const head = (c) => h('th', { scope: 'col', text: c.label });
+  const actions = () => h('th', {}, h('span', { class: 'visually-hidden', text: 'Actions' }));
+  const [first, ...rest] = columns;
   const draw = () => {
+    const bodyRow = (row, i) => {
+      const note = opts.note ? h('div', { class: 'hint', text: opts.note(row) }) : null;
+      const edited = (key) => {
+        if (opts.changed) opts.changed(row, key);
+        if (note) note.textContent = opts.note(row);
+        save();
+      };
+      const cell = (c) => (c.type === 'checkbox'
+        ? h('input', { type: 'checkbox', checked: !!row[c.key], 'aria-label': `${c.label}, row ${i + 1}`, on: { change: (e) => { row[c.key] = e.target.checked; edited(c.key); } } })
+        : h('input', {
+          type: c.type || 'text', value: row[c.key] == null ? '' : String(row[c.key]), 'aria-label': `${c.label}, row ${i + 1}`,
+          step: c.step || null, min: c.min != null ? String(c.min) : null,
+          on: { input: (e) => { row[c.key] = c.type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; edited(c.key); } },
+        }));
+      const remove = h('td', {}, h('button', { type: 'button', class: 'btn btn-small', text: 'Remove', 'aria-label': `Remove row ${i + 1}`, on: { click: () => { data.splice(i, 1); onSave(data); draw(); } } }));
+      if (!opts.wide) return h('tr', {}, h('td', {}, cell(first), note), rest.map((c) => h('td', {}, cell(c))), remove);
+      return [h('tr', { class: 'wide-id' }, h('td', { colspan: String(columns.length) }, cell(first), note)), h('tr', {}, rest.map((c) => h('td', {}, cell(c))), remove)];
+    };
     setChildren(wrap,
       h('table', { class: 'table-edit' },
         h('caption', { class: 'visually-hidden', text: caption }),
-        h('thead', {}, h('tr', {}, columns.map((c) => h('th', { scope: 'col', text: c.label })), h('th', {}, h('span', { class: 'visually-hidden', text: 'Actions' })))),
-        h('tbody', {}, data.map((row, i) => h('tr', {},
-          columns.map((c) => h('td', {}, c.type === 'checkbox'
-            ? h('input', { type: 'checkbox', checked: !!row[c.key], 'aria-label': `${c.label}, row ${i + 1}`, on: { change: (e) => { row[c.key] = e.target.checked; save(); } } })
-            : h('input', {
-              type: c.type || 'text', value: row[c.key] == null ? '' : String(row[c.key]), 'aria-label': `${c.label}, row ${i + 1}`,
-              step: c.step || null, min: c.min != null ? String(c.min) : null,
-              on: { input: (e) => { row[c.key] = c.type === 'number' ? (e.target.value === '' ? null : Number(e.target.value)) : e.target.value; save(); } },
-            }))),
-          h('td', {}, h('button', { type: 'button', class: 'btn btn-small', text: 'Remove', 'aria-label': `Remove row ${i + 1}`, on: { click: () => { data.splice(i, 1); onSave(data); draw(); } } })))))),
+        h('thead', {}, opts.wide
+          ? [h('tr', {}, h('th', { scope: 'col', colspan: String(columns.length), text: first.label })), h('tr', {}, rest.map(head), actions())]
+          : h('tr', {}, columns.map(head), actions())),
+        h('tbody', {}, data.map(bodyRow))),
       h('button', { type: 'button', class: 'btn btn-small', text: 'Add row', style: 'margin-top:4px', on: { click: () => { data.push({ ...blank }); draw(); } } }));
   };
   draw();
@@ -486,9 +506,14 @@ function renderAdvanced() {
         editableTable('Pricing, USD per 1M tokens', [
           { key: 'model', label: 'Model id' }, { key: 'input', label: 'Input', type: 'number', step: '0.001', min: 0 },
           { key: 'output', label: 'Output', type: 'number', step: '0.001', min: 0 }, { key: 'verified', label: 'Verified', type: 'checkbox' },
-        ], s.pricing, (rows) => saveSettings({ pricing: rows.filter((r) => r.model) }), { model: '', input: 0, output: 0, verified: false }),
+        ], s.pricing, (rows) => saveSettings({ pricing: rows.filter((r) => r.model) }), { model: '', input: 0, output: 0, verified: false }, {
+          wide: true,
+          // T22: the second price of a long prompt. A price the user types applies to every prompt length.
+          note: (r) => (r.long ? `Prompts over ${r.long.above.toLocaleString('en-US')} tokens: $${r.long.input} / $${r.long.output}` : ''),
+          changed: (r, key) => { if (key !== 'verified') r.long = undefined; },
+        }),
         // Owner decision 66 rule 6: nothing here is described as verified until it is checked.
-        h('p', { class: 'hint', text: 'Rows not marked Verified show "check pricing" next to costs. The starting prices are Groq’s and are not verified; Anthropic, OpenAI, Gemini and OpenRouter have no starting prices, so their cost is unknown (never $0) until you add a row.' }),
+        h('p', { class: 'hint', text: 'Rows not marked Verified show "check pricing" next to costs. The starting prices of Groq, Anthropic, OpenAI and Gemini were read on their pricing pages in December 2026 (standard prices, without caching or batch discounts) and are not verified. A model without a row, such as every OpenRouter model, has an unknown cost (never $0) until you add one.' }),
         h('button', {
           type: 'button', class: 'btn btn-small', text: 'Reset limits and pricing to defaults',
           on: { click: async () => {

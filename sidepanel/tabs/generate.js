@@ -11,6 +11,7 @@ import { h, setChildren, field, checkbox, select, message, debounce, announce, c
 import { state, saveSettings, jobRunning, modelIds, keyBlock, savedOptionLabel } from '../lib/store.js';
 import { modelLabel } from '../../shared/local-model.js';
 import { startModelJob } from '../lib/budget.js';
+import { costComparison } from '../lib/cost-compare.js';
 
 export const id = 'generate';
 export const label = 'Generate';
@@ -208,6 +209,8 @@ function renderDynamic() {
           h('span', {}, 'Input ', h('strong', { text: `~${est.inputTokens.toLocaleString()}` }), ' tokens'),
           h('span', {}, 'Output ', h('strong', { text: `~${est.outputTokens.toLocaleString()}` }), ' tokens'),
           h('span', {}, 'Cost ', h('strong', { text: costText }))),
+        // T24: one entry per batch, because each batch is a call.
+        costComparison({ where: 'estimate', calls: req.batches.map((b) => b.estimate), model: s.model, costUsd: est.costUsd }),
         h('p', { class: 'hint', text: `${req.options.maxCases} cases: ${Object.entries(req.distribution.byType).map(([t, n]) => `${n} ${t}`).join(', ')}. ${req.maskedValues ? `${req.maskedValues} value(s) masked before sending.` : ''}${req.systemReplaced ? ' System prompt replaced (Advanced mode).' : ''}${req.loginStepsRemoved ? ` ${req.loginStepsRemoved} recorded login step(s) will not be sent; every case starts authenticated.` : ''}${req.criteria.length ? ` ${req.criteria.length} acceptance criteria.` : ''}` }),
         est.tpmWarning ? message('warning', `This request (~${(est.inputTokens + est.outputTokens).toLocaleString()} tokens) is above your tokens-per-minute limit for this model (${est.tpmLimit.toLocaleString()}). Lower Max cases or pick another model.`) : null,
         req.excludedEvents ? message('warning', `${req.excludedEvents} steps are over the 300-step limit and will not be sent.`) : null);

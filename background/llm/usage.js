@@ -29,10 +29,38 @@ export function priceFor(model, pricing) {
   return (pricing || []).find((p) => p.model === model) || null;
 }
 
-/** LLM-09 cost in USD from token counts and a price row (USD per 1M tokens). */
+/**
+ * LLM-09 cost in USD of one call from its token counts and a price row (USD per 1M tokens). T22: a prompt above the
+ * row's `long.above` pays the row's long prices for the whole call.
+ */
 export function costUsd(inputTokens, outputTokens, price) {
   if (!price) return null;
-  return (inputTokens * price.input + outputTokens * price.output) / 1e6;
+  const p = price.long && inputTokens > price.long.above ? price.long : price;
+  return (inputTokens * p.input + outputTokens * p.output) / 1e6;
+}
+
+/**
+ * T24 What the same calls would cost on every other model with a price, cheapest first. The token counts are taken as
+ * they are: other models count the same text differently and write more or less, which the caller has to say. Local
+ * models and models without a price are left out; an unknown cost is never shown as $0.
+ * @param {{model?:string, inputTokens:number, outputTokens:number}[]} calls
+ * @param {object[]} pricing
+ * @param {string} [current] the model of the run, left out of the list
+ * @returns {{model:string, costUsd:number, verified:boolean}[]}
+ */
+export function costOnOtherModels(calls, pricing, current) {
+  const list = (calls || []).filter((c) => c && (c.inputTokens || c.outputTokens));
+  if (!list.length) return [];
+  const seen = new Set([current]);
+  const out = [];
+  for (const p of pricing || []) {
+    if (!p || !p.model || seen.has(p.model) || isLocalModel(p.model)) continue;
+    seen.add(p.model);
+    // A row still being filled in has no usable price.
+    if (!Number.isFinite(p.input) || !Number.isFinite(p.output)) continue;
+    out.push({ model: p.model, costUsd: list.reduce((n, c) => n + costUsd(c.inputTokens || 0, c.outputTokens || 0, p), 0), verified: !!p.verified });
+  }
+  return out.sort((a, b) => a.costUsd - b.costUsd || a.model.localeCompare(b.model));
 }
 
 /**
@@ -103,6 +131,13 @@ export function formatUsd(v) {
   if (v === 0) return '$0.00';
   if (v < 0.01) return '<$0.01';
   return '$' + v.toFixed(2);
+}
+
+/** T24 A USD amount for comparing small costs: three decimals below $1 and four below one cent. */
+export function formatUsdFine(v) {
+  if (v == null || v === 0 || v >= 1) return formatUsd(v);
+  if (v < 0.0001) return '<$0.0001';
+  return '$' + v.toFixed(v < 0.01 ? 4 : 3);
 }
 
 /**

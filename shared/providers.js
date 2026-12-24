@@ -58,8 +58,20 @@ const PREFIX_RE = new RegExp(`^(${PREFIXED.join('|')}):(.+)$`);
  * the key is saved (Test key or Refresh model list).
  */
 export const PROVIDER_DEFAULT_MODELS = Object.freeze({
-  anthropic: Object.freeze(['anthropic:claude-opus-5-5', 'anthropic:claude-sonnet-5-5', 'anthropic:claude-haiku-5-5']),
+  anthropic: Object.freeze(['anthropic:claude-opus-5-6', 'anthropic:claude-sonnet-5-6', 'anthropic:claude-haiku-5-5']),
 });
+
+/**
+ * T25 The model a new key starts with: the first of these that the account lists, else its first model. An account
+ * without the newest Opus gets the one before it, not the smallest model.
+ * @param {string} provider
+ * @param {string[]} ids the models the provider listed for this key
+ */
+export function firstModelFor(provider, ids) {
+  if (provider !== 'anthropic') return ids[0];
+  const order = ['opus-5-6', 'opus-5-5', 'sonnet-5-6', 'sonnet-5-5', 'haiku-5-5'].map((n) => `anthropic:claude-${n}`);
+  return order.find((m) => ids.includes(m)) || ids[0];
+}
 
 /** LLM-13 The provider of a model id: 'local', one of CLOUD_PROVIDERS, or '' for an empty id. Bare ids are Groq's. */
 export function providerOf(id) {

@@ -33,12 +33,45 @@ export const DEFAULT_OUTPUT_CAPS = [
   { pattern: '.*', cap: 8192 },
 ];
 
-/** LLM-09 / decision 102 starting prices in USD per 1M tokens (console.groq.com/docs/models, read 2026-12-16). */
-export const DEFAULT_PRICING = [
+/** LLM-09 / decision 102 Groq's starting prices in USD per 1M tokens (console.groq.com/docs/models, read 2026-12-16). */
+const GROQ_PRICING = [
   { model: 'openai/gpt-oss-120b', input: 0.33, output: 0.71, verified: false },
   { model: 'openai/gpt-oss-20b', input: 0.17, output: 0.36, verified: false },
   { model: 'qwen/qwen3.8-27b', input: 0.8, output: 4.0, verified: false },
 ];
+
+/**
+ * T22 Starting prices of the other providers in USD per 1M tokens, standard tier, without caching or batch discounts.
+ * Read on 2026-12-24 from platform.claude.com/docs/en/about-claude/pricing, developers.openai.com/api/docs/pricing and
+ * aistudio.google.com/docs/pricing. `long`: the prices of a request whose prompt is above `above` tokens.
+ * When a price here changes, change PRICING_VERSION only if rows are added (see mergeSettings, T23).
+ */
+export const PROVIDER_PRICING = [
+  { model: 'anthropic:claude-fable-5-2', input: 8, output: 40, verified: false },
+  { model: 'anthropic:claude-opus-5-6', input: 4, output: 20, verified: false },
+  { model: 'anthropic:claude-opus-5-5', input: 4, output: 20, verified: false },
+  { model: 'anthropic:claude-sonnet-5-6', input: 2, output: 10, verified: false },
+  { model: 'anthropic:claude-sonnet-5-5', input: 2, output: 10, verified: false },
+  { model: 'anthropic:claude-haiku-5-5', input: 0.1, output: 0.5, verified: false, long: { above: 100000, input: 0.5, output: 2.5 } },
+  { model: 'openai:gpt-6.3-astra', input: 8, output: 40, verified: false, long: { above: 272000, input: 16, output: 60 } },
+  { model: 'openai:gpt-6.2-sol', input: 2, output: 10, verified: false, long: { above: 272000, input: 4, output: 15 } },
+  { model: 'openai:gpt-6.1-terra', input: 1, output: 5, verified: false, long: { above: 272000, input: 2, output: 7.5 } },
+  { model: 'openai:gpt-6-luna', input: 0.1, output: 0.5, verified: false, long: { above: 272000, input: 0.2, output: 0.75 } },
+  { model: 'google:gemini-4-carbon', input: 4, output: 20, verified: false },
+  { model: 'google:gemini-4-neon', input: 3, output: 15, verified: false },
+  { model: 'google:gemini-4-hydrogen', input: 1.5, output: 7.5, verified: false },
+  // The price from 2027-01-01; until then half of it.
+  { model: 'google:gemini-3.8-flash', input: 1.5, output: 7.5, verified: false },
+  { model: 'google:gemini-3.6-flash', input: 1.5, output: 7.5, verified: false },
+  { model: 'google:gemini-3.1-pro-preview', input: 2, output: 12, verified: false, long: { above: 200000, input: 4, output: 18 } },
+  { model: 'google:gemini-3.5-flash-lite', input: 0.3, output: 2.5, verified: false },
+  { model: 'google:gemini-3.1-flash-lite', input: 0.25, output: 1.5, verified: false },
+];
+
+/** LLM-09 The starting price table. */
+export const DEFAULT_PRICING = [...GROQ_PRICING, ...PROVIDER_PRICING];
+/** T23 The version of the starting table; a saved table with a lower one gets PROVIDER_PRICING's missing rows once. */
+export const PRICING_VERSION = 1;
 
 /** GEN-02 options. */
 export const LANGUAGES = [

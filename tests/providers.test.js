@@ -109,7 +109,7 @@ test('LLM-02 LLM-13 model list answers keep chat models only', () => {
   ] });
   assert.deepEqual(or.map((m) => m.id), ['openrouter:anthropic/claude-sonnet-5.5', 'openrouter:meta/plain']);
   assert.deepEqual(providerChatModels('anthropic', { data: [{ id: 'claude-sonnet-5-5', type: 'model' }] }).map((m) => m.id), ['anthropic:claude-sonnet-5-5']);
-  assert.deepEqual(providerModels('anthropic', null), ['anthropic:claude-opus-5-5', 'anthropic:claude-sonnet-5-5', 'anthropic:claude-haiku-5-5']);
+  assert.deepEqual(providerModels('anthropic', null), ['anthropic:claude-opus-5-6', 'anthropic:claude-sonnet-5-6', 'anthropic:claude-haiku-5-5']); // T25
   assert.deepEqual(providerModels('openai', null), []);
   assert.deepEqual(providerModels('openai', { models: [{ id: 'openai:gpt-5' }] }), ['openai:gpt-5']);
 });
@@ -121,7 +121,7 @@ test('LLM-13 decision 49 pickers: providers with a saved key are listed; Groq hi
   const s = mergeSettings(null);
   assert.deepEqual(availableModels(null, null, s, DEFAULT_MODELS), groq);
   assert.deepEqual(availableModels(null, null, s, DEFAULT_MODELS, { keys: { groq: { saved: true } }, caches: {} }), groq);
-  const anth = ['anthropic:claude-opus-5-5', 'anthropic:claude-sonnet-5-5', 'anthropic:claude-haiku-5-5'];
+  const anth = ['anthropic:claude-opus-5-6', 'anthropic:claude-sonnet-5-6', 'anthropic:claude-haiku-5-5'];
   assert.deepEqual(availableModels(null, null, s, DEFAULT_MODELS, { keys: { anthropic: { saved: true } }, caches: {} }), anth);
   assert.deepEqual(availableModels(null, null, s, DEFAULT_MODELS, { keys: { groq: { saved: true }, anthropic: { saved: true } }, caches: {} }), [...groq, ...anth]);
   // OpenAI has no starting list: until it is refreshed, Groq's models stay so a picker is never empty.
@@ -345,7 +345,7 @@ test('GEN-11 decision 66 rules 1 to 4 new providers: unknown price stays unknown
   const { estimateRun, budgetCheck, estimateCostText, outputCapFor } = await import('../background/llm/usage.js');
   const s = mergeSettings(null);
   // Rule 1: no row, cost unknown, never $0.
-  const est = estimateRun({ system: 'S'.repeat(400), user: 'U'.repeat(400), cases: 10, model: 'anthropic:claude-sonnet-5-5', pricing: s.pricing });
+  const est = estimateRun({ system: 'S'.repeat(400), user: 'U'.repeat(400), cases: 10, model: 'openrouter:vendor/model', pricing: s.pricing });
   assert.equal(est.priceKnown, false);
   assert.equal(est.costUsd, null);
   assert.equal(estimateCostText(est), 'unknown (price unavailable for this model)');

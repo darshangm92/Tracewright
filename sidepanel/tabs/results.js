@@ -10,6 +10,7 @@ import { masking } from '../../shared/dual.js';
 import { validate, TEST_CASE_SCHEMA } from '../../shared/schema.js';
 import { testCasesToCsv } from '../../shared/exporters/csv.js';
 import { allProfiles, profileToCsv, mappingGuide, importLabel, importWarning, importArtifact } from '../../shared/exporters/tm-profiles.js';
+import { testCasesToJson } from '../../shared/exporters/json.js';
 import { testCasesToTxt } from '../../shared/exporters/txt.js';
 import { testCasesToMarkdown } from '../../shared/exporters/md.js';
 import { exportFilename } from '../../shared/exporters/filenames.js';
@@ -26,6 +27,7 @@ import { h, setChildren, field, select, checkbox, message, emptyState, downloadT
 import { state, updateResults, undoResults, savePanel, saveSettings, jobRunning, setLocal, keyBlock } from '../lib/store.js';
 import { startModelJob } from '../lib/budget.js';
 import { caseEditor, isEditing, startEditing, stopEditing } from './results/case-editor.js';
+import { costComparison } from '../lib/cost-compare.js';
 import { remaskCase } from '../../shared/case-edit.js';
 import { caseDiff } from './results/diff.js';
 import { reviewSection, caseReviewBlock, scoreBadge } from './results/review-view.js';
@@ -262,6 +264,8 @@ function renderSummary() {
       // Owner decision 34: an unknown cost says "unknown", never $0.00.
       h('span', {}, 'Cost ', h('strong', { text: `${formatUsd(r.costUsd)}${r.costUsd != null && !r.priceVerified ? ' (check pricing)' : ''}` })),
       calls ? h('span', {}, 'Calls ', h('strong', { text: String(calls) })) : null),
+    // T24: the run's real calls, or its totals for a run saved without them.
+    costComparison({ where: 'run', calls: calls ? r.calls : [u], model: r.model, costUsd: r.costUsd }),
     batchList(r),
     r.warnings && r.warnings.length ? message('warning', 'Notes on this run', r.warnings) : null);
 }
@@ -373,6 +377,12 @@ function exportSuite(x) {
   };
 }
 
+/** T21 What the JSON export says about the run and the file. */
+function exportMeta(x) {
+  const r = results();
+  return { masked: viewSettings().keepMaskedInExports, scope: x.scope, model: r.model, name: r.name || '', generatedAt: r.createdAt };
+}
+
 function objectOrPage() {
   return pageName(results() && results().context) || 'page';
 }
@@ -389,6 +399,8 @@ function renderExports() {
     btn('Download CSV', dl('csv', (x) => testCasesToCsv(x.cases, { scores: x.scores }), 'text/csv')),
     btn('Download TXT', dl('txt', (x) => testCasesToTxt(exportSuite(x)))),
     btn('Download MD', dl('md', (x) => testCasesToMarkdown(exportSuite(x)), 'text/markdown')),
+    // T21 the cases as they are now, for scripts and other tools.
+    btn('Download JSON', dl('json', (x) => testCasesToJson({ ...exportSuite(x), criteria: x.criteria }, exportMeta(x)), 'application/json')),
     btn('Copy MD', cp((x) => testCasesToMarkdown(exportSuite(x)), 'Markdown')),
     btn('Copy TXT', cp((x) => testCasesToTxt(exportSuite(x)), 'Text')),
     // EXP-05 / owner decision 24: one .feature file per module.

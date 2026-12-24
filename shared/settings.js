@@ -1,7 +1,7 @@
 // Settings defaults and merge. Pure module (storage access lives in the callers).
 import {
-  DEFAULT_MODEL, DEFAULT_OUTPUT_CAPS, DEFAULT_PRICING, DEFAULT_COVERAGE, PRIORITIES, MAX_CASES_DEFAULT, TIMEOUT_DEFAULT_S,
-  FRAMEWORKS, BATCH_SIZE_DEFAULT,
+  DEFAULT_MODEL, DEFAULT_OUTPUT_CAPS, DEFAULT_PRICING, PROVIDER_PRICING, PRICING_VERSION, DEFAULT_COVERAGE, PRIORITIES, MAX_CASES_DEFAULT,
+  TIMEOUT_DEFAULT_S, FRAMEWORKS, BATCH_SIZE_DEFAULT,
 } from './constants.js';
 import { siteConfig, pageUrl, masking } from './dual.js';
 import { DEFAULT_LOCAL_URL } from './local-model.js';
@@ -16,6 +16,8 @@ export function defaultSettings() {
     timeoutSec: TIMEOUT_DEFAULT_S,
     outputCaps: structuredClone(DEFAULT_OUTPUT_CAPS),
     pricing: structuredClone(DEFAULT_PRICING),
+    // T23: the version of the starting prices this table has seen.
+    pricingVersion: PRICING_VERSION,
     tpmLimits: {},
     // LLM-06 / GEN-12 stream every model job (falls back per model when streaming is refused).
     stream: true,
@@ -95,6 +97,16 @@ export function editedLimitTables(settings) {
   return out;
 }
 
+/**
+ * T23 A price table saved before the other providers had starting prices gets their rows once. The user's own rows are
+ * never changed, and a row removed after that stays removed (every save stores the version).
+ */
+function upgradedPricing(stored) {
+  if (!Array.isArray(stored.pricing) || (stored.pricingVersion || 0) >= PRICING_VERSION) return null;
+  const have = new Set(stored.pricing.map((p) => p && p.model));
+  return [...stored.pricing, ...structuredClone(PROVIDER_PRICING.filter((p) => !have.has(p.model)))];
+}
+
 /** Merge stored settings over defaults (one level deep for nested groups). */
 export function mergeSettings(stored) {
   const d = defaultSettings();
@@ -103,6 +115,9 @@ export function mergeSettings(stored) {
   for (const k of ['masking', 'generation', 'packs', 'dev', 'results', 'automation', 'budget', 'capture', 'tools', 'local', 'onboarding']) {
     out[k] = { ...d[k], ...(stored[k] || {}) };
   }
+  const pricing = upgradedPricing(stored);
+  if (pricing) out.pricing = pricing;
+  out.pricingVersion = PRICING_VERSION;
   return out;
 }
 

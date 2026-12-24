@@ -210,6 +210,9 @@ dialog::backdrop { background: rgba(16, 24, 40, .45); }
 .table-edit th { text-align: left; font-weight: 600; color: var(--muted); padding: 2px 4px; }
 .table-edit td { padding: 2px 4px; }
 .table-edit input[type=text], .table-edit input[type=number] { min-height: 28px; padding: 3px 6px; }
+.table-edit .wide-id td { padding-top: 10px; }
+.cost-compare { margin-bottom: 8px; }
+.cost-compare .cost-own th, .cost-compare .cost-own td { background: var(--surface); font-weight: 600; }
 
 /* Automation */
 .file { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; background: var(--bg); }
